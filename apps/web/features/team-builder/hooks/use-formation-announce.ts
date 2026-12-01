@@ -159,7 +159,11 @@ export function useFormationAnnounce(
     }
 
     try {
-      await mutation.mutateAsync({ sessionId, images, note: noteToSend });
+      await mutation.mutateAsync({
+        sessionId,
+        images: images.map((src) => ({ src })),
+        note: noteToSend,
+      });
     } catch (error) {
       toastError(error instanceof Error ? error.message : SEND_FAILED);
       return;

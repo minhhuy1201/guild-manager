@@ -109,12 +109,26 @@ export async function saveTeamSettings(
   );
 }
 
+/**
+ * One captured line-up image, as it crosses the Server Action boundary.
+ *
+ * Wrapped in an object rather than sent as a bare string: React's reply decoder counts the length of
+ * every string held directly in an array against a 1,000,000 limit once the array has more than one
+ * item, and two webp line-ups of ~600k characters each tripped it ("Maximum array nesting
+ * exceeded") — a two-match day never reached the API. A string inside an object is not counted.
+ * Next exposes no setting for that limit, so the shape is the fix.
+ */
+export interface AnnouncementImageArg {
+  /** `data:image/webp;base64,…` */
+  src: string;
+}
+
 /** Arguments of `announceFormation`. `sessionId` travels on the URL; `images` and `note` are sent. */
 export interface AnnounceFormationArgs {
   /** Id of the battle day being announced */
   sessionId: string;
-  /** One `data:image/webp;base64,…` per match, in match order */
-  images: string[];
+  /** One image per match, in match order */
+  images: AnnouncementImageArg[];
   /** The Announcement note; the server trims it and treats an empty one as none */
   note?: string;
 }
@@ -132,7 +146,10 @@ export async function announceFormation(
       `/team-builder/formations/${encodeURIComponent(input.sessionId)}/announce`,
       {
         method: "POST",
-        body: JSON.stringify({ images: input.images, note: input.note }),
+        body: JSON.stringify({
+          images: input.images.map((image) => image.src),
+          note: input.note,
+        }),
         headers: await authHeader(),
       }
     )
