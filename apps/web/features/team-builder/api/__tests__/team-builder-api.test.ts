@@ -90,7 +90,7 @@ describe("team builder API", () => {
   it("posts only the images when announcing", async () => {
     const fetchMock = mockFetch({ status: 200, body: { data: {} } });
 
-    await announceFormation({ sessionId: "a b", images: ["data:image/png;base64,x"] });
+    await announceFormation({ sessionId: "a b", images: [{ src: "data:image/png;base64,x" }] });
 
     const { url, init } = requestOf(fetchMock);
     expect(url).toContain("/team-builder/formations/a%20b/announce");
@@ -104,7 +104,7 @@ describe("team builder API", () => {
 
     await announceFormation({
       sessionId: "s1",
-      images: ["data:image/webp;base64,AQID"],
+      images: [{ src: "data:image/webp;base64,AQID" }],
       note: "Đổi map trận 2",
     });
 

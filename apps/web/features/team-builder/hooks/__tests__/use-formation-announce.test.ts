@@ -77,7 +77,7 @@ describe("useFormationAnnounce - lưu ý thêm", () => {
 
     expect(announceMock).toHaveBeenCalledWith({
       sessionId: "session-1",
-      images: ["data:image/webp;base64,AQID"],
+      images: [{ src: "data:image/webp;base64,AQID" }],
       note: "Đổi map trận 2",
     });
   });
