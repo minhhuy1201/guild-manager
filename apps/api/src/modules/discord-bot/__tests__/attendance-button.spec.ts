@@ -14,6 +14,8 @@ import { InteractionRouter } from '../interaction-router';
 
 const PRESS = {
   type: 3 as const,
+  application_id: '777',
+  token: 'interaction-token',
   data: { custom_id: 'dd:session-1:meo-beo-k7ma3x:1' },
   member: { user: { id: '111' } },
 };
@@ -184,6 +186,7 @@ describe('người ngoài bấm nút trên bảng công khai', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
   }
 
@@ -241,6 +244,7 @@ describe('lỗi từ AttendanceService', () => {
       deps.characters,
       deps.actors,
       { get: jest.fn().mockReturnValue('') } as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,

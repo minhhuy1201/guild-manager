@@ -7,6 +7,7 @@ import { CharactersModule } from '../characters/characters.module';
 import { ClassSurveyModule } from '../class-survey/class-survey.module';
 import { TeamBuilderModule } from '../team-builder/team-builder.module';
 import { ActorResolver } from './actor-resolver';
+import { AdminAlertService } from './admin-alert.service';
 import { BotChannelService } from './bot-channel.service';
 import { CatRaceAnnounceController } from './cat-race-announce.controller';
 import { CatRaceAnnouncerService } from './cat-race-announcer.service';
@@ -53,6 +54,7 @@ import { TeamNoticeService } from './team-notice.service';
     DiscordSignatureGuard,
     InteractionRouter,
     ActorResolver,
+    AdminAlertService,
     BotChannelService,
     DiscordRestClient,
     ReminderService,

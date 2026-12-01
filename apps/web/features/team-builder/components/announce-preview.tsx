@@ -11,6 +11,7 @@ import {
   previewDirectMessageContent,
 } from "../lib/discord-preview";
 import type { PreviewSession } from "../lib/discord-preview";
+import { manualImageName } from "../lib/manual-announcement";
 import { DiscordMessageContent } from "./discord-message-content";
 import { DiscordMessageFrame } from "./discord-message-frame";
 
@@ -69,7 +70,7 @@ export function AnnouncePreview({
           <TabsContent value="channel" className={PANEL_FADE}>
             <DiscordMessageFrame
               time={time}
-              attachments={Array.from({ length: imageCount }, (_, index) => `doi-hinh-${index + 1}.webp`)}
+              attachments={Array.from({ length: imageCount }, (_, index) => manualImageName(index))}
             >
               <DiscordMessageContent content={previewChannelContent(session, noteOrNull, now)} />
             </DiscordMessageFrame>

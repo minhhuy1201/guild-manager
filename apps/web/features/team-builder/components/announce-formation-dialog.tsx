@@ -15,9 +15,13 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { ANNOUNCEMENT_NOTE_MAX_CHARS } from "@guild/shared/schemas";
-import type { TeamNoticeOutcome } from "../hooks/use-formation-announce";
+import type {
+  FailedAnnouncement,
+  TeamNoticeOutcome,
+} from "../hooks/use-formation-announce";
 import type { PreviewSession } from "../lib/discord-preview";
 import { AnnouncePreview } from "./announce-preview";
+import { ManualAnnouncementPanel } from "./manual-announcement-panel";
 import { TeamNoticeReportView } from "./team-notice-report";
 
 const NOTIFY_MEMBERS_ID = "announce-notify-members";
@@ -42,6 +46,8 @@ interface AnnounceFormationDialogProps {
   note: string;
   /** Null until the announcement went out with the direct messages switched on */
   outcome: TeamNoticeOutcome | null;
+  /** The last send that failed, offered for posting by hand; null otherwise */
+  failed: FailedAnnouncement | null;
   /** Called when the user edits the note */
   onNoteChange: (note: string) => void;
   /** Called when the user toggles the direct messages */
@@ -72,6 +78,7 @@ interface AnnounceFormationDialogProps {
  * @param session - The battle day being announced, for the preview
  * @param note - The Announcement note typed so far
  * @param outcome - How the direct messages ended, null before the announcement went out
+ * @param failed - The last send that failed, null otherwise
  * @param onNoteChange - Called with the new text of the note
  * @param onNotifyMembersChange - Called with the new value of the switch
  * @param onRetry - Message the members who were left out, or everyone after a failed request
@@ -89,6 +96,7 @@ export function AnnounceFormationDialog({
   session,
   note,
   outcome,
+  failed,
   onNoteChange,
   onNotifyMembersChange,
   onRetry,
@@ -227,6 +235,9 @@ export function AnnounceFormationDialog({
               notifyMembers={notifyMembers}
             />
           </div>
+          {failed ? (
+            <ManualAnnouncementPanel failed={failed} session={session} note={note} />
+          ) : null}
           <DialogFooter>
             <Button
               variant="ghost"

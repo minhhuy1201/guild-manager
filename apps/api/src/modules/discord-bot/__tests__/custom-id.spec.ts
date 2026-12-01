@@ -8,6 +8,8 @@ import {
   decodeSurveyFillId,
   encodeAttendanceButtonId,
   encodeSurveyFillId,
+  decodeTeamNoticeRetryId,
+  encodeTeamNoticeRetryId,
 } from '../custom-id';
 
 describe('custom_id của nút điểm danh', () => {
@@ -128,5 +130,30 @@ describe('custom_id của bảng trả lời khảo sát', () => {
         confidence: ClassChangeConfidence.SURE,
       }),
     ).toThrow();
+  });
+});
+
+describe('custom_id của nút gửi lại Team notice', () => {
+  it('mã hoá rồi giải mã ra đúng ngày, người và các trận', () => {
+    const value = {
+      sessionId: 'cmx1lkyj9000008kw2ijpsskt',
+      characterId: 'cmx1lkyj9000108kw3abcdefg',
+      matchIndexes: [1, 2],
+    };
+
+    expect(decodeTeamNoticeRetryId(encodeTeamNoticeRetryId(value))).toEqual(
+      value,
+    );
+  });
+
+  it('không nhận custom_id của nút khác', () => {
+    expect(decodeTeamNoticeRetryId('dd:s:c:1')).toBeNull();
+    expect(decodeTeamNoticeRetryId('ann:diem-danh')).toBeNull();
+  });
+
+  it('không nhận số trận ngoài 1 và 2', () => {
+    expect(decodeTeamNoticeRetryId('tn:s:c:3')).toBeNull();
+    expect(decodeTeamNoticeRetryId('tn:s:c:')).toBeNull();
+    expect(decodeTeamNoticeRetryId('tn:s:c:1.x')).toBeNull();
   });
 });

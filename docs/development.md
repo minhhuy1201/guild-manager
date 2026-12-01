@@ -109,6 +109,8 @@ Developer tooling only, and entirely optional — no app reads it.
 |---|---|
 | `AUTH_SECRET` | Verifies the JWT signed by the API (HMAC-SHA256) — must equal the API's value |
 | `NEXT_PUBLIC_API_URL` | Backend base URL, defaults to `http://localhost:3001/api` |
+| `NEXT_PUBLIC_DISCORD_GUILD_ROLE_ID` | Same value as the API's `DISCORD_GUILD_ROLE_ID`. Only for the announcement text the team builder offers to copy when the bot could not post it (`config/discord.ts`). Optional locally: empty, the copy spells `@Bang` as a plain name |
+| `NEXT_PUBLIC_DISCORD_BAO_BAN_CHANNEL_ID` | Same value as the API's `DISCORD_BAO_BAN_CHANNEL_ID`, for the same copied text. Optional locally |
 | `API_INTERNAL_URL` | Server-side override of the URL above for the requests the web server makes itself, set by the Docker `dev` profile only: the browser calls the API on `localhost`, the web container calls it as `api`. A link the browser follows (the Discord login) always uses `NEXT_PUBLIC_API_URL` (`PUBLIC_API_URL` in `config/api.ts`). Leave it unset when running on the host |
 
 The web app **never** connects to the database. There are no Supabase variables on the web side.

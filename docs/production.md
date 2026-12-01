@@ -115,6 +115,8 @@ so the web container can reach the API container.
 |---|---|
 | `AUTH_SECRET` | Exactly the API's value |
 | `NEXT_PUBLIC_API_URL` | `https://<api-domain>/api` — note the `/api` suffix, which is `API_PREFIX` |
+| `NEXT_PUBLIC_DISCORD_GUILD_ROLE_ID` | Exactly the API's `DISCORD_GUILD_ROLE_ID` — `next build` fails without it |
+| `NEXT_PUBLIC_DISCORD_BAO_BAN_CHANNEL_ID` | Exactly the API's `DISCORD_BAO_BAN_CHANNEL_ID` — `next build` fails without it |
 
 > **Never mark a `NEXT_PUBLIC_*` variable as "Sensitive" on Vercel.** A sensitive value is withheld
 > from the build, and Next.js then inlines the literal string `[SENSITIVE]` in its place. The bundle

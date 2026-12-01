@@ -25,7 +25,7 @@ interface TeamNoticeReportViewProps {
  */
 export function TeamNoticeReportView({ report }: TeamNoticeReportViewProps) {
   const groups: ReportGroup[] = [
-    { title: "Chặn tin nhắn từ bot", members: report.blocked },
+    { title: "Tắt tin nhắn riêng từ bot hoặc server", members: report.blocked },
     { title: "Chưa có Discord ID", members: report.missingDiscordId },
     { title: "Chưa điểm danh Có", members: report.notPresent },
     { title: "Chưa nhắn được", members: report.unsent },

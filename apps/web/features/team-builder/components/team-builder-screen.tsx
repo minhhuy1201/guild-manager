@@ -319,6 +319,7 @@ export function TeamBuilderScreen() {
           note={announce.note}
           onNoteChange={announce.setNote}
           outcome={announce.outcome}
+          failed={announce.failed}
           onNotifyMembersChange={announce.setNotifyMembers}
           onRetry={announce.retry}
           onOpenChange={announce.setOpen}

@@ -7,7 +7,7 @@ import {
   commandOptionValue,
 } from '../interaction.schema';
 import { deferredEphemeral } from '../reply';
-import { undeliveredLines } from '../reminder-alert';
+import { REMINDER_UNSENT_LABEL, undeliveredLines } from '../reminder-alert';
 import { requireCommand } from '../require-command';
 import type {
   CommandResult,
@@ -115,7 +115,7 @@ export const nhacDiemDanhCommand: SlashCommand<CommandResult> = {
           return {
             content: [
               `Đã nhắc ${outcome.deliveredCount}/${outcome.missingCount} người cho ${outcome.sessionCount} ngày đánh.`,
-              ...undeliveredLines(outcome),
+              ...undeliveredLines(outcome, REMINDER_UNSENT_LABEL),
             ].join('\n'),
           };
 

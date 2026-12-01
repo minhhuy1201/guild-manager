@@ -35,10 +35,16 @@ export interface DmRecipient {
   files?: OutgoingFile[];
 }
 
+/** Discord codes meaning the member does not accept DMs from the bot, so a retry cannot help. */
+const REFUSED_BY_MEMBER: ReadonlySet<number> = new Set([
+  DISCORD_ERROR_CODE.cannotMessageUser,
+  DISCORD_ERROR_CODE.noMutualGuilds,
+]);
+
 /**
  * How one recipient's delivery ended: `blocked` means the member does not accept DMs from the bot
- * (Discord 50007), `unsent` means it did not go out for any other reason, including a run that
- * stopped before reaching them.
+ * (Discord 50007, or 50278 once they turned off DMs from the guild's members), `unsent` means it
+ * did not go out for any other reason, including a run that stopped before reaching them.
  */
 export type DmResult = 'sent' | 'blocked' | 'unsent';
 
@@ -72,6 +78,9 @@ export class DmSenderService {
   async sendAll(recipients: readonly DmRecipient[]): Promise<DmResult[]> {
     const results: DmResult[] = [];
     const startedAt = this.clock.now().getTime();
+    // A member placed in both matches gets two notices; once Discord refused the first, asking for
+    // the second only spends a request and the time budget on the same refusal.
+    const refused = new Set<string>();
     let stopped = false;
 
     for (const recipient of recipients) {
@@ -87,11 +96,19 @@ export class DmSenderService {
         continue;
       }
 
+      if (refused.has(recipient.discordId)) {
+        results.push('blocked');
+        continue;
+      }
+
       const result = await this.deliver(recipient);
 
       switch (result) {
-        case 'sent':
         case 'blocked':
+          refused.add(recipient.discordId);
+          results.push(result);
+          break;
+        case 'sent':
         case 'unsent':
           results.push(result);
           break;
@@ -144,7 +161,7 @@ export class DmSenderService {
       return 'sent';
     } catch (error) {
       if (error instanceof DiscordApiError) {
-        if (error.code === DISCORD_ERROR_CODE.cannotMessageUser) {
+        if (error.code !== null && REFUSED_BY_MEMBER.has(error.code)) {
           return 'blocked';
         }
 

@@ -3,6 +3,7 @@ import type { BattleSession, MatchFormation } from '@guild/shared/schemas';
 
 import { DiscordApiError } from '../discord-rest';
 import { Clock } from '../../../common';
+import { AdminAlertService } from '../admin-alert.service';
 import { DmSenderService } from '../dm-sender.service';
 import { TeamNoticeService } from '../team-notice.service';
 
@@ -113,6 +114,12 @@ function build(options: BuildOptions = {}) {
   };
   const config = { get: jest.fn().mockReturnValue(CHANNEL_ID) };
   const clock = new SteppingClock();
+  // The real alert service over a stubbed channel, so "nothing to report" is seen as no post at all.
+  const alertPost = jest.fn().mockResolvedValue(undefined);
+  const alerts = new AdminAlertService(
+    { get: jest.fn().mockResolvedValue('999') } as never,
+    { postMessage: alertPost } as never,
+  );
 
   const service = new TeamNoticeService(
     battleSessions as never,
@@ -120,10 +127,11 @@ function build(options: BuildOptions = {}) {
     attendance as never,
     characters as never,
     new DmSenderService(rest as never, clock),
+    alerts,
     config as never,
   );
 
-  return { service, battleSessions, rest, clock };
+  return { service, battleSessions, rest, clock, alertPost };
 }
 
 /** The text of every message sent, in send order, with the DM channel it went to. */
@@ -674,6 +682,42 @@ describe('TeamNoticeService.notifyMembers - nhắn lại theo danh sách', () =>
 
     expect(rest.openDm).not.toHaveBeenCalled();
     expect(report.totalCount).toBe(0);
+  });
+});
+
+describe('TeamNoticeService.notifyMembers - cảnh báo kênh admin', () => {
+  it('lần gửi đầu có người không nhận được thì đăng một tin vào kênh admin', async () => {
+    const { service, alertPost } = build();
+
+    await service.notifyMembers('session-1');
+
+    expect(alertPost).toHaveBeenCalledTimes(1);
+    const [channelId, payload] = alertPost.mock.calls[0] as [
+      string,
+      { content: string },
+    ];
+    expect(channelId).toBe('999');
+    expect(payload.content).toContain('Klein (trận 1)');
+  });
+
+  it('ai cũng nhận được thì không đăng gì', async () => {
+    const { service, alertPost } = build({
+      matches: [{ slots: { 'team-1-pos-1': 'kirito' }, notes: {} }],
+    });
+
+    await service.notifyMembers('session-1');
+
+    expect(alertPost).not.toHaveBeenCalled();
+  });
+
+  it('nhắn lại theo danh sách thì không đăng thêm cảnh báo', async () => {
+    const { service, alertPost } = build();
+
+    await service.notifyMembers('session-1', [
+      { characterId: 'klein', matchIndex: 1 },
+    ]);
+
+    expect(alertPost).not.toHaveBeenCalled();
   });
 });
 
