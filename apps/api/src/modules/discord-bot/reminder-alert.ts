@@ -5,19 +5,27 @@ import { takeWithinLimit } from './message-limits';
 export interface UndeliveredGroups {
   /** No Discord ID filled in, so there was nobody to message */
   unlinked: string[];
-  /** Blocks DMs from the bot */
+  /** Refuses DMs from the bot, or from the guild's members as a whole */
   blocked: string[];
   /** Not sent for any other reason: a rate limit, the time budget, a Discord error */
   unsent: string[];
 }
 
-/** Heading and label of each group, in the order they are listed. */
-const GROUP_LABELS: readonly { key: keyof UndeliveredGroups; label: string }[] =
-  [
-    { key: 'unlinked', label: 'Chưa liên kết Discord ID' },
-    { key: 'blocked', label: 'Chặn DM từ bot' },
-    { key: 'unsent', label: 'Chưa gửi được (chạy /nhac-diem-danh để nhắc bù)' },
-  ];
+/** What the reminder's `unsent` line tells the admin to do about it. */
+export const REMINDER_UNSENT_LABEL =
+  'Chưa gửi được (chạy /nhac-diem-danh để nhắc bù)';
+
+/**
+ * Heading of each group, in the order they are listed. `unsent` is the caller's: what to do about
+ * a message that did not go out depends on which feature sent it.
+ */
+const GROUP_LABELS: readonly {
+  key: Exclude<keyof UndeliveredGroups, 'unsent'>;
+  label: string;
+}[] = [
+  { key: 'unlinked', label: 'Chưa liên kết Discord ID' },
+  { key: 'blocked', label: 'Chặn DM từ bot hoặc từ server' },
+];
 
 /** Characters kept free for the lead line and the labels, so the names share what is left. */
 const RESERVED_LENGTH = 300;
@@ -28,7 +36,9 @@ const RESERVED_LENGTH = 300;
  * @returns true when at least one person did not get their reminder
  */
 export function hasUndelivered(groups: UndeliveredGroups): boolean {
-  return GROUP_LABELS.some(({ key }) => groups[key].length > 0);
+  return [groups.unlinked, groups.blocked, groups.unsent].some(
+    (names) => names.length > 0,
+  );
 }
 
 /**
@@ -38,11 +48,21 @@ export function hasUndelivered(groups: UndeliveredGroups): boolean {
  * cannot push the others out and the whole text is always postable.
  *
  * @param groups - Who the run could not reach
+ * @param unsentLabel - Heading of the `unsent` line, naming what to do about it
  * @returns One line per group that has anyone in it
  */
-export function undeliveredLines(groups: UndeliveredGroups): string[] {
-  const present = GROUP_LABELS.filter(({ key }) => groups[key].length > 0);
-  const share = Math.floor((MAX_CONTENT_LENGTH - RESERVED_LENGTH) / 3);
+export function undeliveredLines(
+  groups: UndeliveredGroups,
+  unsentLabel: string,
+): string[] {
+  const labels = [
+    ...GROUP_LABELS,
+    { key: 'unsent', label: unsentLabel },
+  ] as const;
+  const present = labels.filter(({ key }) => groups[key].length > 0);
+  const share = Math.floor(
+    (MAX_CONTENT_LENGTH - RESERVED_LENGTH) / labels.length,
+  );
 
   return present.map(({ key, label }) => {
     const names = takeWithinLimit(groups[key], {
@@ -63,7 +83,7 @@ export function undeliveredLines(groups: UndeliveredGroups): string[] {
 export function reminderUndeliveredText(groups: UndeliveredGroups): string {
   return [
     '⚠️ Nhắc điểm danh 9h: có người không nhận được tin nhắc.',
-    ...undeliveredLines(groups),
+    ...undeliveredLines(groups, REMINDER_UNSENT_LABEL),
   ].join('\n');
 }
 

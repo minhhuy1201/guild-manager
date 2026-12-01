@@ -18,10 +18,12 @@ import { AttendanceService } from '../attendance/attendance.public';
 import { BattleSessionsService } from '../battle-sessions/battle-sessions.public';
 import { CharactersService } from '../characters/characters.public';
 import { TeamBuilderService } from '../team-builder/team-builder.public';
+import { AdminAlertService } from './admin-alert.service';
 import { DmSenderService } from './dm-sender.service';
 import type { DmRecipient } from './dm-sender.service';
 import type { OutgoingFile } from './discord-rest';
 import { buildTeamNotice } from './team-notice';
+import { teamNoticeAlert } from './team-notice-alert';
 import { isWanted, placementsOf } from './team-notice-plan';
 import type { MemberRow } from './team-notice-plan';
 import { webpFileFromDataUrl } from './webp-file';
@@ -60,6 +62,7 @@ export class TeamNoticeService {
     private readonly attendance: AttendanceService,
     private readonly characters: CharactersService,
     private readonly dmSender: DmSenderService,
+    private readonly alerts: AdminAlertService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -75,7 +78,9 @@ export class TeamNoticeService {
    * @param teamImages - Card image of each (match, team) that has one. A team without one gets the
    *   text notice; an image for a pair nobody is notified in is never sent.
    * @param note - Announcement note shown under every notice's headline; omitted when there is none
-   * @returns Who was messaged and, for everyone else, why not
+   * @returns Who was messaged and, for everyone else, why not. A first send (no `only`) that left
+   *   someone out is also posted to the admin channel, with a button to message each failed member
+   *   again
    * @throws NotFoundException when the battle day does not exist
    * @throws BadRequestException when the day's attendance is still open (nothing announced yet)
    */
@@ -178,7 +183,7 @@ export class TeamNoticeService {
       bucket.push(target);
     });
 
-    return verifyResponse(teamNoticeReportSchema, {
+    const report = verifyResponse(teamNoticeReportSchema, {
       sentCount: sent.length,
       totalCount:
         sent.length +
@@ -191,5 +196,22 @@ export class TeamNoticeService {
       notPresent,
       unsent,
     } satisfies TeamNoticeReport);
+
+    // Only the first send is reported: a retry, from the web or from the alert's own button, answers
+    // whoever pressed it, and a fresh alert per press would bury the one still being worked through.
+    if (only === undefined) {
+      const alert = teamNoticeAlert(
+        {
+          id: sessionId,
+          isGuildWar: session.isGuildWar,
+          dateTime: new Date(session.dateTime),
+        },
+        report,
+      );
+
+      if (alert) await this.alerts.post(alert);
+    }
+
+    return report;
   }
 }

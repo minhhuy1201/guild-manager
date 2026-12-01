@@ -124,6 +124,12 @@ export const DISCORD_TIMESTAMP_HEADER = 'x-signature-timestamp';
 export const DISCORD_ERROR_CODE = {
   /** The user does not accept direct messages from the bot */
   cannotMessageUser: 50007,
+  /**
+   * Discord finds no server the bot and the user share that lets the bot message them. Also what a
+   * member still in the guild gets once they turned off DMs from that server's members, so it is a
+   * refusal on the member's side, like 50007, not something a retry fixes.
+   */
+  noMutualGuilds: 50278,
   /** The bot opened too many direct messages too quickly and risks being blocked from more */
   openingDmsTooFast: 40003,
 } as const;

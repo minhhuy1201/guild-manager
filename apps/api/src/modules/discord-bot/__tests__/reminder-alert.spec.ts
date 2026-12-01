@@ -3,6 +3,7 @@ import {
   hasUndelivered,
   reminderFailureText,
   reminderUndeliveredText,
+  REMINDER_UNSENT_LABEL,
   undeliveredLines,
 } from '../reminder-alert';
 
@@ -23,7 +24,7 @@ describe('undelivered groups', () => {
   };
 
   it('chỉ liệt kê nhóm có người', () => {
-    const lines = undeliveredLines(groups);
+    const lines = undeliveredLines(groups, REMINDER_UNSENT_LABEL);
 
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('Chim Sẻ');

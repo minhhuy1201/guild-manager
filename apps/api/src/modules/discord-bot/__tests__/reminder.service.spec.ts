@@ -4,6 +4,7 @@ import { FixedClock } from '../../../common';
 import type { MessagePayload } from '../commands/command.types';
 import { DiscordApiError } from '../discord-rest';
 import { reminderFailureText } from '../reminder-alert';
+import { AdminAlertService } from '../admin-alert.service';
 import { DmSenderService } from '../dm-sender.service';
 import { ReminderService } from '../reminder.service';
 
@@ -110,8 +111,7 @@ function makeService(options: Options = {}) {
           ],
         ),
     } as never,
-    { get } as never,
-    { postMessage } as never,
+    new AdminAlertService({ get } as never, { postMessage } as never),
     dmSender,
     clock,
     { get: () => 'https://mmgh-nth.vercel.app' } as never,

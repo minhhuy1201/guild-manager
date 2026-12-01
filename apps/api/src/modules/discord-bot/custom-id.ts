@@ -261,3 +261,68 @@ export function decodeSurveyComponentId(
 
   return null;
 }
+
+/** Marks a custom_id as a "Gửi lại" button on a Team notice alert. */
+const TEAM_NOTICE_PREFIX = 'tn';
+
+/** Joins the match numbers inside the last part; the colon is already the part separator. */
+const MATCH_SEPARATOR = '.';
+
+/** Parts of a Team notice retry custom_id: prefix, session id, character id, matches. */
+const TEAM_NOTICE_PART_COUNT = 4;
+
+/** A stored match number, as the custom_id spells it: 1 or 2, one digit. */
+const MATCH_INDEX_PATTERN = /^[12]$/;
+
+/** What a Team notice retry button carries: whom to message again, for which matches. */
+export interface TeamNoticeRetryId {
+  sessionId: string;
+  characterId: string;
+  /** Stored match numbers the member was not reached for, at least one */
+  matchIndexes: number[];
+}
+
+/**
+ * Build the custom_id of the "Gửi lại" button on a Team notice alert.
+ *
+ * The button names one member, not the whole alert: Discord keeps no state between presses, and a
+ * list of everyone left out cannot fit in 100 characters.
+ *
+ * @param value - Battle day, member and the matches to message them about again
+ * @returns The custom_id string
+ * @throws Error when the result exceeds Discord's 100-character limit
+ */
+export function encodeTeamNoticeRetryId(value: TeamNoticeRetryId): string {
+  return assertWithinLimit(
+    [
+      TEAM_NOTICE_PREFIX,
+      value.sessionId,
+      value.characterId,
+      value.matchIndexes.join(MATCH_SEPARATOR),
+    ].join(SEPARATOR),
+  );
+}
+
+/**
+ * Read a Team notice retry button's custom_id back.
+ * @param customId - Raw custom_id from the interaction
+ * @returns The three parts, or null when this component is not that button
+ */
+export function decodeTeamNoticeRetryId(
+  customId: string,
+): TeamNoticeRetryId | null {
+  const parts = customId.split(SEPARATOR);
+
+  if (parts.length !== TEAM_NOTICE_PART_COUNT) return null;
+
+  const [prefix, sessionId, characterId, matches] = parts;
+
+  if (prefix !== TEAM_NOTICE_PREFIX) return null;
+  if (sessionId.length === 0 || characterId.length === 0) return null;
+
+  const matchParts = matches.split(MATCH_SEPARATOR);
+
+  if (!matchParts.every((part) => MATCH_INDEX_PATTERN.test(part))) return null;
+
+  return { sessionId, characterId, matchIndexes: matchParts.map(Number) };
+}

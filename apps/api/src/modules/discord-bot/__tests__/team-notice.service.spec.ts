@@ -113,6 +113,7 @@ function build(options: BuildOptions = {}) {
   };
   const config = { get: jest.fn().mockReturnValue(CHANNEL_ID) };
   const clock = new SteppingClock();
+  const alerts = { post: jest.fn().mockResolvedValue(undefined) };
 
   const service = new TeamNoticeService(
     battleSessions as never,
@@ -120,10 +121,11 @@ function build(options: BuildOptions = {}) {
     attendance as never,
     characters as never,
     new DmSenderService(rest as never, clock),
+    alerts as never,
     config as never,
   );
 
-  return { service, battleSessions, rest, clock };
+  return { service, battleSessions, rest, clock, alerts };
 }
 
 /** The text of every message sent, in send order, with the DM channel it went to. */
@@ -674,6 +676,38 @@ describe('TeamNoticeService.notifyMembers - nhắn lại theo danh sách', () =>
 
     expect(rest.openDm).not.toHaveBeenCalled();
     expect(report.totalCount).toBe(0);
+  });
+});
+
+describe('TeamNoticeService.notifyMembers - cảnh báo kênh admin', () => {
+  it('lần gửi đầu có người không nhận được thì đăng một tin vào kênh admin', async () => {
+    const { service, alerts } = build();
+
+    await service.notifyMembers('session-1');
+
+    expect(alerts.post).toHaveBeenCalledTimes(1);
+    const [payload] = alerts.post.mock.calls[0] as [{ content: string }];
+    expect(payload.content).toContain('Klein (trận 1)');
+  });
+
+  it('ai cũng nhận được thì không đăng gì', async () => {
+    const { service, alerts } = build({
+      matches: [{ slots: { 'team-1-pos-1': 'kirito' }, notes: {} }],
+    });
+
+    await service.notifyMembers('session-1');
+
+    expect(alerts.post).not.toHaveBeenCalled();
+  });
+
+  it('nhắn lại theo danh sách thì không đăng thêm cảnh báo', async () => {
+    const { service, alerts } = build();
+
+    await service.notifyMembers('session-1', [
+      { characterId: 'klein', matchIndex: 1 },
+    ]);
+
+    expect(alerts.post).not.toHaveBeenCalled();
   });
 });
 

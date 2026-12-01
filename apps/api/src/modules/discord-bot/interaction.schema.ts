@@ -87,6 +87,9 @@ const messageComponentInteractionSchema = z.object({
    * ephemeral one; everything else Discord sends here is ignored.
    */
   message: z.object({ flags: z.number().int().optional() }).optional(),
+  /** Address the original response, as on a command: a slow button answers through it. */
+  application_id: z.string().min(1),
+  token: z.string().min(1),
   ...invokerFields,
 });
 

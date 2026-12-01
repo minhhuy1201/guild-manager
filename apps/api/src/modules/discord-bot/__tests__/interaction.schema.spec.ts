@@ -17,6 +17,8 @@ import { MESSAGE_FLAG } from '../discord.constants';
 function pressWithFlags(flags?: number): MessageComponentInteraction {
   return interactionSchema.parse({
     type: 3,
+    application_id: '777',
+    token: 'interaction-token',
     data: { custom_id: 'dd:gw-2026-08-31:meo-beo-k7ma3x:1' },
     member: { user: { id: '111' } },
     ...(flags === undefined ? {} : { message: { flags } }),
@@ -27,6 +29,8 @@ describe('interactionSchema', () => {
   it('nhận lựa chọn của string select, giá trị nằm trong data.values', () => {
     const parsed = interactionSchema.parse({
       type: 3,
+      application_id: '777',
+      token: 'interaction-token',
       data: { custom_id: 'cs:chon:s1', component_type: 3, values: ['KEEP'] },
       member: { user: { id: '111' } },
     }) as MessageComponentInteraction;
@@ -99,6 +103,8 @@ describe('MESSAGE_COMPONENT', () => {
   it('nhận một lượt bấm nút', () => {
     const parsed = interactionSchema.parse({
       type: 3,
+      application_id: '777',
+      token: 'interaction-token',
       data: { custom_id: 'dd:gw-2026-08-31:meo-beo-k7ma3x:1' },
       member: { user: { id: '111' } },
     });

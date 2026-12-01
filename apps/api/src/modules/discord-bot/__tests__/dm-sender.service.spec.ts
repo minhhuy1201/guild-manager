@@ -27,6 +27,11 @@ const BLOCKED = new DiscordApiError(
   'user:d-b',
   '{"code":50007,"message":"Cannot send messages to this user"}',
 );
+const NO_MUTUAL_GUILDS = new DiscordApiError(
+  403,
+  'dm-b',
+  '{"message":"Cannot send messages to this user due to having no mutual guilds","code":50278}',
+);
 const TOO_FAST = new DiscordApiError(
   400,
   'user:d-b',
@@ -174,6 +179,26 @@ describe('DmSenderService.sendAll', () => {
 
     expect(await run(service)).toEqual(['sent', 'blocked', 'sent']);
     expect(rest.postMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('không còn server chung cho phép DM (50278) cũng là blocked', async () => {
+    const { service, rest } = build();
+    failFor(rest, 'd-b', NO_MUTUAL_GUILDS);
+
+    expect(await run(service)).toEqual(['sent', 'blocked', 'sent']);
+  });
+
+  it('người đã từ chối thì lượt sau cùng Discord ID không gọi Discord nữa', async () => {
+    const { service, rest } = build();
+    failFor(rest, 'd-b', BLOCKED);
+    const [a, b] = recipients();
+
+    expect(await service.sendAll([a, b, b])).toEqual([
+      'sent',
+      'blocked',
+      'blocked',
+    ]);
+    expect(opens(rest, 'd-b')).toBe(1);
   });
 
   it('429 thì chờ đúng retry_after rồi thử lại một lần', async () => {

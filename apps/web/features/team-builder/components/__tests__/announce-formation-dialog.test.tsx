@@ -33,6 +33,7 @@ function renderDialog(
       note=""
       onNoteChange={vi.fn()}
       outcome={null}
+      failed={null}
       onNotifyMembersChange={vi.fn()}
       onRetry={vi.fn()}
       onOpenChange={vi.fn()}
@@ -139,6 +140,43 @@ describe("AnnounceFormationDialog - lưu ý thêm", () => {
   });
 });
 
+describe("AnnounceFormationDialog - bot không đăng được", () => {
+  const FAILED = {
+    error: "Discord từ chối gửi tin.",
+    images: ["data:image/webp;base64,AAA", "data:image/webp;base64,BBB"],
+  };
+
+  it("chưa lỗi thì không có nút copy", () => {
+    renderDialog();
+
+    expect(screen.queryByRole("button", { name: /Copy nội dung/ })).toBeNull();
+  });
+
+  it("lỗi thì hiện lý do, nút copy và nút tải đúng số ảnh", () => {
+    renderDialog({ failed: FAILED });
+
+    expect(screen.getByText("Discord từ chối gửi tin.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Copy nội dung/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Tải 2 ảnh đội hình/ })).toBeTruthy();
+  });
+
+  it("bấm copy thì chép nội dung thông báo kèm lưu ý vào clipboard", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    renderDialog({ failed: FAILED, note: "Đổi map trận 2" });
+
+    fireEvent.click(screen.getByRole("button", { name: /Copy nội dung/ }));
+
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+    const [text] = writeText.mock.calls[0] as [string];
+    expect(text).toContain("SCRIM 20:30 19/08");
+    expect(text).toContain("Đổi map trận 2");
+  });
+});
+
 describe("AnnounceFormationDialog", () => {
   it("nói số người còn thiếu của từng trận", () => {
     renderDialog();
@@ -240,7 +278,7 @@ describe("AnnounceFormationDialog", () => {
         },
       });
 
-      expect(screen.getByText(/Chặn tin nhắn từ bot \(1\)/)).toBeTruthy();
+      expect(screen.getByText(/Tắt tin nhắn riêng từ bot hoặc server \(1\)/)).toBeTruthy();
       expect(screen.getByText("Asuna - trận 1")).toBeTruthy();
       expect(screen.getByText(/Chưa nhắn được \(1\)/)).toBeTruthy();
       expect(screen.getByText("Rika - trận 2")).toBeTruthy();
@@ -249,7 +287,7 @@ describe("AnnounceFormationDialog", () => {
     it("không hiện nhóm rỗng", () => {
       renderDialog({ outcome: { report, error: null } });
 
-      expect(screen.queryByText(/Chặn tin nhắn từ bot/)).toBeNull();
+      expect(screen.queryByText(/Tắt tin nhắn riêng từ bot hoặc server/)).toBeNull();
     });
 
     it("cả request lỗi thì hiện câu lỗi và nói tin channel đã đăng", () => {

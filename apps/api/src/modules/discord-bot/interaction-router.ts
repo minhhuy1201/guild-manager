@@ -1,5 +1,7 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Capability } from '@guild/shared/enums';
+import { can } from '@guild/shared/lib';
 import { waitUntil } from '@vercel/functions';
 
 import { assertNever, Clock } from '../../common';
@@ -13,7 +15,11 @@ import { BattleSessionsService } from '../battle-sessions/battle-sessions.public
 import { CharactersService } from '../characters/characters.public';
 import { ClassSurveyService } from '../class-survey/class-survey.public';
 import { ActorResolver } from './actor-resolver';
-import { buildOwnBoard, handleAttendanceButton } from './attendance-board';
+import {
+  buildOwnBoard,
+  handleAttendanceButton,
+  NOT_LINKED,
+} from './attendance-board';
 import {
   answerSurveyLevel,
   chooseSurveyOption,
@@ -40,7 +46,9 @@ import {
   AUTO_ATTEND_OFF_ID,
   AUTO_ATTEND_ON_ID,
   decodeSurveyComponentId,
+  decodeTeamNoticeRetryId,
   type SurveyComponentId,
+  type TeamNoticeRetryId,
   LEAVE_MODAL_ID,
 } from './custom-id';
 import { buildLeaveModal, readLeaveModal } from './leave-modal';
@@ -56,7 +64,9 @@ import {
   type MessageComponentInteraction,
   type ModalSubmitInteraction,
 } from './interaction.schema';
-import { ephemeral, ephemeralText } from './reply';
+import { deferredEphemeral, ephemeral, ephemeralText } from './reply';
+import { teamNoticeRetryReply } from './team-notice-alert';
+import { TeamNoticeService } from './team-notice.service';
 
 /** The only valid answer to Discord's health check. */
 interface PongReply {
@@ -67,11 +77,21 @@ interface PongReply {
 export type InteractionReply =
   PongReply | CommandReply | DeferredAck | UpdateMessageReply | ModalReply;
 
+/** An interaction that may be answered later: its application id and token address the answer. */
+type DeferrableInteraction = Pick<
+  ApplicationCommandInteraction | MessageComponentInteraction,
+  'application_id' | 'token'
+>;
+
 /** What Discord receives for a deferred command: the acknowledgement, never the background work. */
 type DeferredAck = Omit<DeferredReply, 'followUp'>;
 
 /** Shown when something failed that the user can do nothing about. */
 const UNEXPECTED = 'Có lỗi xảy ra. Thử lại sau hoặc điểm danh trên web.';
+
+/** Shown to a linked member pressing an alert's "Gửi lại" without the right to arrange teams. */
+const NOT_TEAM_BUILDER =
+  'Bạn chưa được cấp quyền xếp team nên không gửi lại được.';
 
 /** Shown when a submitted form is not one this build knows how to read. */
 const STALE_FORM = 'Biểu mẫu này không còn dùng được. Bấm lại nút Xin nghỉ.';
@@ -103,6 +123,7 @@ export class InteractionRouter {
     private readonly autoAttend: AutoAttendService,
     private readonly classSurveys: ClassSurveyService,
     private readonly clock: Clock,
+    private readonly teamNotices: TeamNoticeService,
   ) {}
 
   private readonly logger = new Logger(InteractionRouter.name);
@@ -177,12 +198,12 @@ export class InteractionRouter {
    * `waitUntil` keeps the Vercel Function alive after the response is sent, which is the only
    * reason a deferred reply can outlast the request.
    *
-   * @param interaction - The command invocation, whose token addresses the original response
-   * @param result - What the command returned
+   * @param interaction - The command or button press, whose token addresses the original response
+   * @param result - What the command or button returned
    * @returns The reply for Discord
    */
   private settle(
-    interaction: ApplicationCommandInteraction,
+    interaction: DeferrableInteraction,
     result: CommandResult,
   ): InteractionReply {
     switch (result.type) {
@@ -210,7 +231,7 @@ export class InteractionRouter {
    * @param followUp - The command's slow work
    */
   private async finishDeferred(
-    interaction: ApplicationCommandInteraction,
+    interaction: DeferrableInteraction,
     followUp: () => Promise<MessagePayload>,
   ): Promise<void> {
     let payload: MessagePayload;
@@ -272,6 +293,15 @@ export class InteractionRouter {
       return openAutoAttend(callerDiscordId(interaction), this.deps);
     }
 
+    const teamNoticeRetry = decodeTeamNoticeRetryId(interaction.data.custom_id);
+
+    if (teamNoticeRetry) {
+      return this.settle(
+        interaction,
+        await this.retryTeamNotice(interaction, teamNoticeRetry),
+      );
+    }
+
     const surveyComponent = decodeSurveyComponentId(interaction.data.custom_id);
 
     if (surveyComponent) {
@@ -302,6 +332,45 @@ export class InteractionRouter {
       default:
         return assertNever(outcome, 'Kết quả bấm nút ngoài dự kiến');
     }
+  }
+
+  /**
+   * Answer a "Gửi lại" press on a Team notice alert: message that one member again, then say how it
+   * went to whoever pressed.
+   *
+   * The alert sits in an admin channel, but a channel's audience is Discord's setting, not ours, so
+   * the press is held to the same Capability as the web's notify endpoint. Deferred because a DM
+   * round-trip, plus a 429 wait, can outlast Discord's 3-second window.
+   *
+   * The retry sends the text notice: the team card is captured by the admin's browser and never
+   * stored, and the Announcement note is not stored either.
+   *
+   * @param interaction - The validated button press
+   * @param retry - The decoded custom_id
+   * @returns A private refusal, or the deferred acknowledgement
+   */
+  private async retryTeamNotice(
+    interaction: MessageComponentInteraction,
+    retry: TeamNoticeRetryId,
+  ): Promise<CommandResult> {
+    const resolved = await this.actors.resolve(callerDiscordId(interaction));
+
+    if (!resolved) return ephemeralText(NOT_LINKED);
+    if (!can(resolved.actor, Capability.TEAM_BUILDER)) {
+      return ephemeralText(NOT_TEAM_BUILDER);
+    }
+
+    return deferredEphemeral(async () =>
+      teamNoticeRetryReply(
+        await this.teamNotices.notifyMembers(
+          retry.sessionId,
+          retry.matchIndexes.map((matchIndex) => ({
+            characterId: retry.characterId,
+            matchIndex,
+          })),
+        ),
+      ),
+    );
   }
 
   /**

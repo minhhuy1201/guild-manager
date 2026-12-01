@@ -11,7 +11,7 @@ export type PreviewSession = Pick<
 >;
 
 /** Stand-in ids for the three Discord objects the messages mention; the real ones live on the API. */
-const PREVIEW_IDS = {
+export const PREVIEW_IDS = {
   guildRoleId: "preview-guild",
   baoBanChannelId: "preview-bao-ban",
   bangChienChannelId: "preview-bang-chien",

@@ -16,6 +16,7 @@ import {
   encodeSurveyFillId,
   encodeSurveyLevelId,
   encodeSurveySelectId,
+  encodeTeamNoticeRetryId,
 } from '../custom-id';
 import { INTERACTION_RESPONSE_TYPE, MESSAGE_FLAG } from '../discord.constants';
 import { waitUntil } from '@vercel/functions';
@@ -40,6 +41,7 @@ function makeRouter(resolve: unknown = null): InteractionRouter {
     {} as never,
     { resolve: jest.fn().mockResolvedValue(resolve) } as never,
     { get: jest.fn().mockReturnValue('') } as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,
@@ -98,6 +100,8 @@ describe('InteractionRouter', () => {
   it('nút trên tin gửi cả bang mở một message riêng, không ghi đè tin đó', async () => {
     const reply = await makeRouter().route({
       type: 3,
+      application_id: '777',
+      token: 'interaction-token',
       data: { custom_id: ANNOUNCEMENT_ATTENDANCE_ID },
       member: { user: { id: '111' } },
     });
@@ -114,6 +118,8 @@ describe('InteractionRouter', () => {
   it('bấm nút mà bị từ chối thì nhận tin riêng, không ghi đè bảng', async () => {
     const reply = await makeRouter().route({
       type: 3,
+      application_id: '777',
+      token: 'interaction-token',
       data: { custom_id: 'dd:session-1:char-1:1' },
       member: { user: { id: '111' } },
     });
@@ -141,6 +147,7 @@ describe('InteractionRouter', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     await router.route({
@@ -159,6 +166,114 @@ describe('InteractionRouter', () => {
       expect(get).toHaveBeenCalledWith(key, { infer: true });
     }
   });
+  describe('nút gửi lại Team notice', () => {
+    const PRESS = {
+      type: 3 as const,
+      application_id: '777',
+      token: 'interaction-token',
+      data: {
+        custom_id: encodeTeamNoticeRetryId({
+          sessionId: 'session-1',
+          characterId: 'onyx',
+          matchIndexes: [1, 2],
+        }),
+      },
+      member: { user: { id: '111' } },
+    };
+
+    /** A report where both notices of the press went out. */
+    const SENT = {
+      sentCount: 2,
+      totalCount: 2,
+      blocked: [],
+      missingDiscordId: [],
+      notPresent: [],
+      unsent: [],
+    };
+
+    /**
+     * A router whose Team notice service and Discord client are stubs.
+     * @param resolved - What ActorResolver.resolve returns
+     * @returns The router with the stubs, for assertions
+     */
+    function retryRouter(resolved: unknown) {
+      const edit = jest.fn().mockResolvedValue(undefined);
+      const notifyMembers = jest.fn().mockResolvedValue(SENT);
+      const router = new InteractionRouter(
+        {} as never,
+        {} as never,
+        {} as never,
+        { resolve: jest.fn().mockResolvedValue(resolved) } as never,
+        { get: jest.fn().mockReturnValue('') } as never,
+        {} as never,
+        {} as never,
+        { editOriginalResponse: edit } as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        { notifyMembers } as never,
+      );
+
+      return { router, edit, notifyMembers };
+    }
+
+    beforeEach(() => {
+      (waitUntil as jest.Mock).mockClear();
+    });
+
+    it('người chưa gán nhân vật bị từ chối riêng, không gửi gì', async () => {
+      const { router, notifyMembers } = retryRouter(null);
+
+      const reply = await router.route(PRESS);
+
+      expect(reply).toEqual({
+        type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
+        data: { content: NOT_LINKED, flags: MESSAGE_FLAG.ephemeral },
+      });
+      expect(notifyMembers).not.toHaveBeenCalled();
+    });
+
+    it('thành viên không có quyền xếp team bị từ chối, không gửi gì', async () => {
+      const { router, notifyMembers } = retryRouter({
+        actor: { sub: '111', role: GuildRole.MEMBER, type: TOKEN_TYPE.access },
+        character: { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
+      });
+
+      const reply = await router.route(PRESS);
+
+      expect(reply).toMatchObject({
+        type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
+        data: { flags: MESSAGE_FLAG.ephemeral },
+      });
+      expect(waitUntil).not.toHaveBeenCalled();
+      expect(notifyMembers).not.toHaveBeenCalled();
+    });
+
+    it('admin bấm thì trả lời trễ, gửi lại đúng người và trận rồi sửa câu trả lời', async () => {
+      const { router, edit, notifyMembers } = retryRouter({
+        actor: { sub: '111', role: GuildRole.ADMIN, type: TOKEN_TYPE.access },
+        character: null,
+      });
+
+      const reply = await router.route(PRESS);
+      const calls = (waitUntil as jest.Mock).mock.calls;
+      await (calls[calls.length - 1] as [Promise<void>])[0];
+
+      expect(reply).toEqual({
+        type: INTERACTION_RESPONSE_TYPE.deferredChannelMessageWithSource,
+        data: { flags: MESSAGE_FLAG.ephemeral },
+      });
+      expect(notifyMembers).toHaveBeenCalledWith('session-1', [
+        { characterId: 'onyx', matchIndex: 1 },
+        { characterId: 'onyx', matchIndex: 2 },
+      ]);
+      expect(edit).toHaveBeenCalledWith('777', 'interaction-token', {
+        content: '✅ Đã gửi lại 2 tin.',
+      });
+    });
+  });
+
   describe('lệnh trả lời trễ', () => {
     const ADMIN = {
       actor: { sub: '111', role: GuildRole.ADMIN, type: TOKEN_TYPE.access },
@@ -191,6 +306,7 @@ describe('InteractionRouter', () => {
         {} as never,
         { run } as never,
         { editOriginalResponse: edit } as never,
+        {} as never,
         {} as never,
         {} as never,
         {} as never,
@@ -325,12 +441,15 @@ describe('InteractionRouter', () => {
         {} as never,
         {} as never,
         new FixedClock(vn('2026-10-04T12:00')),
+        {} as never,
       );
     }
 
     it('bấm nút Xin nghỉ mở modal, không gửi tin mới', async () => {
       const reply = await leaveRouter(jest.fn()).route({
         type: 3,
+        application_id: '777',
+        token: 'interaction-token',
         data: { custom_id: ANNOUNCEMENT_LEAVE_ID },
         member: { user: { id: '111' } },
       });
@@ -391,6 +510,8 @@ describe('InteractionRouter', () => {
     const ON = { enabled: true, enabledAt: ENABLED_AT };
     const press = (customId: string) => ({
       type: 3 as const,
+      application_id: '777',
+      token: 'interaction-token',
       data: { custom_id: customId },
       member: { user: { id: '111' } },
     });
@@ -413,6 +534,7 @@ describe('InteractionRouter', () => {
         autoAttend as never,
         {} as never,
         new FixedClock(vn('2026-10-27T12:00')),
+        {} as never,
       );
     }
 
@@ -570,6 +692,8 @@ describe('InteractionRouter - khảo sát lưu phái', () => {
   });
   const press = (customId: string, values?: string[]) => ({
     type: 3 as const,
+    application_id: '777',
+    token: 'interaction-token',
     data: { custom_id: customId, ...(values ? { values } : {}) },
     member: { user: { id: '111' } },
   });
@@ -634,6 +758,7 @@ describe('InteractionRouter - khảo sát lưu phái', () => {
         answer: opts.answer ?? jest.fn(),
       } as never,
       new FixedClock(vn('2026-11-01T12:00')),
+      {} as never,
     );
   }
 

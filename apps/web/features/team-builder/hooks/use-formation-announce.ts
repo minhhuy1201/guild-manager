@@ -15,6 +15,7 @@ import {
   type NotifyTeamMembersArgs,
 } from "../api/team-builder-api";
 import { mergeTeamNoticeReports } from "../lib/merge-team-notice-reports";
+import { retryFeedback } from "../lib/retry-feedback";
 import {
   CaptureCountError,
   captureFormations,
@@ -58,6 +59,17 @@ export interface TeamNoticeOutcome {
   error: string | null;
 }
 
+/**
+ * An announcement the bot could not post, kept so the admin can post it by hand. The text is built
+ * by the dialog from the session and note it already holds; only what exists nowhere else is here.
+ */
+export interface FailedAnnouncement {
+  /** Why the send failed, as the server or the network said it */
+  error: string;
+  /** The line-up images that were captured for it, one webp data URL per match */
+  images: string[];
+}
+
 /** The Discord announcement: the dialog's state and the action behind its confirm button. */
 export interface FormationAnnounceState {
   /** Whether the confirmation dialog is open */
@@ -74,6 +86,8 @@ export interface FormationAnnounceState {
   setNote: (note: string) => void;
   /** Null until the announcement went out with the direct messages switched on */
   outcome: TeamNoticeOutcome | null;
+  /** The last send that failed, null otherwise */
+  failed: FailedAnnouncement | null;
   /** Open or close the confirmation dialog */
   setOpen: (open: boolean) => void;
   /** Capture the line-ups and send them */
@@ -103,6 +117,7 @@ export function useFormationAnnounce(
   const [notifyMembers, setNotifyMembers] = useState(true);
   const [note, setNote] = useState("");
   const [outcome, setOutcome] = useState<TeamNoticeOutcome | null>(null);
+  const [failed, setFailed] = useState<FailedAnnouncement | null>(null);
   const [capturing, setCapturing] = useState(false);
   // An empty note is left out of the request rather than sent as "": the server reads both as none.
   const noteToSend = note === "" ? undefined : note;
@@ -122,7 +137,7 @@ export function useFormationAnnounce(
 
   /**
    * Open or close the dialog. Opening starts from a clean slate: the switch back on, the note empty
-   * and the last send's result gone, so a second visit never shows the first one's report or note.
+   * and the last send's result or failure gone, so a second visit never shows the first one's.
    * @param next - Whether the dialog should be open
    */
   function changeOpen(next: boolean): void {
@@ -130,6 +145,7 @@ export function useFormationAnnounce(
       setNotifyMembers(true);
       setNote("");
       setOutcome(null);
+      setFailed(null);
     }
 
     setOpen(next);
@@ -141,6 +157,8 @@ export function useFormationAnnounce(
    */
   async function confirm(): Promise<void> {
     if (!sessionId || blocked) return;
+
+    setFailed(null);
 
     let images: string[];
 
@@ -165,7 +183,14 @@ export function useFormationAnnounce(
         note: noteToSend,
       });
     } catch (error) {
-      toastError(error instanceof Error ? error.message : SEND_FAILED);
+      if (recoverSession(error)) return;
+
+      const message = error instanceof Error ? error.message : SEND_FAILED;
+
+      toastError(message);
+      // Kept rather than dropped: the images are already captured, and the dialog offers them with
+      // the text so the admin can post the line-up by hand when the bot cannot.
+      setFailed({ error: message, images });
       return;
     }
 
@@ -202,6 +227,13 @@ export function useFormationAnnounce(
         teamImages,
         note: noteToSend,
       });
+
+      if (previous) {
+        const feedback = retryFeedback(report);
+
+        if (feedback.tone === "success") toastSuccess(feedback.message);
+        else toastError(feedback.message);
+      }
 
       setOutcome({
         report: previous ? mergeTeamNoticeReports(previous, report) : report,
@@ -290,6 +322,7 @@ export function useFormationAnnounce(
     note,
     setNote,
     outcome,
+    failed,
     setOpen: changeOpen,
     confirm,
     retry,

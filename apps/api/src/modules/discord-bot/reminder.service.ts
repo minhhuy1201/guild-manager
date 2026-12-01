@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { BattleSession } from '@guild/shared/schemas';
 
@@ -11,8 +11,7 @@ import {
   type ReminderScope,
 } from '../battle-sessions/battle-sessions.public';
 import { CharactersService } from '../characters/characters.public';
-import { BotChannelService } from './bot-channel.service';
-import { DiscordRestClient } from './discord-rest';
+import { AdminAlertService } from './admin-alert.service';
 import { DmSenderService } from './dm-sender.service';
 import { buildReminder } from './reminder';
 import {
@@ -78,14 +77,11 @@ export class ReminderService {
     private readonly battleSessions: BattleSessionsService,
     private readonly attendance: AttendanceService,
     private readonly characters: CharactersService,
-    private readonly channels: BotChannelService,
-    private readonly rest: DiscordRestClient,
+    private readonly alerts: AdminAlertService,
     private readonly dmSender: DmSenderService,
     private readonly clock: Clock,
     private readonly config: ConfigService<Env, true>,
   ) {}
-
-  private readonly logger = new Logger(ReminderService.name);
 
   /**
    * The cron's run: `run('today')`, plus a post in the admin channel when it threw or when someone
@@ -101,12 +97,12 @@ export class ReminderService {
     try {
       outcome = await this.run('today');
     } catch (error) {
-      await this.alert(reminderFailureText());
+      await this.alerts.post({ content: reminderFailureText() });
       throw error;
     }
 
     if (outcome.status === 'sent' && hasUndelivered(outcome)) {
-      await this.alert(reminderUndeliveredText(outcome));
+      await this.alerts.post({ content: reminderUndeliveredText(outcome) });
     }
 
     return outcome;
@@ -217,27 +213,5 @@ export class ReminderService {
     });
 
     return groups;
-  }
-
-  /**
-   * Post one line to the admin channel. Never throws: the run's own failure is what must reach
-   * Vercel, and a failing alert must not replace it.
-   * @param content - The message to post
-   */
-  private async alert(content: string): Promise<void> {
-    try {
-      const channelId = await this.channels.get('ADMIN_ALERT');
-      if (!channelId) {
-        this.logger.warn(
-          'Chưa cấu hình channel cảnh báo admin - chạy /cau-hinh-kenh với mục đích "Cảnh báo admin".',
-        );
-
-        return;
-      }
-      await this.rest.postMessage(channelId, { content });
-    } catch (error) {
-      // Swallowed: see above. The log is the only place left to say it.
-      this.logger.error('Không gửi được tin cảnh báo admin', error as Error);
-    }
   }
 }

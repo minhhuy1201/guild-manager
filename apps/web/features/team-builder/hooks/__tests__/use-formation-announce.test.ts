@@ -178,6 +178,49 @@ describe("useFormationAnnounce - nhắn riêng", () => {
     expect(result.current.outcome).toBeNull();
   });
 
+  it("đăng channel lỗi thì giữ lý do và ảnh đã chụp để tự đăng tay", async () => {
+    announceMock.mockResolvedValue({ ok: false, message: "Bot chưa có quyền.", statusCode: 400 });
+    const { result } = renderAnnounce();
+
+    act(() => result.current.setOpen(true));
+    await act(() => result.current.confirm());
+
+    expect(result.current.failed).toEqual({
+      error: "Bot chưa có quyền.",
+      images: ["data:image/webp;base64,AQID"],
+    });
+  });
+
+  it("gửi lại thành công hoặc mở lại dialog thì bỏ lỗi đăng tay cũ", async () => {
+    announceMock.mockResolvedValueOnce({ ok: false, message: "Lỗi.", statusCode: 500 });
+    const { result } = renderAnnounce();
+
+    act(() => result.current.setOpen(true));
+    await act(() => result.current.confirm());
+    await act(() => result.current.confirm());
+
+    expect(result.current.failed).toBeNull();
+
+    announceMock.mockResolvedValueOnce({ ok: false, message: "Lỗi.", statusCode: 500 });
+    act(() => result.current.setNotifyMembers(false));
+    await act(() => result.current.confirm());
+    act(() => result.current.setOpen(true));
+
+    expect(result.current.failed).toBeNull();
+  });
+
+  it("hết phiên khi đăng channel thì không giữ lỗi đăng tay và không toast", async () => {
+    announceMock.mockResolvedValue({ ok: false, message: "Hết phiên.", statusCode: 401 });
+    recoverSession.mockReturnValue(true);
+    const { result } = renderAnnounce();
+
+    act(() => result.current.setOpen(true));
+    await act(() => result.current.confirm());
+
+    expect(result.current.failed).toBeNull();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
   it("nhắn riêng lỗi thì tin channel vẫn tính là đã đăng, lỗi nằm trong dialog", async () => {
     notifyMock.mockResolvedValue({ ok: false, message: "Ngày này chưa đóng điểm danh.", statusCode: 400 });
     const { result } = renderAnnounce();
@@ -375,6 +418,43 @@ describe("useFormationAnnounce - nhắn lại", () => {
       totalCount: 3,
       unsent: [KLEIN],
     });
+    // Only part of the retry landed, so it is not a success.
+    expect(toastError).toHaveBeenCalledWith(
+      "Nhắn lại được 1/2 tin, số còn lại vẫn lỗi."
+    );
+  });
+
+  it("nhắn lại mà vẫn lỗi y như cũ thì vẫn báo bằng toast, không im lặng", async () => {
+    const failing = { ...REPORT, sentCount: 0, totalCount: 1, unsent: [KLEIN] };
+    notifyMock.mockResolvedValue({ ok: true, data: failing });
+    const { result } = renderAnnounce();
+
+    act(() => result.current.setOpen(true));
+    await act(() => result.current.confirm());
+    vi.mocked(toastError).mockClear();
+    await act(() => result.current.retry());
+
+    expect(toastError).toHaveBeenCalledWith(
+      "Vẫn chưa nhắn được 1 tin. Xem lý do trong danh sách."
+    );
+  });
+
+  it("nhắn lại được hết thì toast thành công", async () => {
+    notifyMock.mockResolvedValueOnce({
+      ok: true,
+      data: { ...REPORT, sentCount: 0, totalCount: 1, unsent: [KLEIN] },
+    });
+    notifyMock.mockResolvedValueOnce({
+      ok: true,
+      data: { ...REPORT, sentCount: 1, totalCount: 1 },
+    });
+    const { result } = renderAnnounce();
+
+    act(() => result.current.setOpen(true));
+    await act(() => result.current.confirm());
+    await act(() => result.current.retry());
+
+    expect(toastSuccess).toHaveBeenLastCalledWith("Đã nhắn lại được 1 tin.");
   });
 
   it("request lỗi cả lượt thì thử lại gửi cho tất cả", async () => {
