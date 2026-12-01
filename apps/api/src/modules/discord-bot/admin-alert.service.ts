@@ -22,10 +22,17 @@ export class AdminAlertService {
   /**
    * Post one message to the admin channel. Never throws: an alert always follows some other work,
    * and failing to report must not turn that work's own result into a failure.
-   * @param payload - The message to post
+   *
+   * Takes a builder rather than the message so that building it is covered by the same rule: a
+   * message that cannot be built is logged like one that cannot be sent.
+   *
+   * @param build - Builds the message to post; null means there is nothing to report
    */
-  async post(payload: MessagePayload): Promise<void> {
+  async post(build: () => MessagePayload | null): Promise<void> {
     try {
+      const payload = build();
+      if (!payload) return;
+
       const channelId = await this.channels.get('ADMIN_ALERT');
       if (!channelId) {
         this.logger.warn(

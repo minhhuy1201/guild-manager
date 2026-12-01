@@ -9,14 +9,6 @@ import {
   type PreviewSession,
 } from "./discord-preview";
 
-/** What the admin posts by hand when the bot could not: the message text and the line-up images. */
-export interface ManualAnnouncement {
-  /** The announcement text, ready to paste */
-  content: string;
-  /** One webp data URL per match, in match order */
-  images: string[];
-}
-
 /**
  * The announcement text exactly as the bot would have posted it, for the admin to paste.
  *

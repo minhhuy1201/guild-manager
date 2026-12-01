@@ -43,8 +43,8 @@ const REFUSED_BY_MEMBER: ReadonlySet<number> = new Set([
 
 /**
  * How one recipient's delivery ended: `blocked` means the member does not accept DMs from the bot
- * (Discord 50007, or 50278 once they turned off DMs from the guild's members), `unsent` means it did not go out for any other reason, including a run that
- * stopped before reaching them.
+ * (Discord 50007, or 50278 once they turned off DMs from the guild's members), `unsent` means it
+ * did not go out for any other reason, including a run that stopped before reaching them.
  */
 export type DmResult = 'sent' | 'blocked' | 'unsent';
 

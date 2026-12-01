@@ -152,12 +152,13 @@ describe("AnnounceFormationDialog - bot không đăng được", () => {
     expect(screen.queryByRole("button", { name: /Copy nội dung/ })).toBeNull();
   });
 
-  it("lỗi thì hiện lý do, nút copy và nút tải đúng số ảnh", () => {
+  it("lỗi thì hiện lý do, nút copy và một nút tải cho mỗi ảnh", () => {
     renderDialog({ failed: FAILED });
 
     expect(screen.getByText("Discord từ chối gửi tin.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Copy nội dung/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Tải 2 ảnh đội hình/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Tải ảnh trận 1/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Tải ảnh trận 2/ })).toBeTruthy();
   });
 
   it("bấm copy thì chép nội dung thông báo kèm lưu ý vào clipboard", async () => {

@@ -106,7 +106,8 @@ function retryRows(sessionId: string, targets: RetryTarget[]): ActionRow[] {
  * The admin alert for Team notices that did not reach everyone.
  *
  * Lists the three groups the reminder's alert lists, and gives each member whose message merely
- * failed a button to send it again. Someone who refuses DMs or has no Discord ID gets no button:
+ * failed a button to send it again. Members placed without answering "Có" are left out: skipping
+ * them is the formation's choice, not a delivery that failed. Someone who refuses DMs or has no Discord ID gets no button:
  * pressing it could only fail the same way.
  *
  * @param session - The battle day the notices are about
@@ -144,7 +145,7 @@ export function teamNoticeAlert(
 }
 
 /** What a retry's `unsent` line tells the admin to do about it. */
-const RETRY_UNSENT_LABEL = 'Vẫn chưa gửi được (bấm lại nút để thử lại)';
+const RETRY_UNSENT_LABEL = 'Vẫn chưa gửi được';
 
 /** Shown when the pressed button names nobody the saved line-up still places. */
 const NOTHING_TO_RESEND =

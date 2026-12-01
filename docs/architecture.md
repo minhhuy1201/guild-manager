@@ -724,7 +724,9 @@ The Team notices that follow a formation announcement report to the same channel
 posts who and why, with one "Gửi lại" button per member whose message merely failed. The button
 re-sends the text notice only — the team card is captured in the admin's browser and the note is
 not stored — and only to someone holding the `TEAM_BUILDER` Capability. A retry, from the web or the
-button, answers whoever retried and posts no new alert.
+button, answers whoever retried and posts no new alert; the one exception is the web's "Thử lại"
+after a notify request that failed as a whole, which is a send to everyone again. The buttons are
+stateless, so pressing one twice messages that member twice.
 
 **Jev is not a tenth quality gate.** `packages/ci-triage` asks an evaluation model what *kind* of
 failure a red run is, and writes the answer into the run summary and the pull request. It is

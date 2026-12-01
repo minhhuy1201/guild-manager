@@ -197,19 +197,21 @@ export class TeamNoticeService {
       unsent,
     } satisfies TeamNoticeReport);
 
-    // Only the first send is reported: a retry, from the web or from the alert's own button, answers
-    // whoever pressed it, and a fresh alert per press would bury the one still being worked through.
+    // Only a send to everyone is reported. A retry of named members, from the web or from the
+    // alert's own button, answers whoever retried, and a fresh alert per press would bury the one
+    // still being worked through. A web retry after a request that failed as a whole is a send to
+    // everyone again, so it does post: the first alert may never have been written.
     if (only === undefined) {
-      const alert = teamNoticeAlert(
-        {
-          id: sessionId,
-          isGuildWar: session.isGuildWar,
-          dateTime: new Date(session.dateTime),
-        },
-        report,
+      await this.alerts.post(() =>
+        teamNoticeAlert(
+          {
+            id: sessionId,
+            isGuildWar: session.isGuildWar,
+            dateTime: new Date(session.dateTime),
+          },
+          report,
+        ),
       );
-
-      if (alert) await this.alerts.post(alert);
     }
 
     return report;

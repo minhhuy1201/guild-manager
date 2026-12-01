@@ -97,12 +97,14 @@ export class ReminderService {
     try {
       outcome = await this.run('today');
     } catch (error) {
-      await this.alerts.post({ content: reminderFailureText() });
+      await this.alerts.post(() => ({ content: reminderFailureText() }));
       throw error;
     }
 
     if (outcome.status === 'sent' && hasUndelivered(outcome)) {
-      await this.alerts.post({ content: reminderUndeliveredText(outcome) });
+      await this.alerts.post(() => ({
+        content: reminderUndeliveredText(outcome),
+      }));
     }
 
     return outcome;

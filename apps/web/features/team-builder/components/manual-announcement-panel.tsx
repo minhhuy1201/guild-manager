@@ -60,15 +60,18 @@ export function ManualAnnouncementPanel({
     toastSuccess("Đã copy nội dung thông báo.");
   }
 
-  /** Save every line-up image under the name the bot would have uploaded it with. */
-  function download(): void {
-    failed.images.forEach((src, index) => {
-      const link = document.createElement("a");
+  /**
+   * Save one line-up image under the name the bot would have uploaded it with. One button per
+   * image: a single click starting several downloads makes the browser ask first, and dismissing
+   * that prompt silently drops every image after the first.
+   * @param index - Position of the image, 0 for match 1
+   */
+  function download(index: number): void {
+    const link = document.createElement("a");
 
-      link.href = src;
-      link.download = manualImageName(index);
-      link.click();
-    });
+    link.href = failed.images[index];
+    link.download = manualImageName(index);
+    link.click();
   }
 
   return (
@@ -84,10 +87,12 @@ export function ManualAnnouncementPanel({
           <Copy />
           Copy nội dung
         </Button>
-        <Button variant="outline" onClick={download}>
-          <Download />
-          {`Tải ${failed.images.length} ảnh đội hình`}
-        </Button>
+        {failed.images.map((_, index) => (
+          <Button key={index} variant="outline" onClick={() => download(index)}>
+            <Download />
+            {`Tải ảnh trận ${index + 1}`}
+          </Button>
+        ))}
       </div>
     </div>
   );
