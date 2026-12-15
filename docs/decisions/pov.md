@@ -8,3 +8,10 @@ Spec: [`docs/specs/pov.md`](../specs/pov.md). Mỗi quyết định sau khi spec
 - **Decision:** Làm lại giao diện POV trên web và tin Discord theo kết quả review UI (plan: `docs/plans/pov-ui/`). `PovDaySummary` có thêm `label` (do backend dựng, như mọi buổi đánh khác) và `matchCount`. `Pov` lưu thêm `teamNumber` (nullable, chụp lúc nộp cạnh `teamName`), `PovRow` trả `teamNumber`; web tô màu team bằng `resolveTeamColor`. Tin POV và trả lời Insight trên Discord chuyển sang embed.
 - **Reason:** Màn POV đang là chữ trơn, tự ghép tên buổi đánh ở frontend (trái rule `SessionLabel`), không giống phần còn lại của app. Màu team không trả từ API được vì màu mặc định theo số team do web giữ, `TeamColorChoice` chỉ có hàng khi Manager chọn màu, nên lưu `teamNumber` thay cho `teamColor`.
 - **Changes:** Spec mục hiển thị POV (dòng "Tên - Class - Team", tin Discord một dòng chữ); sketch `docs/plans/pov/architecture.md` §3 (`PovDaySummary`, `PovRow`); ticket `docs/plans/pov/02` (cột của `Pov`).
+
+## 2026-12-16 - Backend dựng tên trận cho từng POV, bỏ matchCount thừa ở chi tiết ngày
+
+- **Decided by:** user (giao quyền: nhờ xử lý hết findings của review rồi mở PR, không ngồi duyệt từng cái)
+- **Decision:** `PovRow` có thêm `matchLabel` (ví dụ "GW 13/12 · trận 2") do backend dựng bằng `formatPovMatchLabel`; web chỉ hiển thị, không tự ghép tên trận, và màn xem POV không gọi thêm query chi tiết ngày chỉ để lấy tiêu đề. `PovDayDetail` bỏ `matchCount` riêng vì `day.matchCount` đã có.
+- **Reason:** Rule hiển thị cấm ghép tên buổi đánh ở frontend; hai giá trị `matchCount` phải giữ bằng nhau bằng tay.
+- **Changes:** Sketch `docs/plans/pov/architecture.md` §3 (`PovRow`, `PovDayDetail`); ticket `docs/plans/pov-ui/04` (tiêu đề lấy từ dữ liệu ngày qua query chi tiết ngày).

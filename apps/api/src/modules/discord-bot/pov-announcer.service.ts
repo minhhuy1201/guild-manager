@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { formatPovMatchLabel } from '@guild/shared/lib';
 import type { PovSubmit, PovSubmitOutcome } from '@guild/shared/schemas';
 
 import type { CurrentMember } from '../../common';
@@ -59,10 +58,7 @@ export class PovAnnouncerService {
         channelId,
         buildPovMessage({
           pov,
-          matchLabel: formatPovMatchLabel(
-            { ...session, dateTime: new Date(session.dateTime) },
-            pov.matchIndex,
-          ),
+          matchLabel: pov.matchLabel,
           isGuildWar: session.isGuildWar,
           webOrigin: this.config.get('WEB_ORIGIN', { infer: true }),
         }),

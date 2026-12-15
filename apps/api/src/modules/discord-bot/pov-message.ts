@@ -22,7 +22,7 @@ const INSIGHT_LABEL = '👁️ Insight';
 /** What the message needs beyond the POV itself. */
 export interface PovMessageInput {
   pov: PovRow;
-  /** "GW 13/12 · trận 2", from `formatPovMatchLabel` */
+  /** "GW 13/12 · trận 2", the POV's `matchLabel` */
   matchLabel: string;
   /** Whether the match belongs to a guild war day; a scrim otherwise */
   isGuildWar: boolean;
