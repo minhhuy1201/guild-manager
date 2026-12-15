@@ -72,7 +72,11 @@ function pov(overrides: Record<string, unknown> = {}) {
     id: 'pov-1',
     battleSessionId: 'gw-2026-12-07',
     matchIndex: 2,
-    battleSession: { dateTime: vn('2026-12-13T20:00'), isGuildWar: true },
+    battleSession: {
+      dateTime: vn('2026-12-13T20:00'),
+      isGuildWar: true,
+      matchCount: 2,
+    },
     submitterId: 'meo',
     submitterName: 'Mèo Béo',
     guildClass: 'THAN_TUONG',
@@ -286,7 +290,7 @@ describe('PovService', () => {
   });
 
   describe('recentMatches', () => {
-    it('đọc ngày đã bắt đầu trong 2 tuần, mỗi trận một lựa chọn, mới nhất ở trên', async () => {
+    it('đọc ngày đã bắt đầu trong 2 tuần, mỗi trận một lựa chọn, mới nhất ở trên, ngày một trận không ghi số trận', async () => {
       battleSessions.readStartedSessions.mockResolvedValue([
         scheduled('gw-2026-12-07', '2026-12-13T20:00', { isGuildWar: true }),
         scheduled('scrim-1', '2026-12-10T20:30', { matchCount: 1 }),
@@ -303,7 +307,7 @@ describe('PovService', () => {
           matchIndex: 1,
           label: 'GW 13/12 · trận 1',
         },
-        { sessionId: 'scrim-1', matchIndex: 1, label: 'Scrim 10/12 · trận 1' },
+        { sessionId: 'scrim-1', matchIndex: 1, label: 'Scrim 10/12' },
       ]);
       expect(battleSessions.readStartedSessions).toHaveBeenCalledWith(
         vn('2026-12-01T12:00'),

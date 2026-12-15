@@ -61,6 +61,7 @@ export function youtubeEmbedUrl(link: string): string | null {
 export interface PovMatchDay {
   dateTime: Date;
   isGuildWar: boolean;
+  matchCount: number;
 }
 
 /**
@@ -68,10 +69,14 @@ export interface PovMatchDay {
  * web's "POV của tôi" list, so the three read the same.
  * @param day - The battle day
  * @param matchIndex - 1-based match number
- * @returns A label like "GW 13/12 · trận 2" or "Scrim 10/12 · trận 1"
+ * @returns A label like "GW 13/12 · trận 2", or "GW 13/12" on a one-match day, where "trận 1"
+ *   would suggest a second match that never happens
  */
 export function formatPovMatchLabel(day: PovMatchDay, matchIndex: number): string {
   const kind = day.isGuildWar ? 'GW' : 'Scrim';
+  const dayLabel = `${kind} ${formatVnDayMonth(day.dateTime)}`;
 
-  return `${kind} ${formatVnDayMonth(day.dateTime)} · trận ${matchIndex}`;
+  if (day.matchCount === 1) return dayLabel;
+
+  return `${dayLabel} · trận ${matchIndex}`;
 }

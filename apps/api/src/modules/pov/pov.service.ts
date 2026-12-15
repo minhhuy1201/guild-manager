@@ -49,7 +49,9 @@ const UNIQUE_VIOLATION = 'P2002';
 
 /** Loads the battle day beside a POV: the codec builds the match label from it. */
 const WITH_DAY = {
-  battleSession: { select: { dateTime: true, isGuildWar: true } },
+  battleSession: {
+    select: { dateTime: true, isGuildWar: true, matchCount: true },
+  },
 } as const;
 
 const NOT_A_MEMBER =
