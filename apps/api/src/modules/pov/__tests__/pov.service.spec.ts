@@ -328,6 +328,20 @@ describe('PovService', () => {
       ]);
     });
 
+    it('gõ "trận 1" vẫn tìm thấy ngày một trận dù nhãn không ghi số trận', async () => {
+      battleSessions.readStartedSessions.mockResolvedValue([
+        scheduled('gw-2026-12-07', '2026-12-13T20:00', { isGuildWar: true }),
+        scheduled('scrim-1', '2026-12-10T20:30', { matchCount: 1 }),
+      ]);
+
+      const choices = await service.recentMatches('trận 1');
+
+      expect(choices.map((choice) => choice.label)).toEqual([
+        'GW 13/12 · trận 1',
+        'Scrim 10/12',
+      ]);
+    });
+
     it('trả tối đa 25 lựa chọn', async () => {
       battleSessions.readStartedSessions.mockResolvedValue(
         Array.from({ length: 14 }, (_unused, index) =>
