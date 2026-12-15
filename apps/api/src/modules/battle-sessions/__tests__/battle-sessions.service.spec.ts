@@ -280,6 +280,46 @@ describe('BattleSessionsService', () => {
     });
   });
 
+  describe('readStartedSessions', () => {
+    it('đọc các ngày đã tới giờ đánh, mới nhất trước, nhãn đã dựng', async () => {
+      const sessions = await service.readStartedSessions(null);
+
+      expect(prisma.battleSession.findMany).toHaveBeenCalledWith({
+        where: { dateTime: { lte: WEDNESDAY } },
+        orderBy: { dateTime: 'desc' },
+        select: {
+          id: true,
+          dateTime: true,
+          isGuildWar: true,
+          matchCount: true,
+          opponent: true,
+        },
+      });
+      expect(sessions).toEqual([
+        {
+          id: 'session-tue',
+          label: 'Thứ 3 · 20:30',
+          dateTime: vn('2026-07-21T20:30'),
+          isGuildWar: false,
+          matchCount: 2,
+          opponent: 'Hắc Long Đường',
+        },
+      ]);
+    });
+
+    it('chỉ đọc từ mốc cho trước khi có', async () => {
+      const since = vn('2026-07-08T12:00');
+
+      await service.readStartedSessions(since);
+
+      expect(prisma.battleSession.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { dateTime: { gte: since, lte: WEDNESDAY } },
+        }),
+      );
+    });
+  });
+
   describe('listWeekAnchors', () => {
     it('trả về mốc tuần có kiểu, mới nhất trước', async () => {
       prisma.battleSession.findMany.mockResolvedValue([

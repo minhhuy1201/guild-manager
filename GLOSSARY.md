@@ -143,6 +143,23 @@ A token dropped on a tactic map. It keeps the name and icon it had when placed, 
 of its Insignia or Token preset never changes an existing tactic.
 _Avoid_: linked token, token instance
 
+## POV
+
+**POV** (UI: "POV"):
+One member's recording of one match they fought, submitted as a link and shown with the team name
+and class they had when they submitted it. A member has at most one visible POV per match; a new
+link replaces the old one rather than editing it.
+_Avoid_: video, clip, record
+
+**POV view** (UI: "Lượt xem"):
+One time a member opened a POV in the app. Opening the same POV twice is two views.
+_Avoid_: hit, impression, click
+
+**Insight** (UI: "Insight"):
+The summary of who viewed one POV, one line per viewer with how often and when last, shown only to
+the member who submitted it and to an Admin.
+_Avoid_: analytics, stats, view log
+
 ## Screens
 
 **Focus mode** (UI: "Toàn màn hình"):

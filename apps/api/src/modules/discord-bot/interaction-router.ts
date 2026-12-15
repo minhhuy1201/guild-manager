@@ -14,6 +14,7 @@ import {
 import { BattleSessionsService } from '../battle-sessions/battle-sessions.public';
 import { CharactersService } from '../characters/characters.public';
 import { ClassSurveyService } from '../class-survey/class-survey.public';
+import { PovService } from '../pov/pov.public';
 import { ActorResolver } from './actor-resolver';
 import {
   buildOwnBoard,
@@ -28,9 +29,12 @@ import {
 import { openAutoAttend, switchAutoAttend } from './auto-attend-reply';
 import { BotChannelService } from './bot-channel.service';
 import { DiscordRestClient } from './discord-rest';
+import { PovAnnouncerService } from './pov-announcer.service';
+import { povInsightReply, STALE_INSIGHT } from './pov-insight-reply';
 import { ReminderService } from './reminder.service';
 import { commands } from './commands';
 import type {
+  AutocompleteReply,
   CommandDeps,
   CommandReply,
   CommandResult,
@@ -45,8 +49,10 @@ import {
   ANNOUNCEMENT_LEAVE_ID,
   AUTO_ATTEND_OFF_ID,
   AUTO_ATTEND_ON_ID,
+  decodePovInsightId,
   decodeSurveyComponentId,
   decodeTeamNoticeRetryId,
+  isPovComponentId,
   type SurveyComponentId,
   type TeamNoticeRetryId,
   LEAVE_MODAL_ID,
@@ -59,6 +65,7 @@ import {
 } from './discord.constants';
 import {
   type ApplicationCommandInteraction,
+  type AutocompleteInteraction,
   callerDiscordId,
   type Interaction,
   type MessageComponentInteraction,
@@ -75,7 +82,12 @@ interface PongReply {
 
 /** Everything the bot may answer an interaction with. */
 export type InteractionReply =
-  PongReply | CommandReply | DeferredAck | UpdateMessageReply | ModalReply;
+  | PongReply
+  | CommandReply
+  | DeferredAck
+  | UpdateMessageReply
+  | ModalReply
+  | AutocompleteReply;
 
 /** An interaction that may be answered later: its application id and token address the answer. */
 type DeferrableInteraction = Pick<
@@ -124,6 +136,8 @@ export class InteractionRouter {
     private readonly classSurveys: ClassSurveyService,
     private readonly clock: Clock,
     private readonly teamNotices: TeamNoticeService,
+    private readonly povs: PovService,
+    private readonly povAnnouncer: PovAnnouncerService,
   ) {}
 
   private readonly logger = new Logger(InteractionRouter.name);
@@ -187,9 +201,31 @@ export class InteractionRouter {
       case INTERACTION_TYPE.modalSubmit:
         return this.routeModalSubmit(interaction);
 
+      case INTERACTION_TYPE.applicationCommandAutocomplete:
+        return this.routeAutocomplete(interaction);
+
       default:
         return assertNever(interaction, 'Interaction type ngoài dự kiến');
     }
+  }
+
+  /**
+   * Answer a member typing into an option that offers suggestions.
+   * @param interaction - The validated autocomplete request
+   * @returns At most 25 choices
+   * @throws Error when the command is unknown or declares no autocomplete: Discord was told about
+   *   an option this build cannot suggest for, a registration mismatch
+   */
+  private routeAutocomplete(
+    interaction: AutocompleteInteraction,
+  ): Promise<AutocompleteReply> {
+    const command = commandsByName.get(interaction.data.name);
+
+    if (!command?.autocomplete) {
+      throw new Error(`Lệnh Discord không có gợi ý: ${interaction.data.name}`);
+    }
+
+    return command.autocomplete(interaction, this.deps);
   }
 
   /**
@@ -291,6 +327,20 @@ export class InteractionRouter {
 
     if (interaction.data.custom_id === ANNOUNCEMENT_AUTO_ATTEND_ID) {
       return openAutoAttend(callerDiscordId(interaction), this.deps);
+    }
+
+    const povInsightId = decodePovInsightId(interaction.data.custom_id);
+
+    if (povInsightId) {
+      return povInsightReply(
+        callerDiscordId(interaction),
+        povInsightId,
+        this.deps,
+      );
+    }
+
+    if (isPovComponentId(interaction.data.custom_id)) {
+      return ephemeralText(STALE_INSIGHT);
     }
 
     const teamNoticeRetry = decodeTeamNoticeRetryId(interaction.data.custom_id);
@@ -455,6 +505,8 @@ export class InteractionRouter {
       reminders: this.reminders,
       rest: this.rest,
       clock: this.clock,
+      povs: this.povs,
+      povAnnouncer: this.povAnnouncer,
     };
   }
 }

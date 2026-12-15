@@ -4,6 +4,7 @@ export * from "./class-change-confidence.enum";
 export * from "./cat-race-mode.enum";
 export * from "./grantable-command.enum";
 export * from "./guild-class.enum";
+export * from "./pov-removal-reason.enum";
 export * from "./prize-tier.enum";
 export * from "./role.enum";
 export * from "./team-color.enum";

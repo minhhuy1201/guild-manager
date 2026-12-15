@@ -13,6 +13,8 @@ export const INTERACTION_TYPE = {
   messageComponent: 3,
   /** Someone submitted a modal the bot opened */
   modalSubmit: 5,
+  /** Someone is typing into an option that declares `autocomplete: true` */
+  applicationCommandAutocomplete: 4,
 } as const;
 
 /** Response types the bot may answer with. */
@@ -31,6 +33,8 @@ export const INTERACTION_RESPONSE_TYPE = {
    * Pressing three buttons then leaves one message showing the latest state, not three.
    */
   updateMessage: 7,
+  /** The suggestions for an option being typed, at most 25 */
+  applicationCommandAutocompleteResult: 8,
   /** Open a form for the presser to fill in */
   modal: 9,
 } as const;
@@ -82,6 +86,12 @@ export const BUTTON_STYLE = {
  * the bot speaking for itself, not a status the attendance colours above describe.
  */
 export const EMBED_COLOR = 0x5865f2;
+
+/** Left border of a POV post from a guild war day: red, the colour of a fight that counts. */
+export const POV_GUILD_WAR_COLOR = 0xed4245;
+
+/** Left border of a POV post from a scrim: green, a practice match. */
+export const POV_SCRIM_COLOR = 0x57f287;
 
 /** Slash command option types. Only the ones the bot declares are listed. */
 export const COMMAND_OPTION_TYPE = {

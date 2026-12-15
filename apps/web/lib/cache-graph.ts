@@ -3,6 +3,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import { attendanceKeys } from "@/features/attendance/api/attendance-keys";
 import { classSurveyKeys } from "@/features/class-survey/api/class-survey-keys";
 import { catRaceKeys } from "@/features/cat-race/api/cat-race-keys";
+import { povKeys } from "@/features/pov/api/pov-keys";
 import { memberKeys } from "@/features/members/api/members-keys";
 import { settingsKeys } from "@/features/settings/api/battle-sessions-keys";
 import { tacticKeys } from "@/features/tactics/api/tactics-keys";
@@ -24,6 +25,7 @@ export const CACHE_TOPICS = [
   "tactic",
   "cat-race",
   "class-survey",
+  "pov",
 ] as const;
 
 /** A kind of data a write can make stale. */
@@ -111,4 +113,6 @@ export const CACHE_DEPENDENTS: Record<CacheTopic, () => QueryKey[]> = {
   "cat-race": () => [catRaceKeys.all],
   /** An answer changes the figures, the chart and the member list, all read from the one view. */
   "class-survey": () => [classSurveyKeys.all],
+  /** A submission changes the day's list and its POV counts; nothing else reads POVs. */
+  pov: () => [povKeys.all],
 };

@@ -13,6 +13,8 @@ export interface Grants {
 /** Who a Discord ID is right now: the role and Grants stored today, not the ones a token was issued with. */
 export interface CurrentActor extends Grants {
   role: GuildRole;
+  /** The Character row id, null for someone with no row (left the guild, or a rescue admin) */
+  memberId: string | null;
 }
 
 /**

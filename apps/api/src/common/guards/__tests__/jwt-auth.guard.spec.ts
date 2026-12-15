@@ -20,7 +20,13 @@ function currentOf(
   role: GuildRole,
   grants: Partial<CurrentActor> = {},
 ): CurrentActor {
-  return { role, capabilities: [], grantedCommands: [], ...grants };
+  return {
+    memberId: null,
+    role,
+    capabilities: [],
+    grantedCommands: [],
+    ...grants,
+  };
 }
 
 /**

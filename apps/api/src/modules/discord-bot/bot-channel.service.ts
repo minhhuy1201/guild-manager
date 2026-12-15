@@ -6,7 +6,7 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
  * What the bot posts in a channel. A union rather than a Prisma enum - see the model's comment in
  * schema.prisma: the value never crosses the network.
  */
-export type BotChannelPurpose = 'ADMIN_ALERT' | 'GENERAL_NOTI';
+export type BotChannelPurpose = 'ADMIN_ALERT' | 'GENERAL_NOTI' | 'POV';
 
 /**
  * Reads and writes the channels the bot posts to, by purpose.

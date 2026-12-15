@@ -5,6 +5,7 @@ import { BattleSessionsModule } from '../battle-sessions/battle-sessions.module'
 import { CatRaceModule } from '../cat-race/cat-race.module';
 import { CharactersModule } from '../characters/characters.module';
 import { ClassSurveyModule } from '../class-survey/class-survey.module';
+import { PovModule } from '../pov/pov.module';
 import { TeamBuilderModule } from '../team-builder/team-builder.module';
 import { ActorResolver } from './actor-resolver';
 import { AdminAlertService } from './admin-alert.service';
@@ -18,6 +19,8 @@ import { DiscordRestClient } from './discord-rest';
 import { FormationAnnounceController } from './formation-announce.controller';
 import { FormationAnnouncerService } from './formation-announcer.service';
 import { InteractionRouter } from './interaction-router';
+import { PovAnnouncerService } from './pov-announcer.service';
+import { PovSubmitController } from './pov-submit.controller';
 import { ReminderController } from './reminder.controller';
 import { ReminderService } from './reminder.service';
 import { DmSenderService } from './dm-sender.service';
@@ -42,6 +45,7 @@ import { TeamNoticeService } from './team-notice.service';
     CatRaceModule,
     CharactersModule,
     ClassSurveyModule,
+    PovModule,
     TeamBuilderModule,
   ],
   controllers: [
@@ -49,6 +53,7 @@ import { TeamNoticeService } from './team-notice.service';
     ReminderController,
     FormationAnnounceController,
     CatRaceAnnounceController,
+    PovSubmitController,
   ],
   providers: [
     DiscordSignatureGuard,
@@ -62,6 +67,7 @@ import { TeamNoticeService } from './team-notice.service';
     DmSenderService,
     TeamNoticeService,
     CatRaceAnnouncerService,
+    PovAnnouncerService,
     CronSecretGuard,
   ],
 })

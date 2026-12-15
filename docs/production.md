@@ -790,6 +790,21 @@ fires against an unguarded endpoint.
 - The job **deliberately has no duplicate protection**. If Vercel fires twice each member gets the same
   DM twice; one extra ping is cheaper than maintaining a "sent today" state table.
 
+### The POV command and channel
+
+The POV feature ([spec](specs/pov.md)) adds the `/pov` command and a `POV` channel purpose. Its
+migration ships in the same PR and CI applies it on merge, like any `apps/api` change; nothing is
+run by hand against the database.
+
+- **After the deploy**, run `pnpm --filter api discord:register` (with `DISCORD_ENV_FILE=.env.production`
+  for production, as above). That registers `/pov` and the new `POV` choice of `/cau-hinh-kenh`. Until
+  then Discord has no `/pov` command.
+- Run `/cau-hinh-kenh muc-dich:POV` once in the channel that should receive POV messages. Until then a
+  submission is still saved, but the member is told the POV channel is not configured and nothing is
+  posted. The member is not told to submit again, and the saved POV is not posted later.
+- **Optional:** restrict `/pov` to the POV channel under Server Settings > Integrations > Manage (Discord
+  command permissions per channel). Without it `/pov` works in any channel.
+
 ### Health check
 
 ```bash

@@ -10,6 +10,7 @@ import { diemDanhCommand } from './diem-danh.command';
 import { khaoSatLuuPhaiCommand } from './khao-sat-luu-phai.command';
 import { nhacDiemDanhCommand } from './nhac-diem-danh.command';
 import { pingCommand } from './ping.command';
+import { povCommand } from './pov.command';
 import { thongBaoCommand } from './thong-bao.command';
 
 /**
@@ -27,6 +28,7 @@ export const commands: readonly SlashCommand<CommandResult>[] = [
   nhacDiemDanhCommand,
   chaoMungCommand,
   khaoSatLuuPhaiCommand,
+  povCommand,
 ];
 
 /** Exactly what `discord:register` sends to Discord. */

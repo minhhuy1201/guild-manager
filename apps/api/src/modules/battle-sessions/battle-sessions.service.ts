@@ -84,6 +84,32 @@ export interface ScheduledSession {
   opponent: string | null;
 }
 
+const SCHEDULED_SELECT = {
+  id: true,
+  dateTime: true,
+  isGuildWar: true,
+  matchCount: true,
+  opponent: true,
+} as const;
+
+/**
+ * Build a scheduled session from its row.
+ * @param row - The columns of `SCHEDULED_SELECT`
+ * @returns The session with its label built
+ */
+function toScheduledSession(
+  row: Omit<ScheduledSession, 'label'>,
+): ScheduledSession {
+  return {
+    id: row.id,
+    label: formatSessionLabel(row.dateTime, row.isGuildWar),
+    dateTime: row.dateTime,
+    isGuildWar: row.isGuildWar,
+    matchCount: row.matchCount,
+    opponent: row.opponent,
+  };
+}
+
 /** What the leave coverage rule needs from a session; the public shape leaves the closing moments out. */
 export interface CoverageSessionRow {
   id: string;
@@ -260,23 +286,26 @@ export class BattleSessionsService {
   async readWeekSessions(week: WeekAnchor): Promise<ScheduledSession[]> {
     const rows = await this.prisma.battleSession.findMany({
       ...weekSessionQuery(week),
-      select: {
-        id: true,
-        dateTime: true,
-        isGuildWar: true,
-        matchCount: true,
-        opponent: true,
-      },
+      select: SCHEDULED_SELECT,
     });
 
-    return rows.map((row) => ({
-      id: row.id,
-      label: formatSessionLabel(row.dateTime, row.isGuildWar),
-      dateTime: row.dateTime,
-      isGuildWar: row.isGuildWar,
-      matchCount: row.matchCount,
-      opponent: row.opponent,
-    }));
+    return rows.map(toScheduledSession);
+  }
+
+  /**
+   * Battle days whose battle time has come, newest first.
+   * @param since - Earliest battle time to include, null for every started day
+   * @returns Sessions with labels built, latest battle first
+   */
+  async readStartedSessions(since: Date | null): Promise<ScheduledSession[]> {
+    const now = this.clock.now();
+    const rows = await this.prisma.battleSession.findMany({
+      where: { dateTime: since ? { gte: since, lte: now } : { lte: now } },
+      orderBy: { dateTime: 'desc' },
+      select: SCHEDULED_SELECT,
+    });
+
+    return rows.map(toScheduledSession);
   }
 
   /**
