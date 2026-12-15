@@ -56,7 +56,7 @@ export function PovListScreen() {
           </TabsList>
         </Tabs>
         {filter === "mine" ? (
-          <PovMineList days={days} />
+          <PovMineList />
         ) : days.length === 0 ? (
           <EmptyState message="Chưa có ngày đánh nào bắt đầu." icon={<Video className="size-6" />} />
         ) : (

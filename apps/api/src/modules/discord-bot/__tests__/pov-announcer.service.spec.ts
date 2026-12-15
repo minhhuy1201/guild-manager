@@ -12,6 +12,7 @@ const POV: PovRow = {
   id: 'pov1',
   sessionId: 's1',
   matchIndex: 2,
+  matchLabel: 'GW 13/12 · trận 2',
   submitterName: 'Mèo Béo',
   guildClass: GuildClass.THAN_TUONG,
   teamNumber: 3,
@@ -83,6 +84,18 @@ describe('PovAnnouncerService', () => {
       pov: POV,
       reason: 'DISCORD_FAILED',
     });
+  });
+
+  it('keeps the POV and reports DISCORD_FAILED when the channel lookup throws', async () => {
+    const { service, channels, rest } = build();
+    channels.get.mockRejectedValue(new Error('db down'));
+
+    await expect(service.submitAndPost(MEMBER, INPUT)).resolves.toEqual({
+      posted: false,
+      pov: POV,
+      reason: 'DISCORD_FAILED',
+    });
+    expect(rest.postMessage).not.toHaveBeenCalled();
   });
 
   it('posts nothing when the submit is refused (member left the guild)', async () => {

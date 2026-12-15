@@ -42,11 +42,15 @@ export class PovAnnouncerService {
     input: PovSubmit,
   ): Promise<PovSubmitOutcome> {
     const pov = await this.povs.submit(member, input);
-    const channelId = await this.channels.get('POV');
 
-    if (!channelId) return { posted: false, pov, reason: 'NO_CHANNEL' };
+    // The POV is saved: everything from here on, the channel lookup included, may fail without
+    // losing it.
+    let channelId: string | null = null;
 
     try {
+      channelId = await this.channels.get('POV');
+      if (!channelId) return { posted: false, pov, reason: 'NO_CHANNEL' };
+
       // Found after the save, which already proved the day exists.
       const session = await this.battleSessions.findById(input.sessionId);
       if (!session) throw new Error(`Battle day ${input.sessionId} vanished`);
@@ -66,7 +70,7 @@ export class PovAnnouncerService {
     } catch (error) {
       // Discord's own reason stays in the log; the member is told only that the post did not go out.
       this.logger.warn(
-        `Could not post POV ${pov.id} to channel ${channelId}`,
+        `Could not post POV ${pov.id} to channel ${channelId ?? 'unresolved'}`,
         error as Error,
       );
 

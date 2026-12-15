@@ -94,7 +94,7 @@ export function PovDayScreen({ sessionId }: PovDayScreenProps) {
               open={isSubmitOpen}
               onOpenChange={setIsSubmitOpen}
               sessionId={sessionId}
-              matchCount={detail.matchCount}
+              matchCount={detail.day.matchCount}
             />
           </>
         )}

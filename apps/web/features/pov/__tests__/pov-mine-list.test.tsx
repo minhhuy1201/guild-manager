@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GuildClass } from "@guild/shared/enums";
-import type { PovDaySummary, PovRow } from "@guild/shared/schemas";
+import type { PovRow } from "@guild/shared/schemas";
 
 const { fetchMyPovs, deletePov } = vi.hoisted(() => ({
   fetchMyPovs: vi.fn(),
@@ -30,27 +30,6 @@ vi.mock("@/components/shared/page-header", () => ({
 vi.mock("@/features/tactics", () => ({ useTeamColors: () => ({}) }));
 import { PovMineList } from "../components/pov-mine-list";
 
-const DAYS: PovDaySummary[] = [
-  {
-    sessionId: "s2",
-    label: "CN · 19:00 · Bang Chiến",
-    matchCount: 2,
-    dateTime: "2026-12-13T12:00:00.000Z",
-    isGuildWar: true,
-    opponent: null,
-    povCount: 2,
-  },
-  {
-    sessionId: "s1",
-    label: "CN · 19:00",
-    matchCount: 1,
-    dateTime: "2026-12-06T12:00:00.000Z",
-    isGuildWar: false,
-    opponent: null,
-    povCount: 1,
-  },
-];
-
 /**
  * One of the caller's POVs.
  * @param overrides - Fields to change
@@ -61,6 +40,7 @@ function row(overrides: Partial<PovRow>): PovRow {
     id: "p1",
     sessionId: "s2",
     matchIndex: 2,
+    matchLabel: "GW 13/12 · trận 2",
     submitterName: "Mèo Béo",
     guildClass: GuildClass.CUU_LINH,
     teamNumber: 3,
@@ -81,7 +61,7 @@ function renderList() {
 
   return render(
     <QueryClientProvider client={client}>
-      <PovMineList days={DAYS} />
+      <PovMineList />
     </QueryClientProvider>
   );
 }
@@ -96,7 +76,7 @@ describe("PovMineList", () => {
   it("lists my POVs in the order given as POV rows, each with its match label and team chip, linking to its page", async () => {
     fetchMyPovs.mockResolvedValue({
       ok: true,
-      data: [row({ id: "p2" }), row({ id: "p1", sessionId: "s1", matchIndex: 1, teamNumber: null, teamName: null })],
+      data: [row({ id: "p2" }), row({ id: "p1", sessionId: "s1", matchIndex: 1, matchLabel: "Scrim 06/12 · trận 1", teamNumber: null, teamName: null })],
     });
 
     renderList();

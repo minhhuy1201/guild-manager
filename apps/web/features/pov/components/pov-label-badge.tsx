@@ -1,5 +1,5 @@
 import { EyeOff, Replace, Trash2 } from "lucide-react";
-import type { PovLabel } from "@guild/shared/schemas";
+import type { PovClosedLabel } from "@guild/shared/schemas";
 import type { ReactNode } from "react";
 
 import { StatusBadge, type BadgeTone } from "@/components/shared/status-badge";
@@ -11,7 +11,7 @@ interface LabelBadge {
 }
 
 /** Same tones as the day list's rows: an Admin hiding is a danger, a replaced or deleted POV is only history. */
-const LABEL_BADGE: Record<Exclude<PovLabel, "VISIBLE">, LabelBadge> = {
+const LABEL_BADGE: Record<PovClosedLabel, LabelBadge> = {
   HIDDEN: { tone: "danger", icon: <EyeOff /> },
   REPLACED: { tone: "muted", icon: <Replace /> },
   DELETED: { tone: "muted", icon: <Trash2 /> },
@@ -19,7 +19,7 @@ const LABEL_BADGE: Record<Exclude<PovLabel, "VISIBLE">, LabelBadge> = {
 
 interface PovLabelBadgeProps {
   /** The POV's state */
-  label: Exclude<PovLabel, "VISIBLE">;
+  label: PovClosedLabel;
 }
 
 /**

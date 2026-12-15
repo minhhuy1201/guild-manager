@@ -1,12 +1,11 @@
 import { GUILD_CLASS_LABEL } from "@guild/shared/enums";
-import { formatPovMatchLabel } from "@guild/shared/lib";
-import type { PovDaySummary, PovLabel, PovPostFailure, PovRow } from "@guild/shared/schemas";
+import type { PovClosedLabel, PovPostFailure, PovRow } from "@guild/shared/schemas";
 
 /** Shown for a POV whose submitter was not placed in that match's line-up. */
 export const OUT_OF_ROSTER_LABEL = "Ngoài đội hình";
 
 /** What the badge on a POV says; a visible POV carries none. */
-export const POV_LABEL_TEXT: Record<Exclude<PovLabel, "VISIBLE">, string> = {
+export const POV_LABEL_TEXT: Record<PovClosedLabel, string> = {
   HIDDEN: "Admin đã ẩn",
   REPLACED: "Đã bị thay",
   DELETED: "Đã xoá",
@@ -38,16 +37,6 @@ export function povLine(row: PovRow): string {
 }
 
 /**
- * The match a POV belongs to in "POV của tôi", shown beside its team chip: "GW 13/12 · trận 2".
- * @param day - The POV's battle day
- * @param row - The POV
- * @returns The label
- */
-export function mineMatchLabel(day: PovDaySummary, row: PovRow): string {
-  return formatPovMatchLabel({ dateTime: new Date(day.dateTime), isGuildWar: day.isGuildWar }, row.matchIndex);
-}
-
-/**
  * The domain of a POV link, shown on the "Mở link" block.
  * @param url - The link as submitted
  * @returns The host name, or the whole link when it does not parse
@@ -63,10 +52,9 @@ export function linkHost(url: string): string {
 
 /**
  * A POV in "POV của tôi" as plain text, for the delete button and dialog: "GW 13/12 · trận 2 - Team".
- * @param day - The POV's battle day
  * @param row - The POV
  * @returns The line
  */
-export function mineLine(day: PovDaySummary, row: PovRow): string {
-  return `${mineMatchLabel(day, row)} - ${row.teamName ?? OUT_OF_ROSTER_LABEL}`;
+export function mineLine(row: PovRow): string {
+  return `${row.matchLabel} - ${row.teamName ?? OUT_OF_ROSTER_LABEL}`;
 }

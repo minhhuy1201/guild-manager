@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ExternalLink, EyeOff, Replace, Trash2 } from "lucide-react";
 import { GuildRole } from "@guild/shared/enums";
-import type { PovOpenResult } from "@guild/shared/schemas";
+import type { PovClosedStatus, PovLabel, PovOpenResult } from "@guild/shared/schemas";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { GuildClassIcon } from "@/components/shared/guild-class-icon";
@@ -18,11 +18,11 @@ import { ROUTES, povDayPath, povPath } from "@/config/routes";
 import { useSession } from "@/features/auth";
 import { combineQueries } from "@/lib/query-group";
 import { cn } from "@/lib/utils";
-import { useOpenPov, usePovDay } from "../hooks/use-pov";
+import { useOpenPov } from "../hooks/use-pov";
 import { PovDeleteDialog } from "./pov-delete-dialog";
 import { PovHideButton } from "./pov-hide-button";
 import { PovInsightButton } from "./pov-insight-button";
-import { linkHost, mineMatchLabel, povLine, submitterLine } from "../lib/pov-text";
+import { linkHost, povLine, submitterLine } from "../lib/pov-text";
 import { PovLabelBadge } from "./pov-label-badge";
 import { PovTeamChip } from "./pov-team-chip";
 
@@ -36,7 +36,7 @@ interface ClosedView {
   text: string;
 }
 
-const CLOSED_VIEW: Record<Exclude<PovOpenResult["status"], "OK">, ClosedView> = {
+const CLOSED_VIEW: Record<PovClosedStatus, ClosedView> = {
   HIDDEN: { icon: <EyeOff />, text: "POV này đã bị Admin ẩn." },
   DELETED: { icon: <Trash2 />, text: "POV này đã bị xoá." },
   REPLACED: { icon: <Replace />, text: "POV này đã bị thay bằng một POV mới." },
@@ -59,7 +59,7 @@ function BackButton({ href, children }: { href: string; children: ReactNode }) {
 }
 
 /**
- * What an opened POV shows: the page title naming the match, the player or the link block, and
+ * What an opened POV shows: the page title naming the match (built by the API), the player or the link block, and
  * the submitter bar with the actions the viewer may take.
  * @param result - A successful open
  * @returns The header and content
@@ -68,16 +68,16 @@ function OpenedPov({ result }: { result: Extract<PovOpenResult, { status: "OK" }
   const { pov, url, embedUrl } = result;
   const { data: session } = useSession();
   const router = useRouter();
-  const dayQuery = usePovDay(pov.sessionId);
+  // One source of truth for the state: the badge and the hide button both read it, and the hide
+  // button updates it with the label the API returns.
+  const [label, setLabel] = useState<PovLabel>(pov.label);
   const [deleting, setDeleting] = useState(false);
   const isAdmin = session?.role === GuildRole.ADMIN;
   const canSeeInsight = pov.isMine || isAdmin;
-  // The title is context, not the point of the page: until the day loads (or if it fails) the player still shows.
-  const title = dayQuery.data ? mineMatchLabel(dayQuery.data.day, pov) : "POV";
 
   return (
     <>
-      <PageHeader banner="pov" title={title} />
+      <PageHeader banner="pov" title={pov.matchLabel} />
       <BackButton href={povDayPath(pov.sessionId)}>Về các POV của ngày này</BackButton>
       {embedUrl ? (
         <iframe
@@ -109,11 +109,11 @@ function OpenedPov({ result }: { result: Extract<PovOpenResult, { status: "OK" }
           <GuildClassIcon guildClass={pov.guildClass} />
           <p className="font-medium">{submitterLine(pov)}</p>
           <PovTeamChip teamNumber={pov.teamNumber} teamName={pov.teamName} />
-          {pov.label !== "VISIBLE" && <PovLabelBadge label={pov.label} />}
+          {label !== "VISIBLE" && <PovLabelBadge label={label} />}
         </div>
         <div className="flex flex-wrap items-center gap-1">
           {canSeeInsight && <PovInsightButton povId={pov.id} />}
-          {isAdmin && <PovHideButton povId={pov.id} initiallyHidden={pov.label === "HIDDEN"} />}
+          {isAdmin && <PovHideButton povId={pov.id} hidden={label === "HIDDEN"} onLabelChange={setLabel} />}
         </div>
       </div>
       {pov.isMine && (

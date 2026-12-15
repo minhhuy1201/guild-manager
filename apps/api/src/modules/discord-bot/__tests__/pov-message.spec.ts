@@ -8,6 +8,7 @@ const POV: PovRow = {
   id: 'pov1',
   sessionId: 's1',
   matchIndex: 2,
+  matchLabel: 'GW 13/12 · trận 2',
   submitterName: 'Mèo Béo',
   guildClass: GuildClass.THAN_TUONG,
   teamNumber: 3,

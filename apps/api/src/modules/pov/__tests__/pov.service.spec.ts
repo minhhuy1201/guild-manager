@@ -72,6 +72,7 @@ function pov(overrides: Record<string, unknown> = {}) {
     id: 'pov-1',
     battleSessionId: 'gw-2026-12-07',
     matchIndex: 2,
+    battleSession: { dateTime: vn('2026-12-13T20:00'), isGuildWar: true },
     submitterId: 'meo',
     submitterName: 'Mèo Béo',
     guildClass: 'THAN_TUONG',
@@ -97,6 +98,7 @@ describe('PovService', () => {
       findMany: jest.Mock;
       groupBy: jest.Mock;
       update: jest.Mock;
+      updateMany: jest.Mock;
     };
     povView: { create: jest.Mock; findMany: jest.Mock };
   };
@@ -123,6 +125,7 @@ describe('PovService', () => {
         findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         groupBy: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest
           .fn()
           .mockImplementation((args: { data: Record<string, unknown> }) =>
@@ -167,6 +170,7 @@ describe('PovService', () => {
         id: 'pov-new',
         sessionId: 'gw-2026-12-07',
         matchIndex: 2,
+        matchLabel: 'GW 13/12 · trận 2',
         submitterName: 'Mèo Béo',
         guildClass: 'THAN_TUONG',
         teamNumber: 3,
@@ -187,6 +191,7 @@ describe('PovService', () => {
         data: { removedAt: NOW, removedReason: 'REPLACED' },
       });
       expect(tx.pov.create).toHaveBeenCalledWith({
+        include: expect.anything() as unknown,
         data: {
           ...match,
           submitterName: 'Mèo Béo',
@@ -215,6 +220,7 @@ describe('PovService', () => {
       expect(row.teamNumber).toBeNull();
       expect(row.teamName).toBeNull();
       expect(tx.pov.create).toHaveBeenCalledWith({
+        include: expect.anything() as unknown,
         data: expect.objectContaining({
           teamNumber: null,
           teamName: null,
@@ -417,7 +423,6 @@ describe('PovService', () => {
         matchCount: 2,
         povCount: 2,
       });
-      expect(detail.matchCount).toBe(2);
       expect(
         detail.matches.map((match) => ({
           matchIndex: match.matchIndex,
@@ -434,6 +439,7 @@ describe('PovService', () => {
           removedAt: null,
           hiddenAt: null,
         },
+        include: expect.anything() as unknown,
         orderBy: { submittedAt: 'asc' },
       });
     });
@@ -464,6 +470,7 @@ describe('PovService', () => {
       expect(prisma.pov.findMany).toHaveBeenCalledWith({
         where: { battleSessionId: 'gw-2026-12-07' },
         orderBy: { submittedAt: 'asc' },
+        include: expect.anything() as unknown,
       });
       expect(detail.matches[1].povs.map((row) => row.label)).toEqual([
         'HIDDEN',
@@ -721,6 +728,7 @@ describe('PovService', () => {
       expect(prisma.pov.findMany).toHaveBeenCalledWith({
         where: { submitterId: 'meo', removedAt: null },
         orderBy: { submittedAt: 'desc' },
+        include: expect.anything() as unknown,
       });
       expect(rows.map((row) => [row.id, row.label, row.isMine])).toEqual([
         ['a', 'HIDDEN', true],
@@ -734,8 +742,8 @@ describe('PovService', () => {
     it('người nộp xoá mềm POV của mình: ghi removedAt và DELETED, không xoá row hay log', async () => {
       await service.remove(MEMBER, 'pov-1');
 
-      expect(prisma.pov.update).toHaveBeenCalledWith({
-        where: { id: 'pov-1' },
+      expect(prisma.pov.updateMany).toHaveBeenCalledWith({
+        where: { id: 'pov-1', removedAt: null },
         data: { removedAt: NOW, removedReason: 'DELETED' },
       });
     });
@@ -745,14 +753,14 @@ describe('PovService', () => {
 
       await service.remove(MEMBER, 'pov-1');
 
-      expect(prisma.pov.update).toHaveBeenCalledTimes(1);
+      expect(prisma.pov.updateMany).toHaveBeenCalledTimes(1);
     });
 
     it('Admin không xoá được POV của người khác', async () => {
       await expect(service.remove(ADMIN, 'pov-1')).rejects.toBeInstanceOf(
         ForbiddenException,
       );
-      expect(prisma.pov.update).not.toHaveBeenCalled();
+      expect(prisma.pov.updateMany).not.toHaveBeenCalled();
     });
 
     it('POV đã bị thay hoặc đã xoá thì báo không tìm thấy', async () => {
@@ -763,7 +771,15 @@ describe('PovService', () => {
       await expect(service.remove(MEMBER, 'pov-1')).rejects.toBeInstanceOf(
         NotFoundException,
       );
-      expect(prisma.pov.update).not.toHaveBeenCalled();
+      expect(prisma.pov.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('POV bị thay giữa lúc đọc và ghi thì báo không tìm thấy, không ghi đè REPLACED', async () => {
+      prisma.pov.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.remove(MEMBER, 'pov-1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
 
     it('POV không tồn tại thì báo không tìm thấy', async () => {
@@ -812,6 +828,7 @@ describe('PovService', () => {
 
       expect(prisma.pov.update).toHaveBeenCalledWith({
         where: { id: 'pov-1' },
+        include: expect.anything() as unknown,
         data: { hiddenAt: NOW, hiddenById: 'sep' },
       });
       expect(row.label).toBe('HIDDEN');
@@ -826,6 +843,7 @@ describe('PovService', () => {
 
       expect(prisma.pov.update).toHaveBeenCalledWith({
         where: { id: 'pov-1' },
+        include: expect.anything() as unknown,
         data: { hiddenAt: null, hiddenById: null },
       });
       expect(row.label).toBe('VISIBLE');

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { PovRow } from "@guild/shared/schemas";
 import type { ReactNode } from "react";
 
+import { RowActions } from "@/components/shared/action-buttons";
 import { GuildClassIcon } from "@/components/shared/guild-class-icon";
 import { Badge } from "@/components/ui/badge";
 import { povPath } from "@/config/routes";
@@ -50,7 +51,7 @@ export function PovRowItem({ pov, isLinked = true, caption, trailing }: PovRowIt
       <PovTeamChip teamNumber={pov.teamNumber} teamName={pov.teamName} />
       {pov.isMine && <Badge variant="secondary">Của tôi</Badge>}
       {pov.label !== "VISIBLE" && <PovLabelBadge label={pov.label} />}
-      {trailing && <div className="relative ml-auto">{trailing}</div>}
+      {trailing && <RowActions className="relative ml-auto">{trailing}</RowActions>}
       {caption && <span className="basis-full text-sm text-muted-foreground">{caption}</span>}
     </li>
   );

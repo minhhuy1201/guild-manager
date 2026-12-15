@@ -20,11 +20,16 @@ export const povLabelSchema = z.enum(["VISIBLE", "HIDDEN", "REPLACED", "DELETED"
 
 export type PovLabel = z.infer<typeof povLabelSchema>;
 
+/** A POV that members cannot open: every label but VISIBLE. */
+export type PovClosedLabel = Exclude<PovLabel, "VISIBLE">;
+
 /** One POV in a list. Never carries the link: only opening a POV returns it, and logs a view. */
 export const povRowSchema = z.object({
   id: z.string(),
   sessionId: z.string(),
   matchIndex: z.number(),
+  /** Display name of the match built by the backend, e.g. "GW 13/12 · trận 2". */
+  matchLabel: z.string(),
   /** Captured at submission. */
   submitterName: z.string(),
   /** Captured at submission. */
@@ -61,7 +66,6 @@ export type PovDaySummary = z.infer<typeof povDaySummarySchema>;
 /** One battle day's POVs, grouped by match. */
 export const povDayDetailSchema = z.object({
   day: povDaySummarySchema,
-  matchCount: z.number(),
   /** One entry per match, match 1 first, each present even with no POV. */
   matches: z.array(
     z.object({
@@ -92,6 +96,9 @@ export const povOpenResultSchema = z.discriminatedUnion("status", [
 ]);
 
 export type PovOpenResult = z.infer<typeof povOpenResultSchema>;
+
+/** An open that returned no link: every status but OK. */
+export type PovClosedStatus = Exclude<PovOpenResult["status"], "OK">;
 
 /** One viewer's line in an Insight. */
 export const povInsightLineSchema = z.object({

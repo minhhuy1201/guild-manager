@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import type { PovLabel } from "@guild/shared/schemas";
 
 import { toastError, toastSuccess } from "@/components/shared/toast";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,10 @@ import { useSetPovHidden } from "../hooks/use-pov";
 interface PovHideButtonProps {
   /** POV id */
   povId: string;
-  /** Whether the POV is hidden when the page opens */
-  initiallyHidden: boolean;
+  /** Whether the POV is hidden now; owned by the page so the state badge reads the same value */
+  hidden: boolean;
+  /** Called with the POV's new label once the API confirmed the change */
+  onLabelChange: (label: PovLabel) => void;
 }
 
 const FALLBACK_ERROR = "Không đổi được trạng thái POV, thử lại giúp mình.";
@@ -23,11 +25,11 @@ const FALLBACK_ERROR = "Không đổi được trạng thái POV, thử lại gi
  * keeps showing the POV to the Admin either way. Rendered only for Admins; the API refuses anyone
  * else regardless.
  * @param povId - POV id
- * @param initiallyHidden - Whether the POV is hidden now
+ * @param hidden - Whether the POV is hidden now
+ * @param onLabelChange - Receives the label the API returned
  * @returns The button
  */
-export function PovHideButton({ povId, initiallyHidden }: PovHideButtonProps) {
-  const [hidden, setHidden] = useState(initiallyHidden);
+export function PovHideButton({ povId, hidden, onLabelChange }: PovHideButtonProps) {
   const { mutateAsync, isPending } = useSetPovHidden();
   const recoverSession = useSessionRecovery();
 
@@ -35,8 +37,8 @@ export function PovHideButton({ povId, initiallyHidden }: PovHideButtonProps) {
     const next = !hidden;
 
     try {
-      await mutateAsync({ id: povId, hidden: next });
-      setHidden(next);
+      const row = await mutateAsync({ id: povId, hidden: next });
+      onLabelChange(row.label);
       toastSuccess(next ? "Đã ẩn POV." : "Đã hiện lại POV.");
     } catch (error) {
       if (recoverSession(error)) return;

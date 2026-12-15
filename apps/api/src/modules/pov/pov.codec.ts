@@ -14,10 +14,13 @@ import {
   type PovRow,
 } from '@guild/shared/schemas';
 
+import { formatPovMatchLabel } from '@guild/shared/lib';
+
 import { verifyResponse } from '../../config';
 
-/** The Pov columns the codec needs. */
+/** The Pov columns the codec needs, with the battle day its match label is built from. */
 export type PovRecord = {
+  battleSession: { dateTime: Date; isGuildWar: boolean };
   id: string;
   battleSessionId: string;
   matchIndex: number;
@@ -74,6 +77,7 @@ function toRowShape(row: PovRecord, memberId: string): PovRow {
     id: row.id,
     sessionId: row.battleSessionId,
     matchIndex: row.matchIndex,
+    matchLabel: formatPovMatchLabel(row.battleSession, row.matchIndex),
     submitterName: row.submitterName,
     // Prisma's enum union holds the shared enum's values (prisma-enum-sync.spec.ts keeps them in step).
     guildClass: row.guildClass as GuildClass,
@@ -120,19 +124,17 @@ export function toPovDaySummary(
  * Build one battle day's POVs grouped by match: every match of the day, plus any match number a POV
  * still carries after the day's match count was lowered, so no POV drops out of sight.
  * @param day - The battle day
- * @param matchCount - The day's match count
  * @param rows - The POVs the caller may see, in display order
  * @param memberId - The caller's Character id
  * @returns The contract-shaped detail
  */
 export function toPovDayDetail(
   day: PovDayRecord,
-  matchCount: number,
   rows: readonly PovRecord[],
   memberId: string,
 ): PovDayDetail {
   const indexes = new Set(
-    Array.from({ length: matchCount }, (_unused, index) => index + 1),
+    Array.from({ length: day.matchCount }, (_unused, index) => index + 1),
   );
   for (const row of rows) indexes.add(row.matchIndex);
 
@@ -140,7 +142,6 @@ export function toPovDayDetail(
 
   return verifyResponse(povDayDetailSchema, {
     day: toPovDaySummary(day, visibleCount),
-    matchCount,
     matches: [...indexes]
       .sort((left, right) => left - right)
       .map((matchIndex) => ({

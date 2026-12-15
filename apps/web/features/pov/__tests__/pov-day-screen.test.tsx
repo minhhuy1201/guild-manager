@@ -34,6 +34,7 @@ function row(overrides: Partial<PovRow>): PovRow {
     id: "p1",
     sessionId: "s1",
     matchIndex: 1,
+    matchLabel: "GW 13/12 · trận 1",
     submitterName: "Mèo Béo",
     guildClass: GuildClass.CUU_LINH,
     teamNumber: 3,
@@ -55,7 +56,6 @@ const DETAIL: PovDayDetail = {
     opponent: null,
     povCount: 2,
   },
-  matchCount: 3,
   matches: [
     { matchIndex: 1, povs: [row({ id: "p1" })] },
     { matchIndex: 2, povs: [row({ id: "p2", teamNumber: null, teamName: null, label: "HIDDEN" })] },

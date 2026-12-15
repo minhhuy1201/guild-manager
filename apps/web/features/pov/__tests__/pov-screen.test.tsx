@@ -2,12 +2,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GuildClass } from "@guild/shared/enums";
 import type { PovOpenResult, PovRow } from "@guild/shared/schemas";
 
-const { openPov, fetchPovInsight, fetchPovDay, deletePov, setPovHidden, replace, session } = vi.hoisted(() => ({
-  fetchPovDay: vi.fn(),
+const { openPov, fetchPovInsight, deletePov, setPovHidden, replace, session } = vi.hoisted(() => ({
   openPov: vi.fn(),
   fetchPovInsight: vi.fn(),
   deletePov: vi.fn(),
@@ -30,7 +29,7 @@ vi.mock("../api/pov-api", () => ({
   setPovHidden,
   fetchMyPovs: vi.fn(),
   fetchPovDays: vi.fn(),
-  fetchPovDay,
+  fetchPovDay: vi.fn(),
   submitPov: vi.fn(),
 }));
 vi.mock("@/components/shared/page-header", () => ({
@@ -45,6 +44,7 @@ const POV: PovRow = {
   id: "p1",
   sessionId: "s1",
   matchIndex: 2,
+  matchLabel: "GW 13/12 · trận 2",
   submitterName: "Mèo Béo",
   guildClass: GuildClass.CUU_LINH,
   teamNumber: 3,
@@ -81,28 +81,8 @@ function renderScreen(id = "p1") {
   return { ...view, rerenderScreen: () => view.rerender(tree) };
 }
 
-beforeEach(() => {
-  fetchPovDay.mockResolvedValue({
-    ok: true,
-    data: {
-      day: {
-        sessionId: "s1",
-        label: "CN · 19:00 · Bang Chiến",
-        matchCount: 3,
-        dateTime: "2026-12-13T12:00:00.000Z",
-        isGuildWar: true,
-        opponent: null,
-        povCount: 1,
-      },
-      matchCount: 3,
-      matches: [],
-    },
-  });
-});
-
 afterEach(() => {
   cleanup();
-  fetchPovDay.mockReset();
   openPov.mockReset();
   fetchPovInsight.mockReset();
   deletePov.mockReset();
@@ -129,25 +109,10 @@ describe("PovScreen", () => {
     expect(screen.queryByText("Mở link")).toBeNull();
     expect(screen.getByText(/^Mèo Béo - [^-]+$/)).toBeTruthy();
     expect(screen.getByText("Hổ")).toBeTruthy();
-    expect(await screen.findByRole("heading", { name: "GW 13/12 · trận 2" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "GW 13/12 · trận 2" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Về các POV của ngày này/ }).getAttribute("href")).toBe(
       "/pov/tran/s1"
     );
-  });
-
-  it("still shows the player when the day fails to load", async () => {
-    fetchPovDay.mockResolvedValue({ ok: false, error: "x" });
-    answerWith({
-      status: "OK",
-      pov: POV,
-      url: "https://youtu.be/abcdefghijk",
-      embedUrl: "https://www.youtube.com/embed/abcdefghijk",
-    });
-
-    const { container } = renderScreen();
-
-    await waitFor(() => expect(container.querySelector("iframe")).not.toBeNull());
-    expect(screen.getByRole("heading", { name: "POV" })).toBeTruthy();
   });
 
   it("gives any other link an Mở link button that opens a new tab", async () => {
@@ -294,6 +259,24 @@ describe("PovScreen", () => {
 
       expect(await screen.findByRole("button", { name: "Hiện lại POV" })).toBeTruthy();
       expect(setPovHidden).toHaveBeenCalledWith("p1", true);
+    });
+
+    it("shows the Admin-hidden badge after hiding and drops it after showing again", async () => {
+      session.role = "ADMIN";
+      answerWith({ status: "OK", pov: POV, ...OPENED });
+      setPovHidden.mockResolvedValueOnce({ ok: true, data: { ...POV, label: "HIDDEN" } });
+      setPovHidden.mockResolvedValueOnce({ ok: true, data: { ...POV, label: "VISIBLE" } });
+
+      renderScreen();
+      await screen.findByRole("button", { name: "Ẩn POV" });
+      expect(screen.queryByText("Admin đã ẩn")).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Ẩn POV" }));
+      expect(await screen.findByText("Admin đã ẩn")).toBeTruthy();
+
+      fireEvent.click(await screen.findByRole("button", { name: "Hiện lại POV" }));
+      await screen.findByRole("button", { name: "Ẩn POV" });
+      expect(screen.queryByText("Admin đã ẩn")).toBeNull();
     });
 
     it("gives an ordinary member neither the hide nor the delete button on another's POV", async () => {

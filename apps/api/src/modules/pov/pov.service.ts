@@ -9,6 +9,7 @@ import { GuildRole, PovRemovalReason } from '@guild/shared/enums';
 import type { GuildClass } from '@guild/shared/enums';
 import { formatPovMatchLabel, youtubeEmbedUrl } from '@guild/shared/lib';
 import type {
+  PovClosedLabel,
   PovDayDetail,
   PovDaySummary,
   PovInsight,
@@ -45,6 +46,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Prisma error code for a unique constraint violation. */
 const UNIQUE_VIOLATION = 'P2002';
+
+/** Loads the battle day beside a POV: the codec builds the match label from it. */
+const WITH_DAY = {
+  battleSession: { select: { dateTime: true, isGuildWar: true } },
+} as const;
 
 const NOT_A_MEMBER =
   'Chỉ thành viên hiện tại của guild mới dùng được chức năng này.';
@@ -128,6 +134,7 @@ export class PovService {
         });
 
         return tx.pov.create({
+          include: WITH_DAY,
           data: {
             ...match,
             submitterName: character.name,
@@ -222,14 +229,10 @@ export class PovService {
         ...(isAdmin(member) ? {} : { removedAt: null, hiddenAt: null }),
       },
       orderBy: { submittedAt: 'asc' },
+      include: WITH_DAY,
     });
 
-    return toPovDayDetail(
-      { ...session, dateTime },
-      session.matchCount,
-      rows,
-      member.memberId,
-    );
+    return toPovDayDetail({ ...session, dateTime }, rows, member.memberId);
   }
 
   /**
@@ -242,7 +245,10 @@ export class PovService {
    * @throws ForbiddenException when the caller no longer has a member row
    */
   async open(member: CurrentMember, povId: string): Promise<PovOpenResult> {
-    const pov = await this.prisma.pov.findUnique({ where: { id: povId } });
+    const pov = await this.prisma.pov.findUnique({
+      where: { id: povId },
+      include: WITH_DAY,
+    });
 
     if (!pov) throw new NotFoundException(POV_NOT_FOUND);
 
@@ -305,6 +311,7 @@ export class PovService {
     const rows = await this.prisma.pov.findMany({
       where: { submitterId: member.memberId, removedAt: null },
       orderBy: { submittedAt: 'desc' },
+      include: WITH_DAY,
     });
 
     return rows.map((row) => toPovRow(row, member.memberId));
@@ -326,13 +333,16 @@ export class PovService {
       throw new ForbiddenException(DELETE_FORBIDDEN);
     }
 
-    await this.prisma.pov.update({
-      where: { id: pov.id },
+    // Guarded on removedAt: a re-submit that replaced this POV since the read must stay REPLACED.
+    const { count } = await this.prisma.pov.updateMany({
+      where: { id: pov.id, removedAt: null },
       data: {
         removedAt: this.clock.now(),
         removedReason: PovRemovalReason.DELETED,
       },
     });
+
+    if (count === 0) throw new NotFoundException(POV_NOT_FOUND);
   }
 
   /**
@@ -351,7 +361,10 @@ export class PovService {
   ): Promise<PovRow> {
     if (!isAdmin(member)) throw new ForbiddenException(HIDE_FORBIDDEN);
 
-    const pov = await this.prisma.pov.findUnique({ where: { id: povId } });
+    const pov = await this.prisma.pov.findUnique({
+      where: { id: povId },
+      include: WITH_DAY,
+    });
 
     if (!pov) throw new NotFoundException(POV_NOT_FOUND);
     // Already in the requested state: keep the original hiddenAt and hiddenById.
@@ -361,6 +374,7 @@ export class PovService {
 
     const updated = await this.prisma.pov.update({
       where: { id: pov.id },
+      include: WITH_DAY,
       data: hidden
         ? { hiddenAt: this.clock.now(), hiddenById: member.memberId }
         : { hiddenAt: null, hiddenById: null },
@@ -376,7 +390,7 @@ export class PovService {
    * @returns The state, and for a replaced POV the submitter's visible one for that match
    */
   private async closedResult(
-    label: Exclude<PovRow['label'], 'VISIBLE'>,
+    label: PovClosedLabel,
     pov: {
       battleSessionId: string;
       matchIndex: number;
