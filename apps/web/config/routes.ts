@@ -9,6 +9,7 @@ export const ROUTES = {
   tactics: "/chien-thuat",
   settings: "/thiet-lap",
   catRace: "/dua-meo",
+  pov: "/pov",
   login: "/dang-nhap",
   loginCallback: "/dang-nhap/discord",
 } as const;
@@ -29,4 +30,22 @@ export function tacticEditorPath(id: string): string {
  */
 export function catRaceEventPath(id: string): string {
   return `${ROUTES.catRace}/${encodeURIComponent(id)}`;
+}
+
+/**
+ * Path of one battle day's POV page.
+ * @param sessionId - Battle day id
+ * @returns The day route
+ */
+export function povDayPath(sessionId: string): string {
+  return `${ROUTES.pov}/tran/${encodeURIComponent(sessionId)}`;
+}
+
+/**
+ * Path of one POV's page, the target of the Discord "Xem POV" button.
+ * @param id - POV id
+ * @returns The POV route
+ */
+export function povPath(id: string): string {
+  return `${ROUTES.pov}/${encodeURIComponent(id)}`;
 }

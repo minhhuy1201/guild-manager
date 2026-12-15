@@ -326,3 +326,52 @@ export function decodeTeamNoticeRetryId(
 
   return { sessionId, characterId, matchIndexes: matchParts.map(Number) };
 }
+
+/** Marks a custom_id as belonging to a POV message. */
+const POV_PREFIX = 'pov';
+
+/** Second part of the "Insight" button's custom_id. */
+const POV_INSIGHT = 'insight';
+
+/** Parts of the Insight button custom_id: prefix, action, POV id. */
+const POV_INSIGHT_PART_COUNT = 3;
+
+/**
+ * Build the custom_id of the "Insight" button on a POV message. It carries the POV id because
+ * Discord keeps no state between presses.
+ *
+ * @param povId - Id of the POV the message announces
+ * @returns The custom_id string
+ * @throws Error when the result exceeds Discord's 100-character limit
+ */
+export function encodePovInsightId(povId: string): string {
+  return assertWithinLimit([POV_PREFIX, POV_INSIGHT, povId].join(SEPARATOR));
+}
+
+/**
+ * Read an "Insight" button's custom_id back.
+ * @param customId - Raw custom_id from the interaction
+ * @returns The POV id, or null when this component is not that button
+ */
+export function decodePovInsightId(customId: string): string | null {
+  const parts = customId.split(SEPARATOR);
+
+  if (parts.length !== POV_INSIGHT_PART_COUNT) return null;
+
+  const [prefix, action, povId] = parts;
+
+  if (prefix !== POV_PREFIX || action !== POV_INSIGHT) return null;
+  if (povId.length === 0) return null;
+
+  return povId;
+}
+
+/**
+ * Whether a custom_id belongs to a POV message at all, so a POV button this build cannot read (an
+ * older or damaged id) is told apart from an attendance button.
+ * @param customId - Raw custom_id from the interaction
+ * @returns true when it starts with the POV prefix
+ */
+export function isPovComponentId(customId: string): boolean {
+  return customId.startsWith(`${POV_PREFIX}${SEPARATOR}`);
+}

@@ -111,18 +111,41 @@ const modalSubmitInteractionSchema = z.object({
 });
 
 /**
+ * A member typing into an option that declares `autocomplete`. Unlike a command invocation, the
+ * option being typed may still be empty, so `value` is allowed to be an empty string here.
+ */
+const autocompleteInteractionSchema = z.object({
+  type: z.literal(INTERACTION_TYPE.applicationCommandAutocomplete),
+  data: z.object({
+    name: z.string().min(1),
+    options: z
+      .array(
+        z.object({
+          name: z.string().min(1),
+          value: z.string().optional(),
+          /** Discord marks the option the member is typing in */
+          focused: z.boolean().optional(),
+        }),
+      )
+      .optional(),
+  }),
+  ...invokerFields,
+});
+
+/**
  * Every interaction the bot accepts. An unlisted `type` fails here, at the edge.
  *
  * That failure is a raw `ZodError`, not an `HttpException`, so `AllExceptionsFilter` answers 500 and
- * logs it as if it were a bug. An autocomplete interaction would land there — the bot declares
- * none; a modal submit is accepted since the leave form — and whoever reads that log later needs to know the 500 is this rejection
- * working, not a crash.
+ * logs it as if it were a bug. Whoever reads that log later needs to know the 500 is this
+ * rejection working, not a crash. Autocomplete (`/pov`'s match option) and modal submit (the leave
+ * form) are accepted.
  */
 export const interactionSchema = z.discriminatedUnion('type', [
   pingInteractionSchema,
   applicationCommandInteractionSchema,
   messageComponentInteractionSchema,
   modalSubmitInteractionSchema,
+  autocompleteInteractionSchema,
 ]);
 
 /** A validated interaction, narrowed by `type`. */
@@ -143,6 +166,11 @@ export type ModalSubmitInteraction = z.infer<
   typeof modalSubmitInteractionSchema
 >;
 
+/** A validated autocomplete request. */
+export type AutocompleteInteraction = z.infer<
+  typeof autocompleteInteractionSchema
+>;
+
 /**
  * Discord ID of whoever triggered the interaction.
  *
@@ -158,7 +186,8 @@ export function callerDiscordId(
   interaction:
     | ApplicationCommandInteraction
     | MessageComponentInteraction
-    | ModalSubmitInteraction,
+    | ModalSubmitInteraction
+    | AutocompleteInteraction,
 ): string {
   const id = interaction.member?.user.id ?? interaction.user?.id;
 

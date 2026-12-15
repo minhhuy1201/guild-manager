@@ -19,6 +19,7 @@ const PURPOSE_OPTION = 'muc-dich';
 const PURPOSE_CHOICES = [
   { name: 'Cảnh báo admin', value: 'ADMIN_ALERT' },
   { name: 'Thông báo chung', value: 'GENERAL_NOTI' },
+  { name: 'POV', value: 'POV' },
 ] as const satisfies readonly { name: string; value: BotChannelPurpose }[];
 
 /**
@@ -37,6 +38,10 @@ const PURPOSE_COPY: Record<
   GENERAL_NOTI: {
     confirmation: '✅ Channel này đã được đặt làm nơi bot gửi thông báo chung.',
     saved: 'Đã lưu. Từ giờ bot sẽ gửi thông báo chung trong channel này.',
+  },
+  POV: {
+    confirmation: '✅ Channel này đã được đặt làm nơi bot đăng POV mới nộp.',
+    saved: 'Đã lưu. Từ giờ bot sẽ đăng POV mới nộp trong channel này.',
   },
 };
 
@@ -96,11 +101,11 @@ export const cauHinhKenhCommand: SlashCommand = {
   definition: {
     name: 'cau-hinh-kenh',
     description:
-      'Đặt channel này làm nơi bot báo lỗi hoặc gửi thông báo chung (cần được cấp quyền)',
+      'Đặt channel này làm nơi bot báo lỗi, gửi thông báo chung hoặc đăng POV (cần được cấp quyền)',
     options: [
       {
         name: PURPOSE_OPTION,
-        description: 'Kênh báo lỗi cho admin hay thông báo chung',
+        description: 'Kênh báo lỗi cho admin, thông báo chung hay POV',
         type: COMMAND_OPTION_TYPE.string,
         required: true,
         choices: [...PURPOSE_CHOICES],

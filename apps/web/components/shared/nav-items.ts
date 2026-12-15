@@ -4,6 +4,7 @@ import {
   Settings,
   Swords,
   Users,
+  Video,
   type LucideIcon,
 } from "lucide-react";
 
@@ -65,6 +66,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Swords,
     capabilities: [],
     desktopOnly: true,
+  },
+  {
+    href: ROUTES.pov,
+    label: "POV",
+    shortLabel: "POV",
+    icon: Video,
+    capabilities: [],
+    desktopOnly: false,
   },
   {
     href: ROUTES.settings,

@@ -5,6 +5,7 @@ import {
   PreconditionFailedException,
 } from '@nestjs/common';
 import type { TeamColor, TeamIcon } from '@guild/shared/enums';
+import { numberedTeamLabel, parseSlotId } from '@guild/shared/lib';
 import {
   formationWeekSchema,
   sessionFormationSchema,
@@ -65,6 +66,14 @@ export interface SavedFormation {
   matches: MatchFormation[];
   /** Team number (as a decimal string) → name; teams still on their number are absent */
   teamNames: TeamNames;
+}
+
+/** The team a member was placed in for one match. */
+export interface TeamPlacement {
+  /** 1..TEAM_COUNT */
+  teamNumber: number;
+  /** The team's name today, or its default "Đội N" */
+  teamName: string;
 }
 
 @Injectable()
@@ -176,6 +185,44 @@ export class TeamBuilderService {
     const { names } = await this.getTeamSettings();
 
     return { matches: matchesBySession.get(sessionId) ?? [], teamNames: names };
+  }
+
+  /**
+   * The team a member was placed in for one match, under the name it shows today.
+   * @param sessionId - Id of the battle day
+   * @param matchIndex - 1-based match number
+   * @param characterId - The member
+   * @returns The team number and its name (the default "Đội N" when unnamed), or null when the
+   *   member holds no slot in that match
+   * @throws Error when the member's slot id is outside the grid - a broken row, not "not placed"
+   */
+  async teamOf(
+    sessionId: string,
+    matchIndex: number,
+    characterId: string,
+  ): Promise<TeamPlacement | null> {
+    const slot = await this.prisma.formationSlot.findFirst({
+      where: { characterId, match: { sessionId, matchIndex } },
+      select: { slotId: true },
+    });
+
+    if (!slot) return null;
+
+    const coordinates = parseSlotId(slot.slotId);
+    if (!coordinates) {
+      throw new Error(
+        `Slot id "${slot.slotId}" of member ${characterId} is outside the formation grid.`,
+      );
+    }
+
+    const named = await this.prisma.teamName.findUnique({
+      where: { team: coordinates.team },
+    });
+
+    return {
+      teamNumber: coordinates.team,
+      teamName: named?.name ?? numberedTeamLabel(coordinates.team),
+    };
   }
 
   /**

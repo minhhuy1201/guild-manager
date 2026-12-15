@@ -95,6 +95,8 @@ model Character {
   catRaceEntrants     CatRaceEntrant[]
   catRaceWins         CatRaceRound[]
 
+  povs Pov[]
+
   @@index([guildClass])
 }
 
@@ -136,6 +138,8 @@ model BattleSession {
   attendanceRecords AttendanceRecord[]
   /// The matches of this day (1 or 2), one formation each.
   formationMatches  FormationMatch[]
+  /// Members' recordings of this day's matches; deleting the day deletes them and their views.
+  povs              Pov[]
 
   @@index([weekStart])
 }
@@ -285,9 +289,9 @@ model TeamNameVersion {
 /// A Discord channel the bot posts to, keyed by what it posts there.
 ///
 /// Global configuration like TeamName, hanging off nothing: it is not a property of a week, a
-/// member or a session. It holds up to two rows: `ADMIN_ALERT` for the cron's failure alerts and
-/// the members an attendance reminder could not reach, and `GENERAL_NOTI` for general announcements
-/// such as cat race results.
+/// member or a session. It holds up to three rows: `ADMIN_ALERT` for the cron's failure alerts and
+/// the members an attendance reminder could not reach, `GENERAL_NOTI` for general announcements
+/// such as cat race results, and `POV` for the new POV submissions posted by the bot.
 ///
 /// `purpose` is a String and NOT a Prisma enum on purpose: every enum in this schema has to stay in
 /// step with `packages/shared/enums`, and this value never crosses the network to the web app — so
@@ -516,4 +520,61 @@ model CatRaceRound {
   winner            Character?   @relation(fields: [winnerCharacterId], references: [id], onDelete: SetNull)
 
   @@index([prizeId])
+}
+
+/// Why a POV stopped being its submitter's visible POV. Values must match PovRemovalReason in
+/// packages/shared/enums.
+enum PovRemovalReason {
+  REPLACED
+  DELETED
+}
+
+/// One member's recording of one match, submitted as a link. Tied to the battle day and a match
+/// number rather than to FormationMatch, because a day with no line-up yet has no FormationMatch row.
+model Pov {
+  id              String            @id @default(cuid())
+  battleSessionId String
+  /// 1..BattleSession.matchCount at submission. The cap is checked by PovService, not here.
+  matchIndex      Int
+  /// SetNull: a member who leaves keeps their POVs under the name captured below.
+  submitterId     String?
+  /// Snapshots taken at submission, so a later rename or class change does not rewrite an old POV.
+  submitterName   String
+  guildClass      GuildClass
+  /// Both null = the submitter was not placed in that match ("Ngoài đội hình").
+  teamNumber      Int?
+  teamName        String?
+  url             String
+  /// Written from Clock, not by the DB.
+  submittedAt     DateTime
+  /// Null = the visible POV. At most one visible POV per (battleSessionId, matchIndex, submitterId):
+  /// a partial unique index written by hand in the migration, which Prisma cannot express.
+  removedAt       DateTime?
+  removedReason   PovRemovalReason?
+  /// Admin hide, independent of removal. Plain id with no relation: the admin may be a rescue admin.
+  hiddenAt        DateTime?
+  hiddenById      String?
+
+  battleSession BattleSession @relation(fields: [battleSessionId], references: [id], onDelete: Cascade)
+  submitter     Character?    @relation(fields: [submitterId], references: [id], onDelete: SetNull)
+  views         PovView[]
+
+  @@index([battleSessionId, matchIndex])
+  @@index([submitterId])
+}
+
+/// One time a member opened a POV in the app. Opening twice is two rows.
+model PovView {
+  id         String   @id @default(cuid())
+  povId      String
+  /// Plain id with no relation, so the view outlives the viewer leaving the guild.
+  viewerId   String
+  /// Snapshot of the viewer's name when they opened it.
+  viewerName String
+  /// Written from Clock, not by the DB.
+  viewedAt   DateTime
+
+  pov Pov @relation(fields: [povId], references: [id], onDelete: Cascade)
+
+  @@index([povId])
 }

@@ -76,13 +76,14 @@ describe('/cau-hinh-kenh', () => {
   });
 
   // The old default pointed at the reminder channel, which no longer exists.
-  it('muc-dich là option bắt buộc, chỉ còn hai lựa chọn', () => {
+  it('muc-dich là option bắt buộc, ba lựa chọn', () => {
     const [option] = cauHinhKenhCommand.definition.options ?? [];
 
     expect(option.required).toBe(true);
     expect(option.choices?.map((choice) => choice.value)).toEqual([
       'ADMIN_ALERT',
       'GENERAL_NOTI',
+      'POV',
     ]);
   });
 
@@ -180,6 +181,21 @@ describe('/cau-hinh-kenh', () => {
     });
   });
 
+  it('muc-dich = POV: đặt kênh POV, tin xác nhận đúng câu', async () => {
+    const postMessage = jest.fn().mockResolvedValue(undefined);
+    const { deps, set } = makeDeps(actor(GuildRole.ADMIN), postMessage);
+
+    const reply = await cauHinhKenhCommand.execute(withPurpose('POV'), deps);
+
+    expect(set).toHaveBeenCalledWith('POV', '424242');
+    expect(postMessage).toHaveBeenCalledWith('424242', {
+      content: '✅ Channel này đã được đặt làm nơi bot đăng POV mới nộp.',
+    });
+    expect(reply.data.content).toBe(
+      'Đã lưu. Từ giờ bot sẽ đăng POV mới nộp trong channel này.',
+    );
+  });
+
   it('giá trị lạ: ném lỗi nhắc discord:register', async () => {
     const postMessage = jest.fn();
     const { deps, set } = makeDeps(actor(GuildRole.ADMIN), postMessage);
@@ -191,7 +207,7 @@ describe('/cau-hinh-kenh', () => {
     expect(postMessage).not.toHaveBeenCalled();
   });
 
-  it.each(['ADMIN_ALERT', 'GENERAL_NOTI'])(
+  it.each(['ADMIN_ALERT', 'GENERAL_NOTI', 'POV'])(
     'tin xác nhận bị từ chối: không lưu (%s)',
     async (purpose) => {
       const postMessage = jest

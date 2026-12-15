@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {
   ClassChangeConfidence,
   GuildClass,
@@ -18,7 +18,11 @@ import {
   encodeSurveySelectId,
   encodeTeamNoticeRetryId,
 } from '../custom-id';
-import { INTERACTION_RESPONSE_TYPE, MESSAGE_FLAG } from '../discord.constants';
+import {
+  EMBED_COLOR,
+  INTERACTION_RESPONSE_TYPE,
+  MESSAGE_FLAG,
+} from '../discord.constants';
 import { waitUntil } from '@vercel/functions';
 
 import { InteractionRouter } from '../interaction-router';
@@ -49,6 +53,8 @@ function makeRouter(resolve: unknown = null): InteractionRouter {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
+    {} as never,
   );
 }
 
@@ -56,6 +62,50 @@ describe('InteractionRouter', () => {
   it('trả PONG cho gói PING', async () => {
     await expect(makeRouter().route({ type: 1 })).resolves.toEqual({
       type: INTERACTION_RESPONSE_TYPE.pong,
+    });
+  });
+
+  it('trả gợi ý type 8 cho autocomplete của /pov', async () => {
+    const recentMatches = jest.fn().mockResolvedValue([
+      {
+        sessionId: 'gw-2026-12-13',
+        matchIndex: 1,
+        label: 'GW 13/12 · trận 1',
+      },
+    ]);
+    const router = new InteractionRouter(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { get: jest.fn().mockReturnValue('') } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { recentMatches } as never,
+      {} as never,
+    );
+
+    const reply = await router.route({
+      type: 4,
+      data: {
+        name: 'pov',
+        options: [{ name: 'tran', value: '13', focused: true }],
+      },
+      member: { user: { id: '111' } },
+    });
+
+    expect(recentMatches).toHaveBeenCalledWith('13');
+    expect(reply).toEqual({
+      type: 8,
+      data: {
+        choices: [{ name: 'GW 13/12 · trận 1', value: 'gw-2026-12-13:1' }],
+      },
     });
   });
 
@@ -130,6 +180,114 @@ describe('InteractionRouter', () => {
     });
   });
 
+  describe('nút Insight của tin POV', () => {
+    const MEMBER_ACTOR = {
+      actor: { role: GuildRole.MEMBER },
+      character: { id: 'meo' },
+    };
+
+    /**
+     * A router whose only live collaborators are the actor resolver and PovService.insight.
+     * @param insight - The PovService.insight stub
+     * @returns The router
+     */
+    function insightRouter(insight: jest.Mock): InteractionRouter {
+      return new InteractionRouter(
+        {} as never,
+        {} as never,
+        {} as never,
+        { resolve: jest.fn().mockResolvedValue(MEMBER_ACTOR) } as never,
+        { get: jest.fn().mockReturnValue('') } as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        { insight } as never,
+        {} as never,
+      );
+    }
+
+    const press = (customId: string) => ({
+      type: 3 as const,
+      application_id: '777',
+      token: 'interaction-token',
+      data: { custom_id: customId },
+      member: { user: { id: '111' } },
+    });
+
+    it('người nộp hoặc Admin nhận danh sách người xem, chỉ mình họ thấy', async () => {
+      const insight = jest.fn().mockResolvedValue({
+        povId: 'p1',
+        lines: [
+          {
+            viewerName: 'Bình',
+            views: 2,
+            lastViewedAt: vn('2026-12-14T21:05').toISOString(),
+          },
+        ],
+      });
+
+      const reply = await insightRouter(insight).route(press('pov:insight:p1'));
+
+      expect(insight).toHaveBeenCalledWith(
+        { memberId: 'meo', role: GuildRole.MEMBER },
+        'p1',
+      );
+      expect(reply).toEqual({
+        type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
+        data: {
+          content: '',
+          embeds: [
+            {
+              title: '👁️ Insight - ai đã xem POV này',
+              description: 'Bình - 2 lần - gần nhất 14/12 21:05',
+              color: EMBED_COLOR,
+            },
+          ],
+          flags: MESSAGE_FLAG.ephemeral,
+        },
+      });
+    });
+
+    it('người không có quyền nhận câu báo riêng, không lộ danh sách', async () => {
+      const insight = jest
+        .fn()
+        .mockRejectedValue(
+          new ForbiddenException('Không có quyền xem Insight'),
+        );
+
+      const reply = await insightRouter(insight).route(press('pov:insight:p1'));
+
+      expect(reply).toEqual({
+        type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
+        data: {
+          content: 'Không có quyền xem Insight',
+          flags: MESSAGE_FLAG.ephemeral,
+        },
+      });
+    });
+
+    it('custom_id POV hỏng thì trả câu rõ ràng, không gọi service', async () => {
+      const insight = jest.fn();
+
+      const reply = await insightRouter(insight).route(press('pov:insight:'));
+
+      expect(insight).not.toHaveBeenCalled();
+      expect(reply).toEqual({
+        type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
+        data: {
+          content:
+            'Nút Insight này không còn dùng được. Mở POV trên web để xem Insight.',
+          flags: MESSAGE_FLAG.ephemeral,
+        },
+      });
+    });
+  });
+
   it('đọc ba channel id của /chao-mung từ env đúng tên biến', async () => {
     // A misspelled variable name here breaks no build; it only shows up as <#undefined> in a
     // welcome already posted in public - so the name is pinned by a test.
@@ -140,6 +298,8 @@ describe('InteractionRouter', () => {
       {} as never,
       { resolve: jest.fn().mockResolvedValue(null) } as never,
       { get } as never,
+      {} as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,
@@ -213,6 +373,8 @@ describe('InteractionRouter', () => {
         {} as never,
         {} as never,
         { notifyMembers } as never,
+        {} as never,
+        {} as never,
       );
 
       return { router, edit, notifyMembers };
@@ -306,6 +468,8 @@ describe('InteractionRouter', () => {
         {} as never,
         { run } as never,
         { editOriginalResponse: edit } as never,
+        {} as never,
+        {} as never,
         {} as never,
         {} as never,
         {} as never,
@@ -442,6 +606,8 @@ describe('InteractionRouter', () => {
         {} as never,
         new FixedClock(vn('2026-10-04T12:00')),
         {} as never,
+        {} as never,
+        {} as never,
       );
     }
 
@@ -534,6 +700,8 @@ describe('InteractionRouter', () => {
         autoAttend as never,
         {} as never,
         new FixedClock(vn('2026-10-27T12:00')),
+        {} as never,
+        {} as never,
         {} as never,
       );
     }
@@ -758,6 +926,8 @@ describe('InteractionRouter - khảo sát lưu phái', () => {
         answer: opts.answer ?? jest.fn(),
       } as never,
       new FixedClock(vn('2026-11-01T12:00')),
+      {} as never,
+      {} as never,
       {} as never,
     );
   }

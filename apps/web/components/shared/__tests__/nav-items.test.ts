@@ -32,6 +32,7 @@ describe("navItemsFor", () => {
       ROUTES.attendance,
       ROUTES.attendanceHistory,
       ROUTES.tactics,
+      ROUTES.pov,
     ]);
   });
 
@@ -41,6 +42,7 @@ describe("navItemsFor", () => {
       ROUTES.attendanceHistory,
       ROUTES.teamBuilder,
       ROUTES.tactics,
+      ROUTES.pov,
       ROUTES.settings,
     ]);
   });
@@ -51,6 +53,7 @@ describe("navItemsFor - Manager", () => {
     ROUTES.attendance,
     ROUTES.attendanceHistory,
     ROUTES.tactics,
+    ROUTES.pov,
   ];
 
   it("chưa có Grant nào thì thấy y hệt Member", () => {
@@ -63,6 +66,7 @@ describe("navItemsFor - Manager", () => {
       ROUTES.attendanceHistory,
       ROUTES.teamBuilder,
       ROUTES.tactics,
+      ROUTES.pov,
     ]);
     expect(hrefsForManager(Capability.SCHEDULE)).toEqual([
       ...OPEN,

@@ -12,6 +12,7 @@ import { CharactersModule } from './modules/characters/characters.module';
 import { ClassSurveyModule } from './modules/class-survey/class-survey.module';
 import { DiscordBotModule } from './modules/discord-bot/discord-bot.module';
 import { HealthModule } from './modules/health/health.module';
+import { PovModule } from './modules/pov/pov.module';
 import { TacticsModule } from './modules/tactics/tactics.module';
 import { TeamBuilderModule } from './modules/team-builder/team-builder.module';
 
@@ -33,6 +34,7 @@ import { TeamBuilderModule } from './modules/team-builder/team-builder.module';
     TeamBuilderModule,
     TacticsModule,
     CatRaceModule,
+    PovModule,
     DiscordBotModule,
   ],
 })

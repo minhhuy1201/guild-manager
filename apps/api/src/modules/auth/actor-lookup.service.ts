@@ -62,9 +62,18 @@ export class ActorLookupService implements ActorLookup {
   async current(discordId: string): Promise<CurrentActor> {
     const identity = await this.resolve(discordId);
     if (!identity) {
-      return { role: GuildRole.MEMBER, capabilities: [], grantedCommands: [] };
+      return {
+        memberId: null,
+        role: GuildRole.MEMBER,
+        capabilities: [],
+        grantedCommands: [],
+      };
     }
 
-    return { role: identity.role, ...identity.grants };
+    return {
+      memberId: identity.member?.id ?? null,
+      role: identity.role,
+      ...identity.grants,
+    };
   }
 }

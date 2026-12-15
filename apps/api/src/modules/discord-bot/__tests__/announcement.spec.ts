@@ -63,7 +63,7 @@ describe('buildAnnouncement', () => {
       LINKS,
     );
 
-    expect(payload.embeds![0].description.split('\n')).toEqual(
+    expect(payload.embeds![0].description!.split('\n')).toEqual(
       expect.arrayContaining([
         '### ⚔️ Thứ 5 · 20:30',
         '### 🛡️ Thứ 7 · 20:00 · Bang Chiến',
@@ -74,12 +74,12 @@ describe('buildAnnouncement', () => {
   it('tên ngày đánh dùng heading để chữ to hơn phần còn lại', () => {
     const payload = buildAnnouncement([session()], LINKS);
 
-    expect(payload.embeds![0].description).toContain('### ⚔️ Thứ 5 · 20:30');
+    expect(payload.embeds![0].description!).toContain('### ⚔️ Thứ 5 · 20:30');
   });
 
   it('chi tiết một ngày gọn trên một dòng dưới tên ngày', () => {
     const payload = buildAnnouncement([session()], LINKS);
-    const lines = payload.embeds![0].description.split('\n');
+    const lines = payload.embeds![0].description!.split('\n');
     const detail = lines[lines.indexOf('### ⚔️ Thứ 5 · 20:30') + 1];
 
     expect(detail).toBe('📅 03/09 · 🎮 2 trận · 🆚 Moonlight');
@@ -97,7 +97,7 @@ describe('buildAnnouncement', () => {
       ],
       LINKS,
     );
-    const { description } = payload.embeds![0];
+    const description = payload.embeds![0].description ?? '';
     const lines = description.split('\n');
     const detail =
       lines[lines.indexOf('### 🛡️ Thứ 7 · 20:00 · Bang Chiến') + 1];
@@ -107,7 +107,7 @@ describe('buildAnnouncement', () => {
 
   it('scrim chưa chốt đối thủ thì bỏ hẳn phần đó', () => {
     const payload = buildAnnouncement([session({ opponent: null })], LINKS);
-    const lines = payload.embeds![0].description.split('\n');
+    const lines = payload.embeds![0].description!.split('\n');
     const detail = lines[lines.indexOf('### ⚔️ Thứ 5 · 20:30') + 1];
 
     expect(detail).toBe('📅 03/09 · 🎮 2 trận');
@@ -116,7 +116,7 @@ describe('buildAnnouncement', () => {
   it('mở đầu bằng khoảng tuần từ thứ 2 đến thứ 7', () => {
     const payload = buildAnnouncement([session()], LINKS);
 
-    expect(payload.embeds![0].description.split('\n')[0]).toBe(
+    expect(payload.embeds![0].description!.split('\n')[0]).toBe(
       '**31/08 – 05/09**',
     );
   });
@@ -124,16 +124,16 @@ describe('buildAnnouncement', () => {
   it('ghi chú hướng dẫn đứng cuối, cũng là một heading', () => {
     const payload = buildAnnouncement([session()], LINKS);
     const headings = payload
-      .embeds![0].description.split('\n')
+      .embeds![0].description!.split('\n')
       .filter((line) => line.startsWith('### '));
 
     expect(headings[headings.length - 1]).toBe('### ✅ Điểm danh');
-    expect(payload.embeds![0].description).toContain('/diem-danh');
+    expect(payload.embeds![0].description!).toContain('/diem-danh');
   });
 
   it('tuần rỗng thì nói rõ, và vẫn giữ ghi chú', () => {
     const payload = buildAnnouncement([], LINKS);
-    const { description } = payload.embeds![0];
+    const description = payload.embeds![0].description ?? '';
 
     expect(description.split('\n')[0]).toBe('Tuần này chưa có ngày đánh nào.');
     expect(description).toContain('### ✅ Điểm danh');

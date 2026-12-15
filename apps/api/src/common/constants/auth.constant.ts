@@ -43,6 +43,8 @@ export interface JwtPayload {
  * token's expiry.
  */
 export interface RequestActor extends JwtPayload {
+  /** Character row id; null when the caller has no member row. Set by JwtAuthGuard, absent on hand-built actors. */
+  memberId?: string | null;
   /** Capabilities granted to this Manager; empty for every other role */
   capabilities: Capability[];
   /** Admin Discord commands granted to this Manager; empty for every other role */

@@ -1,0 +1,138 @@
+import { z } from "zod";
+
+import { GuildClass } from "../enums/guild-class.enum";
+import { MATCH_COUNT_MAX } from "./battle-session.schema";
+
+/**
+ * A POV submission, from `/pov` or the web form. The match must also be within the day's own
+ * `matchCount`, which only the service knows.
+ */
+export const povSubmitSchema = z.object({
+  sessionId: z.string().min(1),
+  matchIndex: z.number().int().min(1).max(MATCH_COUNT_MAX),
+  url: z.url({ protocol: /^(https?)$/, error: "Link POV phải là link http hoặc https." }),
+});
+
+export type PovSubmit = z.infer<typeof povSubmitSchema>;
+
+/** Where a POV stands, as the caller sees it. */
+export const povLabelSchema = z.enum(["VISIBLE", "HIDDEN", "REPLACED", "DELETED"]);
+
+export type PovLabel = z.infer<typeof povLabelSchema>;
+
+/** A POV that members cannot open: every label but VISIBLE. */
+export type PovClosedLabel = Exclude<PovLabel, "VISIBLE">;
+
+/** One POV in a list. Never carries the link: only opening a POV returns it, and logs a view. */
+export const povRowSchema = z.object({
+  id: z.string(),
+  sessionId: z.string(),
+  matchIndex: z.number(),
+  /** Display name of the match built by the backend, e.g. "GW 13/12 · trận 2". */
+  matchLabel: z.string(),
+  /** Captured at submission. */
+  submitterName: z.string(),
+  /** Captured at submission. */
+  guildClass: z.enum(GuildClass),
+  /** Captured at submission with `teamName`; null = "Ngoài đội hình". Drives the team colour. */
+  teamNumber: z.number().nullable(),
+  /** Captured at submission; null = "Ngoài đội hình". */
+  teamName: z.string().nullable(),
+  /** ISO instant. */
+  submittedAt: z.string(),
+  label: povLabelSchema,
+  isMine: z.boolean(),
+});
+
+export type PovRow = z.infer<typeof povRowSchema>;
+
+/** One started battle day in the POV list. */
+export const povDaySummarySchema = z.object({
+  sessionId: z.string(),
+  /** Display label built by the backend, as for every other battle. */
+  label: z.string(),
+  /** ISO instant of the battle. */
+  dateTime: z.string(),
+  isGuildWar: z.boolean(),
+  opponent: z.string().nullable(),
+  /** Matches the day is played over. */
+  matchCount: z.number(),
+  /** Visible POVs the caller may see. */
+  povCount: z.number(),
+});
+
+export type PovDaySummary = z.infer<typeof povDaySummarySchema>;
+
+/** One battle day's POVs, grouped by match. */
+export const povDayDetailSchema = z.object({
+  day: povDaySummarySchema,
+  /** One entry per match, match 1 first, each present even with no POV. */
+  matches: z.array(
+    z.object({
+      matchIndex: z.number(),
+      povs: z.array(povRowSchema),
+    }),
+  ),
+});
+
+export type PovDayDetail = z.infer<typeof povDayDetailSchema>;
+
+/** What opening a POV gives: the link, or why there is none. */
+export const povOpenResultSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("OK"),
+    pov: povRowSchema,
+    url: z.string(),
+    /** The YouTube player URL; null when the link is not YouTube. */
+    embedUrl: z.string().nullable(),
+  }),
+  z.object({ status: z.literal("HIDDEN") }),
+  z.object({ status: z.literal("DELETED") }),
+  z.object({
+    status: z.literal("REPLACED"),
+    /** The submitter's visible POV for that match now, null when there is none. */
+    currentPovId: z.string().nullable(),
+  }),
+]);
+
+export type PovOpenResult = z.infer<typeof povOpenResultSchema>;
+
+/** An open that returned no link: every status but OK. */
+export type PovClosedStatus = Exclude<PovOpenResult["status"], "OK">;
+
+/** One viewer's line in an Insight. */
+export const povInsightLineSchema = z.object({
+  /** The name captured at their latest view. */
+  viewerName: z.string(),
+  views: z.number(),
+  /** ISO instant. */
+  lastViewedAt: z.string(),
+});
+
+export type PovInsightLine = z.infer<typeof povInsightLineSchema>;
+
+/** Who viewed one POV, latest viewer first. */
+export const povInsightSchema = z.object({
+  povId: z.string(),
+  lines: z.array(povInsightLineSchema),
+});
+
+export type PovInsight = z.infer<typeof povInsightSchema>;
+
+/** Body of the Admin hide / unhide call. */
+export const povHiddenSchema = z.object({ hidden: z.boolean() });
+
+export type PovHidden = z.infer<typeof povHiddenSchema>;
+
+/** Why a saved POV did not reach the POV channel. */
+export const povPostFailureSchema = z.enum(["NO_CHANNEL", "DISCORD_FAILED"]);
+
+export type PovPostFailure = z.infer<typeof povPostFailureSchema>;
+
+/** The result of submitting a POV: always saved, posted to Discord or not. */
+export const povSubmitOutcomeSchema = z.discriminatedUnion("posted", [
+  z.object({ posted: z.literal(true), pov: povRowSchema }),
+  z.object({ posted: z.literal(false), pov: povRowSchema, reason: povPostFailureSchema }),
+]);
+
+export type PovSubmitOutcome = z.infer<typeof povSubmitOutcomeSchema>;

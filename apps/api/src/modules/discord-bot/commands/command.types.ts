@@ -7,16 +7,21 @@ import type {
 import type { BattleSessionsService } from '../../battle-sessions/battle-sessions.public';
 import type { CharactersService } from '../../characters/characters.public';
 import type { ClassSurveyService } from '../../class-survey/class-survey.public';
+import type { PovService } from '../../pov/pov.public';
 import type { ActorResolver } from '../actor-resolver';
 import type { BotChannelService } from '../bot-channel.service';
 import type { DiscordRestClient } from '../discord-rest';
+import type { PovAnnouncerService } from '../pov-announcer.service';
 import type { ReminderService } from '../reminder.service';
 import type {
   BUTTON_STYLE,
   COMPONENT_TYPE,
   INTERACTION_RESPONSE_TYPE,
 } from '../discord.constants';
-import type { ApplicationCommandInteraction } from '../interaction.schema';
+import type {
+  ApplicationCommandInteraction,
+  AutocompleteInteraction,
+} from '../interaction.schema';
 
 /** What gets sent to Discord so the command appears in the chat box. */
 export interface SlashCommandDefinition {
@@ -39,6 +44,8 @@ export interface SlashCommandOption {
   choices?: SlashCommandOptionChoice[];
   /** Longest text a STRING option accepts; Discord rejects a longer entry before the bot sees it. */
   max_length?: number;
+  /** Whether Discord asks the bot for suggestions while the member types; see `SlashCommand.autocomplete`. */
+  autocomplete?: boolean;
   /** The options of a subcommand (`COMMAND_OPTION_TYPE.subCommand`). Omitted on every other type. */
   options?: SlashCommandOption[];
 }
@@ -99,16 +106,24 @@ export interface ActionRow {
 /**
  * The framed, coloured block a message may carry alongside its text.
  *
- * There is deliberately no `fields`: a field is the one part of an embed Discord lays out in
- * columns, and it renders no markdown heading, so the whole body lives in `description` where `###`
- * both stacks the entries vertically and makes them legible.
+ * Lists of entries live in `description`, where `###` stacks them vertically and makes them
+ * legible. `fields` is for a few short facts about one thing, which Discord lays out side by side.
  */
 export interface EmbedPayload {
   title: string;
-  description: string;
+  description?: string;
   /** Left border colour, a 24-bit integer — see `EMBED_COLOR` */
   color: number;
-  footer: { text: string };
+  footer?: { text: string };
+  fields?: EmbedField[];
+}
+
+/** One short fact of an embed. */
+export interface EmbedField {
+  name: string;
+  value: string;
+  /** Lets Discord place the field beside others on the same row */
+  inline?: boolean;
 }
 
 /** The body of a message the bot sends or rewrites. */
@@ -154,6 +169,12 @@ export interface DeferredReply {
    * @returns The message that replaces the "thinking" state
    */
   followUp: () => Promise<MessagePayload>;
+}
+
+/** The suggestions shown under an option being typed; Discord allows at most 25. */
+export interface AutocompleteReply {
+  type: (typeof INTERACTION_RESPONSE_TYPE)['applicationCommandAutocompleteResult'];
+  data: { choices: SlashCommandOptionChoice[] };
 }
 
 /** What a command may answer with: at once, or acknowledged now and answered later. */
@@ -238,6 +259,10 @@ export interface CommandDeps {
   reminders: ReminderService;
   /** Outgoing Discord calls — needed by a command that posts outside its own reply */
   rest: DiscordRestClient;
+  /** POV rules: the `/pov` match suggestions */
+  povs: PovService;
+  /** Saves a POV and posts it to the POV channel */
+  povAnnouncer: PovAnnouncerService;
   /** Now - the leave commands read a typed `dd/mm` against today's date */
   clock: Clock;
 }
@@ -262,4 +287,15 @@ export interface SlashCommand<Result extends CommandResult = CommandReply> {
     interaction: ApplicationCommandInteraction,
     deps: CommandDeps,
   ): Promise<Result>;
+  /**
+   * Suggest values for an option declared with `autocomplete: true`. Only a command with such an
+   * option implements it.
+   * @param interaction - What the member has typed so far
+   * @param deps - The services this command may use
+   * @returns At most 25 choices
+   */
+  autocomplete?(
+    interaction: AutocompleteInteraction,
+    deps: CommandDeps,
+  ): Promise<AutocompleteReply>;
 }

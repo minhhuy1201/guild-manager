@@ -16,6 +16,7 @@ export type PageBannerKey =
   | "attendance"
   | "history"
   | "classOutlook"
+  | "pov"
   | "teamBuilder"
   | "tactics"
   | "settings";
@@ -34,6 +35,12 @@ export const PAGE_BANNERS: Record<PageBannerKey, PageImage> = {
   },
   // No scene of its own yet: shares the line-up picture until a dedicated one is added.
   classOutlook: {
+    src: "/img/bg/team-builder.jpg",
+    objectPosition: "center 45%",
+    tint: "#6b4a2c",
+  },
+  // No scene of its own yet: shares the line-up picture until a dedicated one is added.
+  pov: {
     src: "/img/bg/team-builder.jpg",
     objectPosition: "center 45%",
     tint: "#6b4a2c",

@@ -10,6 +10,9 @@ import {
   encodeSurveyFillId,
   decodeTeamNoticeRetryId,
   encodeTeamNoticeRetryId,
+  decodePovInsightId,
+  encodePovInsightId,
+  isPovComponentId,
 } from '../custom-id';
 
 describe('custom_id của nút điểm danh', () => {
@@ -155,5 +158,31 @@ describe('custom_id của nút gửi lại Team notice', () => {
     expect(decodeTeamNoticeRetryId('tn:s:c:3')).toBeNull();
     expect(decodeTeamNoticeRetryId('tn:s:c:')).toBeNull();
     expect(decodeTeamNoticeRetryId('tn:s:c:1.x')).toBeNull();
+  });
+});
+
+describe('custom_id của nút Insight POV', () => {
+  it('mã hoá rồi giải mã ra đúng id POV', () => {
+    expect(decodePovInsightId(encodePovInsightId('cmx1lkyj9000008kw'))).toBe(
+      'cmx1lkyj9000008kw',
+    );
+  });
+
+  it('không nhận id của nút khác, id thiếu phần hoặc id POV rỗng', () => {
+    expect(decodePovInsightId('dd:s:c:1')).toBeNull();
+    expect(decodePovInsightId('pov:insight')).toBeNull();
+    expect(decodePovInsightId('pov:insight:')).toBeNull();
+    expect(decodePovInsightId('pov:khac:p1')).toBeNull();
+    expect(decodePovInsightId('pov:insight:p1:thua')).toBeNull();
+  });
+
+  it('nhận ra mọi id thuộc tin POV, kể cả id hỏng', () => {
+    expect(isPovComponentId('pov:insight:p1')).toBe(true);
+    expect(isPovComponentId('pov:insight:')).toBe(true);
+    expect(isPovComponentId('dd:s:c:1')).toBe(false);
+  });
+
+  it('báo lỗi khi id vượt giới hạn 100 ký tự của Discord', () => {
+    expect(() => encodePovInsightId('x'.repeat(100))).toThrow();
   });
 });
