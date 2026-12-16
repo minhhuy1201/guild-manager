@@ -15,3 +15,10 @@ Spec: [`docs/specs/pov.md`](../specs/pov.md). Mỗi quyết định sau khi spec
 - **Decision:** `PovRow` có thêm `matchLabel` (ví dụ "GW 13/12 · trận 2") do backend dựng bằng `formatPovMatchLabel`; web chỉ hiển thị, không tự ghép tên trận, và màn xem POV không gọi thêm query chi tiết ngày chỉ để lấy tiêu đề. `PovDayDetail` bỏ `matchCount` riêng vì `day.matchCount` đã có.
 - **Reason:** Rule hiển thị cấm ghép tên buổi đánh ở frontend; hai giá trị `matchCount` phải giữ bằng nhau bằng tay.
 - **Changes:** Sketch `docs/plans/pov/architecture.md` §3 (`PovRow`, `PovDayDetail`); ticket `docs/plans/pov-ui/04` (tiêu đề lấy từ dữ liệu ngày qua query chi tiết ngày).
+
+## 2026-12-16 - Ngày chỉ đánh một trận thì nhãn trận bỏ "trận 1"
+
+- **Decided by:** user
+- **Decision:** `formatPovMatchLabel` nhận thêm `matchCount` của ngày đánh. Ngày có một trận thì nhãn chỉ là "GW 13/12" (hoặc "Scrim 10/12"), không thêm "· trận 1"; ngày hai trận giữ "GW 13/12 · trận 2". Nhãn này dùng chung cho gợi ý `/pov`, tin POV trên Discord và danh sách "POV của tôi" trên web.
+- **Reason:** "trận 1" ở ngày chỉ có một trận làm người chơi tưởng còn trận 2, dễ hiểu lầm khi chọn trận.
+- **Changes:** Spec `docs/specs/pov.md` (user story 2 và các dòng "<nhãn trận> · trận N"); sketch `docs/plans/pov/architecture.md` §3 (`PovMatchChoice.label`).

@@ -20,7 +20,7 @@ import { verifyResponse } from '../../config';
 
 /** The Pov columns the codec needs, with the battle day its match label is built from. */
 export type PovRecord = {
-  battleSession: { dateTime: Date; isGuildWar: boolean };
+  battleSession: { dateTime: Date; isGuildWar: boolean; matchCount: number };
   id: string;
   battleSessionId: string;
   matchIndex: number;

@@ -49,7 +49,9 @@ const UNIQUE_VIOLATION = 'P2002';
 
 /** Loads the battle day beside a POV: the codec builds the match label from it. */
 const WITH_DAY = {
-  battleSession: { select: { dateTime: true, isGuildWar: true } },
+  battleSession: {
+    select: { dateTime: true, isGuildWar: true, matchCount: true },
+  },
 } as const;
 
 const NOT_A_MEMBER =
@@ -172,7 +174,7 @@ export class PovService {
 
     return sessions
       .flatMap(matchChoicesOf)
-      .filter((choice) => normalise(choice.label).includes(needle))
+      .filter((choice) => normalise(searchTextOf(choice)).includes(needle))
       .slice(0, RECENT_MATCH_LIMIT);
   }
 
@@ -439,6 +441,16 @@ function matchChoicesOf(session: ScheduledSession): PovMatchChoice[] {
       label: formatPovMatchLabel(session, matchIndex),
     };
   });
+}
+
+/**
+ * What the picker filter searches. A one-match day's label omits the match number, so it is added
+ * back here: typing "trận 1" still finds that day.
+ * @param choice - A picker choice
+ * @returns The label followed by the match number
+ */
+function searchTextOf(choice: PovMatchChoice): string {
+  return `${choice.label} trận ${choice.matchIndex}`;
 }
 
 /**

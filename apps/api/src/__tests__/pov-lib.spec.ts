@@ -38,16 +38,25 @@ describe('formatPovMatchLabel', () => {
   it('ghi GW kèm ngày theo giờ Việt Nam cho Bang Chiến', () => {
     expect(
       formatPovMatchLabel(
-        { dateTime: vn('2026-12-13T00:30'), isGuildWar: true },
+        { dateTime: vn('2026-12-13T00:30'), isGuildWar: true, matchCount: 2 },
         2,
       ),
     ).toBe('GW 13/12 · trận 2');
   });
 
+  it('bỏ số trận khi ngày đó chỉ đánh một trận', () => {
+    expect(
+      formatPovMatchLabel(
+        { dateTime: vn('2026-12-13T00:30'), isGuildWar: true, matchCount: 1 },
+        1,
+      ),
+    ).toBe('GW 13/12');
+  });
+
   it('ghi Scrim cho ngày đánh không phải Bang Chiến', () => {
     expect(
       formatPovMatchLabel(
-        { dateTime: vn('2026-12-10T20:30'), isGuildWar: false },
+        { dateTime: vn('2026-12-10T20:30'), isGuildWar: false, matchCount: 2 },
         1,
       ),
     ).toBe('Scrim 10/12 · trận 1');
