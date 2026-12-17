@@ -91,7 +91,7 @@ export async function openPov(id: string): Promise<ActionResult<PovOpenResult>> 
 /**
  * Get one page of the caller's own current POVs across every battle day, newest first.
  * @param query - The page and its size
- * @returns The page of POVs, without links (an Admin-hidden one carries its label), with their total
+ * @returns The page of POVs, without links (a hidden one carries its label), with their total
  */
 export async function fetchMyPovs(query: PovMineQuery): Promise<ActionResult<PovMinePage>> {
   return toActionResult(async () =>
