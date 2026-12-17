@@ -28,7 +28,7 @@ describe('quyền theo vai', () => {
     });
   });
 
-  it('có sáu Capability, nhãn theo đúng thứ tự hiển thị', () => {
+  it('có bảy Capability, nhãn theo đúng thứ tự hiển thị', () => {
     expect(Object.values(Capability)).toEqual([
       Capability.TEAM_BUILDER,
       Capability.SCHEDULE,
@@ -36,6 +36,7 @@ describe('quyền theo vai', () => {
       Capability.ATTENDANCE,
       Capability.CAT_RACE,
       Capability.TACTICS,
+      Capability.POV,
     ]);
     expect(Object.keys(CAPABILITY_LABEL)).toEqual(Object.values(Capability));
     expect(Object.values(CAPABILITY_LABEL)).toEqual([
@@ -45,6 +46,7 @@ describe('quyền theo vai', () => {
       'Điểm danh & nghỉ phép',
       'Đua mèo',
       'Sửa chiến thuật',
+      'POV',
     ]);
   });
 

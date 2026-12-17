@@ -64,16 +64,7 @@ describe('buildPovMessage', () => {
         label: '▶️ Xem POV',
         url: 'https://web.test/pov/pov1',
       }),
-      expect.anything(),
     ]);
-  });
-
-  it('carries an Insight button that names the POV', () => {
-    const [row] = build(POV).components ?? [];
-
-    expect(row.components[1]).toEqual(
-      expect.objectContaining({ custom_id: 'pov:insight:pov1' }),
-    );
   });
 
   it('pings nobody', () => {

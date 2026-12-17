@@ -155,11 +155,6 @@ _Avoid_: video, clip, record
 One time a member opened a POV in the app. Opening the same POV twice is two views.
 _Avoid_: hit, impression, click
 
-**Insight** (UI: "Insight"):
-The summary of who viewed one POV, one line per viewer with how often and when last, shown only to
-the member who submitted it and to an Admin.
-_Avoid_: analytics, stats, view log
-
 ## Screens
 
 **Focus mode** (UI: "Toàn màn hình"):

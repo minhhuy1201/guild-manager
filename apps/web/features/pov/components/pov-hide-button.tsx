@@ -21,9 +21,9 @@ interface PovHideButtonProps {
 const FALLBACK_ERROR = "Không đổi được trạng thái POV, thử lại giúp mình.";
 
 /**
- * The Admin's hide / show-again button for one POV. The label names what a press does, and the page
- * keeps showing the POV to the Admin either way. Rendered only for Admins; the API refuses anyone
- * else regardless.
+ * The hide / show-again button for one POV. The label names what a press does, and the page keeps
+ * showing the POV to the viewer either way. Rendered only with the POV Capability; the API refuses
+ * anyone else regardless.
  * @param povId - POV id
  * @param hidden - Whether the POV is hidden now
  * @param onLabelChange - Receives the label the API returned

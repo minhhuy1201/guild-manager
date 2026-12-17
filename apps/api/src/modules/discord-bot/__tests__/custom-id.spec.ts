@@ -11,7 +11,6 @@ import {
   decodeTeamNoticeRetryId,
   encodeTeamNoticeRetryId,
   decodePovInsightId,
-  encodePovInsightId,
   isPovComponentId,
 } from '../custom-id';
 
@@ -162,8 +161,8 @@ describe('custom_id của nút gửi lại Team notice', () => {
 });
 
 describe('custom_id của nút Insight POV', () => {
-  it('mã hoá rồi giải mã ra đúng id POV', () => {
-    expect(decodePovInsightId(encodePovInsightId('cmx1lkyj9000008kw'))).toBe(
+  it('giải mã id của tin POV cũ ra đúng id POV', () => {
+    expect(decodePovInsightId('pov:insight:cmx1lkyj9000008kw')).toBe(
       'cmx1lkyj9000008kw',
     );
   });
@@ -180,9 +179,5 @@ describe('custom_id của nút Insight POV', () => {
     expect(isPovComponentId('pov:insight:p1')).toBe(true);
     expect(isPovComponentId('pov:insight:')).toBe(true);
     expect(isPovComponentId('dd:s:c:1')).toBe(false);
-  });
-
-  it('báo lỗi khi id vượt giới hạn 100 ký tự của Discord', () => {
-    expect(() => encodePovInsightId('x'.repeat(100))).toThrow();
   });
 });

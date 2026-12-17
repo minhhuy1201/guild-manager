@@ -3,8 +3,9 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ExternalLink, EyeOff, Replace, Trash2 } from "lucide-react";
-import { GuildRole } from "@guild/shared/enums";
+import { ArrowLeft, ExternalLink, EyeOff, Lock, Replace, Trash2 } from "lucide-react";
+import { Capability } from "@guild/shared/enums";
+import { can } from "@guild/shared/lib";
 import type { PovClosedStatus, PovLabel, PovOpenResult } from "@guild/shared/schemas";
 
 import { EmptyState } from "@/components/shared/empty-state";
@@ -21,7 +22,6 @@ import { cn } from "@/lib/utils";
 import { useOpenPov } from "../hooks/use-pov";
 import { PovDeleteDialog } from "./pov-delete-dialog";
 import { PovHideButton } from "./pov-hide-button";
-import { PovInsightButton } from "./pov-insight-button";
 import { linkHost, povLine, submitterLine } from "../lib/pov-text";
 import { PovLabelBadge } from "./pov-label-badge";
 import { PovTeamChip } from "./pov-team-chip";
@@ -40,6 +40,15 @@ const CLOSED_VIEW: Record<PovClosedStatus, ClosedView> = {
   HIDDEN: { icon: <EyeOff />, text: "POV này đã bị Admin ẩn." },
   DELETED: { icon: <Trash2 />, text: "POV này đã bị xoá." },
   REPLACED: { icon: <Replace />, text: "POV này đã bị thay bằng một POV mới." },
+  NO_ACCESS: { icon: <Lock />, text: "Bạn chưa được cấp quyền xem POV." },
+};
+
+/** Where a closed POV's back button goes: a refused viewer's way back is their own tab. */
+const CLOSED_BACK: Record<PovClosedStatus, { href: string; label: string }> = {
+  HIDDEN: { href: ROUTES.pov, label: "Về danh sách POV" },
+  DELETED: { href: ROUTES.pov, label: "Về danh sách POV" },
+  REPLACED: { href: ROUTES.pov, label: "Về danh sách POV" },
+  NO_ACCESS: { href: `${ROUTES.pov}?view=mine`, label: "POV của tôi" },
 };
 
 /**
@@ -72,13 +81,16 @@ function OpenedPov({ result }: { result: Extract<PovOpenResult, { status: "OK" }
   // button updates it with the label the API returns.
   const [label, setLabel] = useState<PovLabel>(pov.label);
   const [deleting, setDeleting] = useState(false);
-  const isAdmin = session?.role === GuildRole.ADMIN;
-  const canSeeInsight = pov.isMine || isAdmin;
+  const canHide = session ? can(session, Capability.POV) : false;
+  // The day page needs the POV Capability; a submitter without it goes back to their own tab.
+  const back = canHide
+    ? { href: povDayPath(pov.sessionId), label: "Về các POV của ngày này" }
+    : { href: `${ROUTES.pov}?view=mine`, label: "POV của tôi" };
 
   return (
     <>
       <PageHeader banner="pov" title={pov.matchLabel} />
-      <BackButton href={povDayPath(pov.sessionId)}>Về các POV của ngày này</BackButton>
+      <BackButton href={back.href}>{back.label}</BackButton>
       {embedUrl ? (
         <iframe
           src={embedUrl}
@@ -112,8 +124,7 @@ function OpenedPov({ result }: { result: Extract<PovOpenResult, { status: "OK" }
           {label !== "VISIBLE" && <PovLabelBadge label={label} />}
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          {canSeeInsight && <PovInsightButton povId={pov.id} />}
-          {isAdmin && <PovHideButton povId={pov.id} hidden={label === "HIDDEN"} onLabelChange={setLabel} />}
+          {canHide && <PovHideButton povId={pov.id} hidden={label === "HIDDEN"} onLabelChange={setLabel} />}
         </div>
       </div>
       {pov.isMine && (
@@ -126,7 +137,7 @@ function OpenedPov({ result }: { result: Extract<PovOpenResult, { status: "OK" }
             povId={deleting ? pov.id : null}
             name={povLine(pov)}
             onClose={() => setDeleting(false)}
-            onDeleted={() => router.replace(povDayPath(pov.sessionId))}
+            onDeleted={() => router.replace(back.href)}
           />
         </div>
       )}
@@ -141,10 +152,11 @@ function OpenedPov({ result }: { result: Extract<PovOpenResult, { status: "OK" }
  */
 function ClosedPov({ result }: { result: Exclude<PovOpenResult, { status: "OK" }> }) {
   const { icon, text } = CLOSED_VIEW[result.status];
+  const back = CLOSED_BACK[result.status];
 
   return (
     <>
-      <BackButton href={ROUTES.pov}>Về danh sách POV</BackButton>
+      <BackButton href={back.href}>{back.label}</BackButton>
       <Card>
         <CardContent>
           <EmptyState

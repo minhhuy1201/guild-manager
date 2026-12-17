@@ -4,7 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { GuildRole } from '@guild/shared/enums';
+import { Capability, GuildRole } from '@guild/shared/enums';
 
 import { FixedClock, type CurrentMember } from '../../../common';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
@@ -16,8 +16,29 @@ import { PovService } from '../pov.service';
 
 const NOW = vn('2026-12-15T12:00');
 
-const MEMBER: CurrentMember = { memberId: 'meo', role: GuildRole.MEMBER };
-const ADMIN: CurrentMember = { memberId: 'sep', role: GuildRole.ADMIN };
+const MEMBER: CurrentMember = {
+  memberId: 'meo',
+  role: GuildRole.MEMBER,
+  capabilities: [],
+};
+const ADMIN: CurrentMember = {
+  memberId: 'sep',
+  role: GuildRole.ADMIN,
+  capabilities: [],
+};
+
+/** A Manager the Admin granted the POV Capability. */
+const POV_MANAGER: CurrentMember = {
+  memberId: 'quan',
+  role: GuildRole.MANAGER,
+  capabilities: [Capability.POV],
+};
+/** A Manager with other Grants only: sees what a Member sees. */
+const PLAIN_MANAGER: CurrentMember = {
+  memberId: 'quan2',
+  role: GuildRole.MANAGER,
+  capabilities: [Capability.TEAM_BUILDER],
+};
 
 const YOUTUBE = 'https://youtu.be/dQw4w9WgXcQ';
 const DRIVE = 'https://drive.google.com/file/d/abc/view';
@@ -389,7 +410,7 @@ describe('PovService', () => {
     });
 
     it('trả một trang ngày đã bắt đầu, mới nhất ở trên, kèm số POV và tổng', async () => {
-      await expect(service.listDays(MEMBER, FIRST_PAGE)).resolves.toEqual({
+      await expect(service.listDays(POV_MANAGER, FIRST_PAGE)).resolves.toEqual({
         items: [
           {
             sessionId: 'gw-2026-12-07',
@@ -417,7 +438,7 @@ describe('PovService', () => {
     });
 
     it('đọc đúng trang từ module lịch đánh, chưa lọc gì', async () => {
-      await service.listDays(MEMBER, {
+      await service.listDays(POV_MANAGER, {
         ...FIRST_PAGE,
         page: 3,
         pageSize: 20,
@@ -432,21 +453,20 @@ describe('PovService', () => {
       });
     });
 
-    it('thành viên chỉ đếm POV đang hiện và chưa bị ẩn, chỉ cho ngày của trang', async () => {
-      await service.listDays(MEMBER, FIRST_PAGE);
+    it('người có Capability POV đếm cả POV đã ẩn, chỉ cho ngày của trang', async () => {
+      await service.listDays(POV_MANAGER, FIRST_PAGE);
 
       expect(prisma.pov.groupBy).toHaveBeenCalledWith({
         by: ['battleSessionId'],
         where: {
           battleSessionId: { in: ['gw-2026-12-07', 'scrim-1'] },
           removedAt: null,
-          hiddenAt: null,
         },
         _count: { _all: true },
       });
     });
 
-    it('Admin đếm cả POV đã ẩn', async () => {
+    it('Admin cũng đếm cả POV đã ẩn', async () => {
       await service.listDays(ADMIN, FIRST_PAGE);
 
       expect(prisma.pov.groupBy).toHaveBeenCalledWith(
@@ -460,7 +480,7 @@ describe('PovService', () => {
     });
 
     it('q cắt khoảng trắng đã làm ở boundary, truyền nguyên cho lịch đánh làm đối thủ', async () => {
-      await service.listDays(MEMBER, { ...FIRST_PAGE, q: 'abc' });
+      await service.listDays(POV_MANAGER, { ...FIRST_PAGE, q: 'abc' });
 
       expect(battleSessions.readStartedPage).toHaveBeenCalledWith(
         expect.objectContaining({ opponent: 'abc' }),
@@ -472,23 +492,23 @@ describe('PovService', () => {
       ['gw', true],
       ['scrim', false],
     ] as const)('kind %s đọc isGuildWar %s', async (kind, isGuildWar) => {
-      await service.listDays(MEMBER, { ...FIRST_PAGE, kind });
+      await service.listDays(POV_MANAGER, { ...FIRST_PAGE, kind });
 
       expect(battleSessions.readStartedPage).toHaveBeenCalledWith(
         expect.objectContaining({ isGuildWar }),
       );
     });
 
-    it('hasPov của thành viên chỉ tính POV đang hiện và chưa ẩn, rồi giới hạn ngày theo id đó', async () => {
+    it('hasPov tính cả POV đã ẩn, rồi giới hạn ngày theo id đó', async () => {
       prisma.pov.groupBy.mockResolvedValueOnce([
         { battleSessionId: 'gw-2026-12-07' },
       ]);
 
-      await service.listDays(MEMBER, { ...FIRST_PAGE, hasPov: true });
+      await service.listDays(POV_MANAGER, { ...FIRST_PAGE, hasPov: true });
 
       expect(prisma.pov.groupBy).toHaveBeenNthCalledWith(1, {
         by: ['battleSessionId'],
-        where: { removedAt: null, hiddenAt: null },
+        where: { removedAt: null },
       });
       expect(battleSessions.readStartedPage).toHaveBeenCalledWith(
         expect.objectContaining({ onlyIds: ['gw-2026-12-07'] }),
@@ -514,7 +534,7 @@ describe('PovService', () => {
     it('hasPov mà chưa ngày nào có POV truyền danh sách rỗng, không phải không giới hạn', async () => {
       prisma.pov.groupBy.mockResolvedValueOnce([]);
 
-      await service.listDays(MEMBER, { ...FIRST_PAGE, hasPov: true });
+      await service.listDays(POV_MANAGER, { ...FIRST_PAGE, hasPov: true });
 
       expect(battleSessions.readStartedPage).toHaveBeenCalledWith(
         expect.objectContaining({ onlyIds: [] }),
@@ -528,8 +548,44 @@ describe('PovService', () => {
       });
 
       await expect(
-        service.listDays(MEMBER, { ...FIRST_PAGE, page: 9 }),
+        service.listDays(POV_MANAGER, { ...FIRST_PAGE, page: 9 }),
       ).resolves.toEqual({ items: [], total: 12, page: 9, pageSize: 10 });
+    });
+  });
+
+  describe('listDays và listDay chặn người không có Capability POV', () => {
+    it.each([
+      ['Member', MEMBER],
+      ['Manager không có POV', PLAIN_MANAGER],
+    ])('%s bị 403, không đọc gì', async (_name, caller) => {
+      await expect(
+        service.listDays(caller, {
+          page: 1,
+          pageSize: 10,
+          q: '',
+          kind: 'all',
+          hasPov: false,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.listDay(caller, 'gw-2026-12-07'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(battleSessions.readStartedPage).not.toHaveBeenCalled();
+      expect(prisma.pov.findMany).not.toHaveBeenCalled();
+    });
+
+    it('Admin vào được dù không có Grant nào', async () => {
+      battleSessions.readStartedPage.mockResolvedValue({ items: [], total: 0 });
+
+      await expect(
+        service.listDays(ADMIN, {
+          page: 1,
+          pageSize: 10,
+          q: '',
+          kind: 'all',
+          hasPov: false,
+        }),
+      ).resolves.toMatchObject({ total: 0 });
     });
   });
 
@@ -545,7 +601,10 @@ describe('PovService', () => {
         pov({ id: 'b', matchIndex: 2 }),
       ]);
 
-      const detail = await service.listDay(MEMBER, 'gw-2026-12-07');
+      const detail = await service.listDay(
+        { ...POV_MANAGER, memberId: 'meo' },
+        'gw-2026-12-07',
+      );
 
       expect(detail.day).toEqual({
         sessionId: 'gw-2026-12-07',
@@ -567,18 +626,14 @@ describe('PovService', () => {
       ]);
       expect(JSON.stringify(detail)).not.toContain(YOUTUBE);
       expect(prisma.pov.findMany).toHaveBeenCalledWith({
-        where: {
-          battleSessionId: 'gw-2026-12-07',
-          removedAt: null,
-          hiddenAt: null,
-        },
+        where: { battleSessionId: 'gw-2026-12-07' },
         include: expect.anything() as unknown,
         orderBy: { submittedAt: 'asc' },
       });
     });
 
     it('trận chưa có POV vẫn có nhóm rỗng', async () => {
-      const detail = await service.listDay(MEMBER, 'gw-2026-12-07');
+      const detail = await service.listDay(POV_MANAGER, 'gw-2026-12-07');
 
       expect(detail.matches).toEqual([
         { matchIndex: 1, povs: [] },
@@ -586,7 +641,7 @@ describe('PovService', () => {
       ]);
     });
 
-    it('Admin thấy mọi POV kèm nhãn ẩn, thay, xoá; chỉ đếm POV đang hiện', async () => {
+    it('người có Capability POV thấy mọi POV kèm nhãn ẩn, thay, xoá; chỉ đếm POV đang hiện', async () => {
       prisma.pov.findMany.mockResolvedValue([
         pov({ id: 'hidden', hiddenAt: NOW }),
         pov({ id: 'replaced', removedAt: NOW, removedReason: 'REPLACED' }),
@@ -598,7 +653,7 @@ describe('PovService', () => {
         }),
       ]);
 
-      const detail = await service.listDay(ADMIN, 'gw-2026-12-07');
+      const detail = await service.listDay(POV_MANAGER, 'gw-2026-12-07');
 
       expect(prisma.pov.findMany).toHaveBeenCalledWith({
         where: { battleSessionId: 'gw-2026-12-07' },
@@ -616,9 +671,9 @@ describe('PovService', () => {
     it('ngày đánh không tồn tại thì báo không tìm thấy', async () => {
       battleSessions.findById.mockResolvedValue(null);
 
-      await expect(service.listDay(MEMBER, 'missing')).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        service.listDay(POV_MANAGER, 'missing'),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it('ngày đánh chưa bắt đầu thì từ chối', async () => {
@@ -627,7 +682,7 @@ describe('PovService', () => {
       );
 
       await expect(
-        service.listDay(MEMBER, 'gw-2026-12-14'),
+        service.listDay(POV_MANAGER, 'gw-2026-12-14'),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.pov.findMany).not.toHaveBeenCalled();
     });
@@ -703,40 +758,71 @@ describe('PovService', () => {
       expect(prisma.povView.create).not.toHaveBeenCalled();
     });
 
-    it('POV đã bị thay mà người nộp đã rời guild: không có POV đang hiện', async () => {
-      prisma.pov.findUnique.mockResolvedValue(
-        pov({ removedAt: NOW, removedReason: 'REPLACED', submitterId: null }),
-      );
+    it.each([
+      ['Member', MEMBER],
+      ['Manager không có POV', PLAIN_MANAGER],
+    ])(
+      'POV của người khác, %s không có quyền: NO_ACCESS ở mọi trạng thái, không lộ trạng thái, không ghi view',
+      async (_name, caller) => {
+        for (const fields of [
+          {},
+          { hiddenAt: NOW },
+          { removedAt: NOW, removedReason: 'DELETED' },
+          { removedAt: NOW, removedReason: 'REPLACED' },
+          { removedAt: NOW, removedReason: 'REPLACED', submitterId: null },
+        ]) {
+          prisma.pov.findUnique.mockResolvedValue(
+            pov({ submitterId: 'cun', ...fields }),
+          );
 
-      await expect(service.open(MEMBER, 'pov-1')).resolves.toEqual({
-        status: 'REPLACED',
-        currentPovId: null,
+          await expect(service.open(caller, 'pov-1')).resolves.toEqual({
+            status: 'NO_ACCESS',
+          });
+        }
+        expect(prisma.povView.create).not.toHaveBeenCalled();
+        expect(prisma.pov.findFirst).not.toHaveBeenCalled();
+      },
+    );
+
+    it('POV của chính mình đang hiện: nhận link và ghi view dù không có Capability POV', async () => {
+      prisma.pov.findUnique.mockResolvedValue(pov({ submitterId: 'meo' }));
+
+      await expect(service.open(MEMBER, 'pov-1')).resolves.toMatchObject({
+        status: 'OK',
       });
-      expect(prisma.pov.findFirst).not.toHaveBeenCalled();
+      expect(prisma.povView.create).toHaveBeenCalledTimes(1);
     });
 
     it.each([
-      ['đã ẩn', { hiddenAt: NOW }, 'HIDDEN'],
-      ['đã xoá', { removedAt: NOW, removedReason: 'DELETED' }, 'DELETED'],
-      ['đã bị thay', { removedAt: NOW, removedReason: 'REPLACED' }, 'REPLACED'],
+      ['Admin', ADMIN, 'sep', 'Sếp'],
+      ['Manager có POV', POV_MANAGER, 'quan', 'Quân'],
     ])(
-      'Admin mở POV %s vẫn nhận link và lượt mở được ghi',
-      async (_name, fields, label) => {
-        prisma.pov.findUnique.mockResolvedValue(pov(fields));
+      '%s mở POV của người khác ở mọi trạng thái vẫn nhận link và lượt mở được ghi',
+      async (_name, caller, viewerId, viewerName) => {
+        characters.findById.mockResolvedValue({
+          id: viewerId,
+          name: viewerName,
+        });
 
-        await expect(service.open(ADMIN, 'pov-1')).resolves.toMatchObject({
-          status: 'OK',
-          url: YOUTUBE,
-          pov: { label, isMine: false },
-        });
+        for (const [fields, label] of [
+          [{ hiddenAt: NOW }, 'HIDDEN'],
+          [{ removedAt: NOW, removedReason: 'DELETED' }, 'DELETED'],
+          [{ removedAt: NOW, removedReason: 'REPLACED' }, 'REPLACED'],
+        ] as const) {
+          prisma.pov.findUnique.mockResolvedValue(
+            pov({ submitterId: 'cun', ...fields }),
+          );
+
+          await expect(service.open(caller, 'pov-1')).resolves.toMatchObject({
+            status: 'OK',
+            url: YOUTUBE,
+            pov: { label, isMine: false },
+          });
+        }
         expect(prisma.povView.create).toHaveBeenCalledWith({
-          data: {
-            povId: 'pov-1',
-            viewerId: 'sep',
-            viewerName: 'Sếp',
-            viewedAt: NOW,
-          },
+          data: { povId: 'pov-1', viewerId, viewerName, viewedAt: NOW },
         });
+        expect(prisma.povView.create).toHaveBeenCalledTimes(3);
       },
     );
 
@@ -755,97 +841,6 @@ describe('PovService', () => {
         ForbiddenException,
       );
       expect(prisma.povView.create).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('insight', () => {
-    /**
-     * A stored view.
-     * @param viewerId - Who opened the POV
-     * @param viewerName - Their name at that moment
-     * @param iso - When, Vietnam clock
-     * @returns The fake view
-     */
-    function view(viewerId: string, viewerName: string, iso: string) {
-      return { viewerId, viewerName, viewedAt: vn(iso) };
-    }
-
-    it('gom view theo người xem: số lần, tên lần gần nhất, mới nhất ở trên', async () => {
-      // The service asks for newest first; the fake answers in that order.
-      prisma.povView.findMany.mockResolvedValue([
-        view('b', 'Bình mới', '2026-12-14T21:00'),
-        view('a', 'An', '2026-12-14T20:00'),
-        view('b', 'Bình cũ', '2026-12-14T19:00'),
-        view('b', 'Bình cũ', '2026-12-14T18:00'),
-      ]);
-
-      const result = await service.insight(MEMBER, 'pov-1');
-
-      expect(prisma.povView.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { povId: 'pov-1' },
-          orderBy: { viewedAt: 'desc' },
-        }),
-      );
-      expect(result).toEqual({
-        povId: 'pov-1',
-        lines: [
-          {
-            viewerName: 'Bình mới',
-            views: 3,
-            lastViewedAt: vn('2026-12-14T21:00').toISOString(),
-          },
-          {
-            viewerName: 'An',
-            views: 1,
-            lastViewedAt: vn('2026-12-14T20:00').toISOString(),
-          },
-        ],
-      });
-    });
-
-    it('POV chưa ai xem thì danh sách rỗng', async () => {
-      await expect(service.insight(MEMBER, 'pov-1')).resolves.toEqual({
-        povId: 'pov-1',
-        lines: [],
-      });
-    });
-
-    it('Admin xem được Insight của POV người khác', async () => {
-      await expect(service.insight(ADMIN, 'pov-1')).resolves.toEqual({
-        povId: 'pov-1',
-        lines: [],
-      });
-    });
-
-    it('thành viên khác bị từ chối, không đọc log', async () => {
-      const other: CurrentMember = { memberId: 'kha', role: GuildRole.MEMBER };
-
-      await expect(service.insight(other, 'pov-1')).rejects.toBeInstanceOf(
-        ForbiddenException,
-      );
-      expect(prisma.povView.findMany).not.toHaveBeenCalled();
-    });
-
-    it('POV đã bị thay vẫn đọc được log cũ', async () => {
-      prisma.pov.findUnique.mockResolvedValue(
-        pov({ removedAt: NOW, removedReason: 'REPLACED' }),
-      );
-      prisma.povView.findMany.mockResolvedValue([
-        view('a', 'An', '2026-12-14T20:00'),
-      ]);
-
-      const result = await service.insight(MEMBER, 'pov-1');
-
-      expect(result.lines).toHaveLength(1);
-    });
-
-    it('POV không tồn tại thì báo không tìm thấy', async () => {
-      prisma.pov.findUnique.mockResolvedValue(null);
-
-      await expect(service.insight(MEMBER, 'missing')).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
     });
   });
 
@@ -994,16 +989,6 @@ describe('PovService', () => {
         data: { removedAt: NOW, removedReason: 'REPLACED' },
       });
       expect(tx.pov.create).toHaveBeenCalledTimes(1);
-      // Insight is per POV id: the new row has no views.
-      prisma.povView.findMany.mockResolvedValue([]);
-      prisma.pov.findUnique.mockResolvedValue(pov({ id: 'pov-new' }));
-      await expect(service.insight(MEMBER, 'pov-new')).resolves.toEqual({
-        povId: 'pov-new',
-        lines: [],
-      });
-      expect(prisma.povView.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { povId: 'pov-new' } }),
-      );
     });
   });
 
@@ -1044,9 +1029,22 @@ describe('PovService', () => {
       expect(prisma.pov.update).not.toHaveBeenCalled();
     });
 
-    it('thành viên thường, kể cả người nộp, bị từ chối', async () => {
+    it('Manager có POV ẩn được, ghi hiddenById của họ', async () => {
+      await service.setHidden(POV_MANAGER, 'pov-1', true);
+
+      expect(prisma.pov.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { hiddenAt: NOW, hiddenById: 'quan' },
+        }),
+      );
+    });
+
+    it.each([
+      ['Member, kể cả người nộp', MEMBER],
+      ['Manager không có POV', PLAIN_MANAGER],
+    ])('%s bị từ chối', async (_name, caller) => {
       await expect(
-        service.setHidden(MEMBER, 'pov-1', true),
+        service.setHidden(caller, 'pov-1', true),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(prisma.pov.update).not.toHaveBeenCalled();
     });

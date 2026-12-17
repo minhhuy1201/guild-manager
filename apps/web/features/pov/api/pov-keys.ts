@@ -7,6 +7,6 @@ export const povKeys = {
   day: (sessionId: string) => [...povKeys.all, "day", sessionId] as const,
   /** One page of the caller's own POVs; every page sits under `["pov", "mine"]`. */
   mine: (query: Readonly<Record<string, unknown>>) => [...povKeys.all, "mine", query] as const,
-  /** Who viewed one POV. */
-  insight: (id: string) => [...povKeys.all, "insight", id] as const,
+  /** The recent matches the submit dialog offers. */
+  matches: () => [...povKeys.all, "matches"] as const,
 };

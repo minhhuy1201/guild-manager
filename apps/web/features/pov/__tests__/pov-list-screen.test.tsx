@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Capability, GuildRole } from "@guild/shared/enums";
 import type { PovDaySummary } from "@guild/shared/schemas";
 
-const { usePovDays, useMyPovs, replace, navigation } = vi.hoisted(() => ({
+const { usePovDays, useMyPovs, replace, navigation, session } = vi.hoisted(() => ({
   usePovDays: vi.fn(),
   useMyPovs: vi.fn(),
   replace: vi.fn(),
   navigation: { search: "" },
+  session: { actor: undefined as { role: string; capabilities: string[] } | undefined, pending: false },
 }));
+
+vi.mock("@/features/auth", () => ({ useSession: () => ({ data: session.actor, isPending: session.pending }) }));
 
 vi.mock("../hooks/use-pov", () => ({ usePovDays, useMyPovs, useDeletePov: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -89,6 +93,14 @@ function pagedList(items: unknown[] = [], overrides: Record<string, unknown> = {
   };
 }
 
+const POV_MANAGER = { role: GuildRole.MANAGER, capabilities: [Capability.POV] };
+const PLAIN_MANAGER = { role: GuildRole.MANAGER, capabilities: [Capability.TEAM_BUILDER] };
+
+beforeEach(() => {
+  session.actor = POV_MANAGER;
+  session.pending = false;
+});
+
 afterEach(() => {
   cleanup();
   navigation.search = "";
@@ -163,6 +175,28 @@ describe("PovListScreen", () => {
     expect(replace).toHaveBeenCalledWith("/pov", { scroll: false });
   });
 
+  it.each([
+    ["a Member", { role: GuildRole.MEMBER, capabilities: [] }],
+    ["a Manager with POV", POV_MANAGER],
+  ])("offers %s the Nộp POV button on Của tôi", (_name, actor) => {
+    session.actor = actor;
+    usePovDays.mockReturnValue(pagedList(DAYS));
+    useMyPovs.mockReturnValue(pagedList());
+    navigation.search = "view=mine";
+
+    render(<PovListScreen />);
+
+    expect(screen.getByRole("button", { name: "Nộp POV" })).toBeTruthy();
+  });
+
+  it("keeps the Nộp POV button off Tất cả", () => {
+    usePovDays.mockReturnValue(pagedList(DAYS));
+
+    render(<PovListScreen />);
+
+    expect(screen.queryByRole("button", { name: "Nộp POV" })).toBeNull();
+  });
+
   it("always shows the pagination bar on Của tôi, even with one page or none", () => {
     navigation.search = "view=mine";
     usePovDays.mockReturnValue(pagedList(DAYS));
@@ -181,6 +215,43 @@ describe("PovListScreen", () => {
 
     expect(screen.getByRole("button", { name: "Trang sau" })).toBeTruthy();
     expect(screen.getByText(/2 ngày đánh · trang/)).toBeTruthy();
+  });
+
+  it.each([
+    ["a Member", { role: GuildRole.MEMBER, capabilities: [] }],
+    ["a Manager without POV", PLAIN_MANAGER],
+  ])("hides Tất cả from %s and opens Của tôi, even on ?view=all", (_name, actor) => {
+    session.actor = actor;
+    navigation.search = "view=all";
+    usePovDays.mockReturnValue(pagedList(DAYS));
+    useMyPovs.mockReturnValue(pagedList());
+
+    render(<PovListScreen />);
+
+    expect(screen.queryByRole("tab", { name: "Tất cả" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Của tôi" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByText("3 POV")).toBeNull();
+  });
+
+  it("shows Tất cả to an Admin with no Grants", () => {
+    session.actor = { role: GuildRole.ADMIN, capabilities: [] };
+    usePovDays.mockReturnValue(pagedList(DAYS));
+
+    render(<PovListScreen />);
+
+    expect(screen.getByRole("tab", { name: "Tất cả" })).toBeTruthy();
+  });
+
+  it("renders neither list nor tabs until the session has loaded", () => {
+    session.actor = undefined;
+    session.pending = true;
+    usePovDays.mockReturnValue(pagedList(DAYS));
+
+    render(<PovListScreen />);
+
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(usePovDays).not.toHaveBeenCalled();
+    expect(useMyPovs).not.toHaveBeenCalled();
   });
 
   it("says so when no day has started", () => {

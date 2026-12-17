@@ -16,6 +16,16 @@ export const povSubmitSchema = z.object({
 
 export type PovSubmit = z.infer<typeof povSubmitSchema>;
 
+/** One match offered when submitting a POV: the `/pov` picker on Discord and the web dialog. */
+export const povMatchChoiceSchema = z.object({
+  sessionId: z.string(),
+  matchIndex: z.number().int(),
+  /** "GW 13/12 · trận 2", built by the API. */
+  label: z.string(),
+});
+
+export type PovMatchChoice = z.infer<typeof povMatchChoiceSchema>;
+
 /** Where a POV stands, as the caller sees it. */
 export const povLabelSchema = z.enum(["VISIBLE", "HIDDEN", "REPLACED", "DELETED"]);
 
@@ -125,6 +135,8 @@ export const povOpenResultSchema = z.discriminatedUnion("status", [
     /** The submitter's visible POV for that match now, null when there is none. */
     currentPovId: z.string().nullable(),
   }),
+  /** Someone else's POV and the caller lacks the POV Capability; nothing about the POV is said. */
+  z.object({ status: z.literal("NO_ACCESS") }),
 ]);
 
 export type PovOpenResult = z.infer<typeof povOpenResultSchema>;
@@ -132,26 +144,7 @@ export type PovOpenResult = z.infer<typeof povOpenResultSchema>;
 /** An open that returned no link: every status but OK. */
 export type PovClosedStatus = Exclude<PovOpenResult["status"], "OK">;
 
-/** One viewer's line in an Insight. */
-export const povInsightLineSchema = z.object({
-  /** The name captured at their latest view. */
-  viewerName: z.string(),
-  views: z.number(),
-  /** ISO instant. */
-  lastViewedAt: z.string(),
-});
-
-export type PovInsightLine = z.infer<typeof povInsightLineSchema>;
-
-/** Who viewed one POV, latest viewer first. */
-export const povInsightSchema = z.object({
-  povId: z.string(),
-  lines: z.array(povInsightLineSchema),
-});
-
-export type PovInsight = z.infer<typeof povInsightSchema>;
-
-/** Body of the Admin hide / unhide call. */
+/** Body of the hide / unhide call. */
 export const povHiddenSchema = z.object({ hidden: z.boolean() });
 
 export type PovHidden = z.infer<typeof povHiddenSchema>;

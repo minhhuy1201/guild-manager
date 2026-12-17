@@ -29,3 +29,10 @@ Spec: [`docs/specs/pov.md`](../specs/pov.md). Mỗi quyết định sau khi spec
 - **Decision:** Danh sách ngày đánh và "POV của tôi" chuyển sang contract danh sách phân trang dùng chung, lọc và cắt trang ở server; tab, trang và bộ lọc nằm trên URL. Chi tiết trong spec `docs/specs/paged-list.md`.
 - **Reason:** Danh sách ngày đánh tăng mỗi tuần; trả mảng trơn rồi vẽ hết không tìm được ngày cần xem.
 - **Changes:** Spec `docs/specs/pov.md` user story 13 (danh sách ngày đánh nay có trang và bộ lọc) và 17 ("POV của tôi" nay có trang và lọc loại buổi); sketch `docs/plans/pov/architecture.md` §3 (hai endpoint trả trang thay vì mảng).
+
+## 2026-12-17 - Chỉ người có Capability POV xem được POV người khác, bỏ Insight
+
+- **Decided by:** user
+- **Decision:** Thêm Capability `POV`, cấp qua Grant của Manager; Admin luôn có. Người có Capability POV có mọi quyền Admin từng có trên POV (thấy mọi ngày và mọi POV kèm nhãn, mở link ở mọi trạng thái, ẩn và hiện lại). Người không có vẫn nộp POV, thấy "Của tôi", mở và xoá POV của mình, nhưng không xem được POV người khác. Nộp POV trên web chuyển từ trang ngày sang nút "Nộp POV" ở tab "Của tôi", chọn trận gần đây như `/pov`. Bỏ Insight trên web, API và tin Discord mới; vẫn ghi POV view. Chi tiết trong spec `docs/specs/pov-view-grant.md`.
+- **Reason:** POV lộ đội hình và cách đánh của guild, Admin muốn tự chọn ai được xem. Insight không còn cần.
+- **Changes:** Spec `docs/specs/pov.md` mục quyền ("Insight: chỉ người nộp hoặc Admin", "Thành viên không thấy POV đã ẩn...", "Admin thấy mọi POV") và user story 5 (nộp từ trang ngày đổi sang tab "Của tôi"), 11, 13-14, 21-26 về danh sách và Insight, và 29-30 về quyền riêng của Admin.

@@ -15,7 +15,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
   PovDayDetail,
   PovDaysPage,
-  PovInsight,
+  PovMatchChoice,
   PovMinePage,
   PovOpenResult,
   PovRow,
@@ -39,7 +39,7 @@ export class PovController {
   constructor(private readonly povs: PovService) {}
 
   /**
-   * One page of the started battle days, newest first, with how many POVs the caller may see.
+   * One page of the started battle days, newest first, with how many current POVs each has.
    * @param member - The caller
    * @param query - The page and its size
    * @returns The page of days
@@ -51,6 +51,17 @@ export class PovController {
     @Query() query: PovDaysQueryDto,
   ): Promise<PovDaysPage> {
     return this.povs.listDays(member, query);
+  }
+
+  /**
+   * The recent matches a POV can be submitted for, labelled as `/pov` on Discord shows them. Open to
+   * every current member: submitting is not gated by the POV Capability.
+   * @returns At most 25 matches, newest first
+   */
+  @Get('matches')
+  @ApiOperation({ summary: 'Các trận gần đây để nộp POV' })
+  matches(): Promise<PovMatchChoice[]> {
+    return this.povs.recentMatches('');
   }
 
   /**
@@ -99,14 +110,14 @@ export class PovController {
   }
 
   /**
-   * Hide a POV from members or show it again. Admin only.
+   * Hide a POV from members or show it again. Needs the POV Capability.
    * @param member - The caller
    * @param id - The POV
    * @param body - Whether the POV should be hidden
-   * @returns The POV as the Admin now sees it
+   * @returns The POV as the caller now sees it
    */
   @Put(':id/hidden')
-  @ApiOperation({ summary: 'Admin ẩn hoặc hiện lại một POV' })
+  @ApiOperation({ summary: 'Ẩn hoặc hiện lại một POV (cần quyền POV)' })
   setHidden(
     @CurrentMember() member: CurrentMember,
     @Param('id') id: string,
@@ -129,20 +140,5 @@ export class PovController {
     @Param('id') id: string,
   ): Promise<PovOpenResult> {
     return this.povs.open(member, id);
-  }
-
-  /**
-   * Who viewed a POV. Only the submitter and Admins may ask.
-   * @param member - The caller
-   * @param id - The POV
-   * @returns One line per viewer, latest first
-   */
-  @Get(':id/insight')
-  @ApiOperation({ summary: 'Insight: ai đã xem một POV' })
-  insight(
-    @CurrentMember() member: CurrentMember,
-    @Param('id') id: string,
-  ): Promise<PovInsight> {
-    return this.povs.insight(member, id);
   }
 }

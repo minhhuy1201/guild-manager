@@ -7,7 +7,7 @@ import {
   type PovDaysPage,
   type PovDaysQuery,
   type PovHidden,
-  type PovInsight,
+  type PovMatchChoice,
   type PovMinePage,
   type PovMineQuery,
   type PovOpenResult,
@@ -32,6 +32,16 @@ export async function fetchPovDays(query: PovDaysQuery): Promise<ActionResult<Po
     apiFetch<PovDaysPage>(pagedHref("/povs/days", povDaysQuerySchema, query), {
       headers: await authHeader(),
     })
+  );
+}
+
+/**
+ * Get the recent matches a POV can be submitted for, labelled as `/pov` on Discord shows them.
+ * @returns The matches, newest first
+ */
+export async function fetchPovMatches(): Promise<ActionResult<PovMatchChoice[]>> {
+  return toActionResult(async () =>
+    apiFetch<PovMatchChoice[]>("/povs/matches", { headers: await authHeader() })
   );
 }
 
@@ -65,19 +75,6 @@ export async function submitPov(input: PovSubmit): Promise<ActionResult<PovSubmi
 }
 
 /**
- * Get who viewed a POV. Only its submitter and Admins are answered; anyone else gets the refusal.
- * @param id - POV id
- * @returns One line per viewer, latest first
- */
-export async function fetchPovInsight(id: string): Promise<ActionResult<PovInsight>> {
-  return toActionResult(async () =>
-    apiFetch<PovInsight>(`/povs/${encodeURIComponent(id)}/insight`, {
-      headers: await authHeader(),
-    })
-  );
-}
-
-/**
  * Open a POV: the server logs one view and returns the link, or says why there is none.
  * @param id - POV id
  * @returns The link and player URL, or the POV's state
@@ -94,7 +91,7 @@ export async function openPov(id: string): Promise<ActionResult<PovOpenResult>> 
 /**
  * Get one page of the caller's own current POVs across every battle day, newest first.
  * @param query - The page and its size
- * @returns The page of POVs, without links (an Admin-hidden one carries its label), with their total
+ * @returns The page of POVs, without links (a hidden one carries its label), with their total
  */
 export async function fetchMyPovs(query: PovMineQuery): Promise<ActionResult<PovMinePage>> {
   return toActionResult(async () =>
@@ -119,10 +116,10 @@ export async function deletePov(id: string): Promise<ActionResult<void>> {
 }
 
 /**
- * Hide a POV from members, or show it again. Admin only.
+ * Hide a POV from members, or show it again. Needs the POV Capability.
  * @param id - POV id
  * @param hidden - true to hide, false to show again
- * @returns The POV as the Admin now sees it
+ * @returns The POV as the caller now sees it
  */
 export async function setPovHidden(id: string, hidden: boolean): Promise<ActionResult<PovRow>> {
   return toActionResult(async () =>

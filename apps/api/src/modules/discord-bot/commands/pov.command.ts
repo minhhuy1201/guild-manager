@@ -117,7 +117,11 @@ export const povCommand: SlashCommand = {
     }
 
     const outcome = await deps.povAnnouncer.submitAndPost(
-      { memberId: resolved.character.id, role: resolved.actor.role },
+      {
+        memberId: resolved.character.id,
+        role: resolved.actor.role,
+        capabilities: resolved.actor.capabilities,
+      },
       input.data,
     );
 

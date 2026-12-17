@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GuildClass } from "@guild/shared/enums";
 import type { PovDayDetail, PovRow } from "@guild/shared/schemas";
@@ -7,10 +7,6 @@ import type { PovDayDetail, PovRow } from "@guild/shared/schemas";
 const { usePovDay } = vi.hoisted(() => ({ usePovDay: vi.fn() }));
 
 vi.mock("../hooks/use-pov", () => ({ usePovDay }));
-vi.mock("../components/pov-submit-dialog", () => ({
-  PovSubmitDialog: ({ open, matchCount }: { open: boolean; matchCount: number }) =>
-    open ? <div>dialog {matchCount}</div> : null,
-}));
 vi.mock("@/components/shared/page-header", () => ({
   PageHeader: ({ title, actions }: { title: string; actions?: React.ReactNode }) => (
     <div>
@@ -118,14 +114,11 @@ describe("PovDayScreen", () => {
     expect(screen.queryByText("Trận 3")).toBeNull();
   });
 
-  it("opens the submit dialog from the top button", () => {
+  it("has no submit button: the web submits from Của tôi only", () => {
     usePovDay.mockReturnValue(LOADED);
 
     render(<PovDayScreen sessionId="s1" />);
-    expect(screen.queryByText("dialog 3")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Nộp POV" }));
-
-    expect(screen.getByText("dialog 3")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Nộp POV" })).toBeNull();
   });
 });

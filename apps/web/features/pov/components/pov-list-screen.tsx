@@ -2,16 +2,20 @@
 
 import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Capability } from "@guild/shared/enums";
+import { can } from "@guild/shared/lib";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useSession } from "@/features/auth";
 import { PovDaysList } from "./pov-days-list";
 import { PovMineList } from "./pov-mine-list";
+import { PovSubmitButton } from "./pov-submit-button";
 
 type PovFilter = "all" | "mine";
 
-/** The search parameter holding the open tab; absent means "Tất cả". */
+/** The search parameter holding the open tab; absent means "Tất cả" for someone with the POV Capability, "Của tôi" otherwise. */
 const VIEW_PARAM = "view";
 
 const LIST_SKELETON = (
@@ -54,7 +58,9 @@ function PovListTabs() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const filter: PovFilter = searchParams.get(VIEW_PARAM) === "mine" ? "mine" : "all";
+  const { data: actor, isPending } = useSession();
+  const seesAll = actor ? can(actor, Capability.POV) : false;
+  const filter: PovFilter = seesAll && searchParams.get(VIEW_PARAM) !== "mine" ? "all" : "mine";
 
   /**
    * Open another tab by rewriting the address.
@@ -65,15 +71,27 @@ function PovListTabs() {
     router.replace(href, { scroll: false });
   }
 
+  // Wait for the session: it decides the tab, so neither a granted user nor a member sees the wrong list first.
+  if (isPending) return LIST_SKELETON;
+
   return (
     <div className="flex flex-col gap-4">
       <Tabs value={filter} onValueChange={(value) => selectTab(value as PovFilter)}>
         <TabsList>
-          <TabsTrigger value="all">Tất cả</TabsTrigger>
+          {seesAll && <TabsTrigger value="all">Tất cả</TabsTrigger>}
           <TabsTrigger value="mine">Của tôi</TabsTrigger>
         </TabsList>
       </Tabs>
-      {filter === "mine" ? <PovMineList /> : <PovDaysList />}
+      {filter === "mine" ? (
+        <>
+          <div className="flex justify-end">
+            <PovSubmitButton />
+          </div>
+          <PovMineList />
+        </>
+      ) : (
+        <PovDaysList />
+      )}
     </div>
   );
 }
