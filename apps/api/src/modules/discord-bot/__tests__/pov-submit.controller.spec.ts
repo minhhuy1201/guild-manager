@@ -13,7 +13,7 @@ describe('PovSubmitController', () => {
     const outcome = { posted: true, pov: { id: 'p1' } };
     const announcer = { submitAndPost: jest.fn().mockResolvedValue(outcome) };
     const controller = new PovSubmitController(announcer as never);
-    const member = { memberId: 'm1', role: GuildRole.MEMBER };
+    const member = { memberId: 'm1', role: GuildRole.MEMBER, capabilities: [] };
     const body = { sessionId: 's1', matchIndex: 1, url: 'https://youtu.be/x' };
 
     await expect(controller.submit(member, body as never)).resolves.toBe(

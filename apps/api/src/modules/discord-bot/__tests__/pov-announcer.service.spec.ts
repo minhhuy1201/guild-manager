@@ -6,7 +6,7 @@ import { DiscordApiError } from '../discord-rest';
 import { POV_GUILD_WAR_COLOR } from '../discord.constants';
 import { PovAnnouncerService } from '../pov-announcer.service';
 
-const MEMBER = { memberId: 'm1', role: GuildRole.MEMBER };
+const MEMBER = { memberId: 'm1', role: GuildRole.MEMBER, capabilities: [] };
 const INPUT = { sessionId: 's1', matchIndex: 2, url: 'https://youtu.be/x' };
 const POV: PovRow = {
   id: 'pov1',

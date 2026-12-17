@@ -1,5 +1,5 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
-import { GuildRole } from '@guild/shared/enums';
+import { Capability, GuildRole } from '@guild/shared/enums';
 
 import { CurrentMember } from '../../decorators/current-member.decorator';
 import { MemberGuard } from '../member.guard';
@@ -70,10 +70,20 @@ describe('@CurrentMember()', () => {
     return entry.factory(undefined, contextOf(user));
   }
 
-  it('trả { memberId, role }', () => {
+  it('trả { memberId, role, capabilities } đọc từ request', () => {
     expect(
-      read({ memberId: 'char-1', role: GuildRole.MANAGER, sub: 'x' }),
-    ).toEqual({ memberId: 'char-1', role: GuildRole.MANAGER });
+      read({
+        memberId: 'char-1',
+        role: GuildRole.MANAGER,
+        sub: 'x',
+        capabilities: [Capability.POV],
+        grantedCommands: [],
+      }),
+    ).toEqual({
+      memberId: 'char-1',
+      role: GuildRole.MANAGER,
+      capabilities: [Capability.POV],
+    });
   });
 
   it('ném lỗi khi MemberGuard chưa chạy', () => {

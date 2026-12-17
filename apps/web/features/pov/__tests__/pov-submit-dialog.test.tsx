@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mutateAsync, toastSuccess, toastError } = vi.hoisted(() => ({
+const { mutateAsync, toastSuccess, toastError, matchesQuery } = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  matchesQuery: { current: {} as Record<string, unknown> },
 }));
 
 vi.mock("../hooks/use-pov", () => ({
   useSubmitPov: () => ({ mutateAsync, isPending: false }),
+  usePovMatches: () => matchesQuery.current,
 }));
 vi.mock("@/hooks/use-session-recovery", () => ({ useSessionRecovery: () => () => false }));
 vi.mock("@/components/shared/toast", () => ({ toastSuccess, toastError }));
@@ -18,15 +20,40 @@ import { PovSubmitDialog } from "../components/pov-submit-dialog";
 
 const onOpenChange = vi.fn();
 
-/** Fill the link and press submit, on match 2. */
+const MATCHES = [
+  { sessionId: "s1", matchIndex: 2, label: "GW 13/12 · trận 2" },
+  { sessionId: "s1", matchIndex: 1, label: "GW 13/12 · trận 1" },
+];
+
+/**
+ * A stand-in for the match query result.
+ * @param overrides - Fields to change
+ * @returns The result
+ */
+function queryResult(overrides: Record<string, unknown> = {}) {
+  return {
+    isPending: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+    data: MATCHES,
+    ...overrides,
+  };
+}
+
+/** Fill the link and press submit, on the match labelled "trận 2". */
 function submitOnMatchTwo() {
-  render(<PovSubmitDialog open onOpenChange={onOpenChange} sessionId="s1" matchCount={2} />);
-  fireEvent.click(screen.getByRole("button", { name: "Trận 2" }));
+  render(<PovSubmitDialog open onOpenChange={onOpenChange} />);
+  fireEvent.click(screen.getByRole("button", { name: "GW 13/12 · trận 2" }));
   fireEvent.change(screen.getByLabelText("Link POV"), {
     target: { value: " https://youtu.be/abcdefghijk " },
   });
   fireEvent.click(screen.getByRole("button", { name: "Nộp POV" }));
 }
+
+beforeEach(() => {
+  matchesQuery.current = queryResult();
+});
 
 afterEach(() => {
   cleanup();
@@ -37,12 +64,28 @@ afterEach(() => {
 });
 
 describe("PovSubmitDialog", () => {
-  it("offers one button per match", () => {
-    render(<PovSubmitDialog open onOpenChange={onOpenChange} sessionId="s1" matchCount={2} />);
+  it("offers one labelled button per recent match", () => {
+    render(<PovSubmitDialog open onOpenChange={onOpenChange} />);
 
-    expect(screen.getByRole("button", { name: "Trận 1" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Trận 2" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Trận 3" })).toBeNull();
+    expect(screen.getByRole("button", { name: "GW 13/12 · trận 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "GW 13/12 · trận 2" })).toBeTruthy();
+  });
+
+  it("says so when there is no match to submit for", () => {
+    matchesQuery.current = queryResult({ data: [] });
+
+    render(<PovSubmitDialog open onOpenChange={onOpenChange} />);
+
+    expect(screen.getByText("Chưa có trận nào để nộp POV.")).toBeTruthy();
+  });
+
+  it("refuses to submit before a match is chosen", async () => {
+    render(<PovSubmitDialog open onOpenChange={onOpenChange} />);
+    fireEvent.change(screen.getByLabelText("Link POV"), { target: { value: "https://x.io/a" } });
+    fireEvent.click(screen.getByRole("button", { name: "Nộp POV" }));
+
+    expect(await screen.findByText("Chọn một trận trước khi nộp.")).toBeTruthy();
+    expect(mutateAsync).not.toHaveBeenCalled();
   });
 
   it("sends the chosen match and trimmed link, confirms and closes", async () => {

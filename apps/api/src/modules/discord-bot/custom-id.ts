@@ -337,19 +337,7 @@ const POV_INSIGHT = 'insight';
 const POV_INSIGHT_PART_COUNT = 3;
 
 /**
- * Build the custom_id of the "Insight" button on a POV message. It carries the POV id because
- * Discord keeps no state between presses.
- *
- * @param povId - Id of the POV the message announces
- * @returns The custom_id string
- * @throws Error when the result exceeds Discord's 100-character limit
- */
-export function encodePovInsightId(povId: string): string {
-  return assertWithinLimit([POV_PREFIX, POV_INSIGHT, povId].join(SEPARATOR));
-}
-
-/**
- * Read an "Insight" button's custom_id back.
+ * Read an "Insight" button's custom_id back. Only old POV messages still carry one.
  * @param customId - Raw custom_id from the interaction
  * @returns The POV id, or null when this component is not that button
  */

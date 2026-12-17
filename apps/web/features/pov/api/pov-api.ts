@@ -7,7 +7,7 @@ import {
   type PovDaysPage,
   type PovDaysQuery,
   type PovHidden,
-  type PovInsight,
+  type PovMatchChoice,
   type PovMinePage,
   type PovMineQuery,
   type PovOpenResult,
@@ -36,6 +36,16 @@ export async function fetchPovDays(query: PovDaysQuery): Promise<ActionResult<Po
 }
 
 /**
+ * Get the recent matches a POV can be submitted for, labelled as `/pov` on Discord shows them.
+ * @returns The matches, newest first
+ */
+export async function fetchPovMatches(): Promise<ActionResult<PovMatchChoice[]>> {
+  return toActionResult(async () =>
+    apiFetch<PovMatchChoice[]>("/povs/matches", { headers: await authHeader() })
+  );
+}
+
+/**
  * Get one battle day's POVs, grouped by match. Rows never carry the link.
  * @param sessionId - Battle day id
  * @returns The day and its POVs
@@ -59,19 +69,6 @@ export async function submitPov(input: PovSubmit): Promise<ActionResult<PovSubmi
     apiFetch<PovSubmitOutcome>("/povs", {
       method: "POST",
       body: JSON.stringify(input),
-      headers: await authHeader(),
-    })
-  );
-}
-
-/**
- * Get who viewed a POV. Only its submitter and Admins are answered; anyone else gets the refusal.
- * @param id - POV id
- * @returns One line per viewer, latest first
- */
-export async function fetchPovInsight(id: string): Promise<ActionResult<PovInsight>> {
-  return toActionResult(async () =>
-    apiFetch<PovInsight>(`/povs/${encodeURIComponent(id)}/insight`, {
       headers: await authHeader(),
     })
   );

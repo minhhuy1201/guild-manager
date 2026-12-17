@@ -24,12 +24,12 @@ const DAYS_DEFAULTS = {
 } as const;
 
 describe('PovController', () => {
-  const member = { memberId: 'm1', role: GuildRole.MEMBER };
+  const member = { memberId: 'm1', role: GuildRole.MEMBER, capabilities: [] };
   const povs = {
+    recentMatches: jest.fn(),
     listDays: jest.fn(),
     listDay: jest.fn(),
     open: jest.fn(),
-    insight: jest.fn(),
     listMine: jest.fn(),
     remove: jest.fn(),
     setHidden: jest.fn(),
@@ -40,6 +40,16 @@ describe('PovController', () => {
 
   it('needs a signed-in current member', () => {
     expect(guardsOf(PovController)).toEqual([JwtAuthGuard, MemberGuard]);
+  });
+
+  it('lists the recent matches unfiltered, for any current member', async () => {
+    const choices = [
+      { sessionId: 's1', matchIndex: 2, label: 'GW 13/12 · trận 2' },
+    ];
+    povs.recentMatches.mockResolvedValue(choices);
+
+    await expect(controller.matches()).resolves.toEqual(choices);
+    expect(povs.recentMatches).toHaveBeenCalledWith('');
   });
 
   it('lists one page of days for the caller', async () => {
@@ -164,15 +174,5 @@ describe('PovController', () => {
       controller.setHidden(member, 'p1', { hidden: true }),
     ).resolves.toEqual({ id: 'p1', label: 'HIDDEN' });
     expect(povs.setHidden).toHaveBeenCalledWith(member, 'p1', true);
-  });
-
-  it('returns the Insight of a POV for the caller', async () => {
-    povs.insight.mockResolvedValue({ povId: 'p1', lines: [] });
-
-    await expect(controller.insight(member, 'p1')).resolves.toEqual({
-      povId: 'p1',
-      lines: [],
-    });
-    expect(povs.insight).toHaveBeenCalledWith(member, 'p1');
   });
 });

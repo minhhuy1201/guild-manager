@@ -3,28 +3,26 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GuildClass } from "@guild/shared/enums";
+import { Capability, GuildClass } from "@guild/shared/enums";
 import type { PovOpenResult, PovRow } from "@guild/shared/schemas";
 
-const { openPov, fetchPovInsight, deletePov, setPovHidden, replace, session } = vi.hoisted(() => ({
+const { openPov, deletePov, setPovHidden, replace, session } = vi.hoisted(() => ({
   openPov: vi.fn(),
-  fetchPovInsight: vi.fn(),
   deletePov: vi.fn(),
   setPovHidden: vi.fn(),
   replace: vi.fn(),
-  session: { role: "MEMBER" as string },
+  session: { role: "MEMBER" as string, capabilities: [] as string[] },
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 vi.mock("@/features/auth", () => ({
-  useSession: () => ({ data: { role: session.role } }),
+  useSession: () => ({ data: { role: session.role, capabilities: session.capabilities } }),
 }));
 
 // The server action is the network edge; everything above it runs for real.
 vi.mock("../api/pov-api", () => ({
   openPov,
-  fetchPovInsight,
   deletePov,
   setPovHidden,
   fetchMyPovs: vi.fn(),
@@ -84,11 +82,11 @@ function renderScreen(id = "p1") {
 afterEach(() => {
   cleanup();
   openPov.mockReset();
-  fetchPovInsight.mockReset();
   deletePov.mockReset();
   setPovHidden.mockReset();
   replace.mockReset();
   session.role = "MEMBER";
+  session.capabilities = [];
 });
 
 describe("PovScreen", () => {
@@ -151,6 +149,16 @@ describe("PovScreen", () => {
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/pov"]);
   });
 
+  it("tells someone without the POV Capability they have no access, with the way to their own tab", async () => {
+    answerWith({ status: "NO_ACCESS" });
+
+    renderScreen();
+
+    expect(await screen.findByText("Bạn chưa được cấp quyền xem POV.")).toBeTruthy();
+    const back = screen.getByRole("link", { name: /POV của tôi/ });
+    expect(back.getAttribute("href")).toBe("/pov?view=mine");
+  });
+
   it("points a replaced POV at the one now visible", async () => {
     answerWith({ status: "REPLACED", currentPovId: "p9" });
 
@@ -167,72 +175,6 @@ describe("PovScreen", () => {
 
     expect(await screen.findByText("POV này đã bị thay bằng một POV mới.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Xem POV đang hiện" })).toBeNull();
-  });
-
-  describe("Insight", () => {
-    const OPENED = { url: "https://drive.example/v/1", embedUrl: null } as const;
-
-    it("shows the Insight button to the submitter", async () => {
-      answerWith({ status: "OK", pov: { ...POV, isMine: true }, ...OPENED });
-
-      renderScreen();
-
-      expect(await screen.findByRole("button", { name: "Insight" })).toBeTruthy();
-    });
-
-    it("shows the Insight button to an Admin on someone else's POV", async () => {
-      session.role = "ADMIN";
-      answerWith({ status: "OK", pov: POV, ...OPENED });
-
-      renderScreen();
-
-      expect(await screen.findByRole("button", { name: "Insight" })).toBeTruthy();
-    });
-
-    it("hides the Insight button from any other member, and never asks for the log", async () => {
-      answerWith({ status: "OK", pov: POV, ...OPENED });
-
-      renderScreen();
-      await screen.findByRole("link", { name: "Mở link" });
-
-      expect(screen.queryByRole("button", { name: "Insight" })).toBeNull();
-      expect(fetchPovInsight).not.toHaveBeenCalled();
-    });
-
-    it("opens a table of viewers, newest first, once the button is pressed", async () => {
-      answerWith({ status: "OK", pov: { ...POV, isMine: true }, ...OPENED });
-      fetchPovInsight.mockResolvedValue({
-        ok: true,
-        data: {
-          povId: "p1",
-          lines: [
-            { viewerName: "Bình", views: 3, lastViewedAt: "2026-12-14T14:05:00.000Z" },
-            { viewerName: "An", views: 1, lastViewedAt: "2026-12-14T13:00:00.000Z" },
-          ],
-        },
-      });
-
-      renderScreen();
-      fireEvent.click(await screen.findByRole("button", { name: "Insight" }));
-
-      expect(await screen.findByText("Bình")).toBeTruthy();
-      const rows = screen.getAllByRole("row").slice(1);
-      expect(rows.map((row) => row.textContent)).toEqual([
-        expect.stringContaining("Bình3"),
-        expect.stringContaining("An1"),
-      ]);
-      expect(fetchPovInsight).toHaveBeenCalledWith("p1");
-    });
-
-    it("says so when nobody has viewed the POV", async () => {
-      answerWith({ status: "OK", pov: { ...POV, isMine: true }, ...OPENED });
-      fetchPovInsight.mockResolvedValue({ ok: true, data: { povId: "p1", lines: [] } });
-
-      renderScreen();
-      fireEvent.click(await screen.findByRole("button", { name: "Insight" }));
-
-      expect(await screen.findByText("Chưa có ai xem POV này.")).toBeTruthy();
-    });
   });
 
   describe("hide and delete", () => {
@@ -277,6 +219,27 @@ describe("PovScreen", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Hiện lại POV" }));
       await screen.findByRole("button", { name: "Ẩn POV" });
       expect(screen.queryByText("Admin đã ẩn")).toBeNull();
+    });
+
+    it("shows a Manager with the POV Capability the hide button, though not an Admin", async () => {
+      session.role = "MANAGER";
+      session.capabilities = [Capability.POV];
+      answerWith({ status: "OK", pov: POV, ...OPENED });
+
+      renderScreen();
+
+      expect(await screen.findByRole("button", { name: "Ẩn POV" })).toBeTruthy();
+    });
+
+    it("gives a Manager without the POV Capability no hide button", async () => {
+      session.role = "MANAGER";
+      session.capabilities = [Capability.TEAM_BUILDER];
+      answerWith({ status: "OK", pov: POV, ...OPENED });
+
+      renderScreen();
+      await screen.findByRole("link", { name: "Mở link" });
+
+      expect(screen.queryByRole("button", { name: "Ẩn POV" })).toBeNull();
     });
 
     it("gives an ordinary member neither the hide nor the delete button on another's POV", async () => {

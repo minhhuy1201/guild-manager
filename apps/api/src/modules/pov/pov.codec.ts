@@ -2,13 +2,10 @@ import type { GuildClass } from '@guild/shared/enums';
 import {
   povDayDetailSchema,
   povDaySummarySchema,
-  povInsightSchema,
   povOpenResultSchema,
   povRowSchema,
   type PovDayDetail,
   type PovDaySummary,
-  type PovInsight,
-  type PovInsightLine,
   type PovLabel,
   type PovOpenResult,
   type PovRow,
@@ -33,13 +30,6 @@ export type PovRecord = {
   removedAt: Date | null;
   removedReason: string | null;
   hiddenAt: Date | null;
-};
-
-/** The PovView columns an Insight needs. */
-export type PovViewRecord = {
-  viewerId: string;
-  viewerName: string;
-  viewedAt: Date;
 };
 
 /** The battle day columns a day summary needs. */
@@ -151,39 +141,6 @@ export function toPovDayDetail(
           .map((row) => toRowShape(row, memberId)),
       })),
   } satisfies PovDayDetail);
-}
-
-/**
- * Build a POV's Insight: one line per viewer.
- * @param povId - The POV
- * @param views - Its stored views, latest first, so a viewer's first row is their latest
- * @returns The contract-shaped Insight, latest viewer first
- */
-export function toPovInsight(
-  povId: string,
-  views: readonly PovViewRecord[],
-): PovInsight {
-  const byViewer = new Map<string, PovInsightLine>();
-
-  for (const view of views) {
-    const line = byViewer.get(view.viewerId);
-
-    if (line) {
-      byViewer.set(view.viewerId, { ...line, views: line.views + 1 });
-      continue;
-    }
-
-    byViewer.set(view.viewerId, {
-      viewerName: view.viewerName,
-      views: 1,
-      lastViewedAt: view.viewedAt.toISOString(),
-    });
-  }
-
-  return verifyResponse(povInsightSchema, {
-    povId,
-    lines: [...byViewer.values()],
-  } satisfies PovInsight);
 }
 
 /**

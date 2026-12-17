@@ -30,7 +30,6 @@ import { openAutoAttend, switchAutoAttend } from './auto-attend-reply';
 import { BotChannelService } from './bot-channel.service';
 import { DiscordRestClient } from './discord-rest';
 import { PovAnnouncerService } from './pov-announcer.service';
-import { povInsightReply, STALE_INSIGHT } from './pov-insight-reply';
 import { ReminderService } from './reminder.service';
 import { commands } from './commands';
 import type {
@@ -104,6 +103,9 @@ const UNEXPECTED = 'Có lỗi xảy ra. Thử lại sau hoặc điểm danh trê
 /** Shown to a linked member pressing an alert's "Gửi lại" without the right to arrange teams. */
 const NOT_TEAM_BUILDER =
   'Bạn chưa được cấp quyền xếp team nên không gửi lại được.';
+
+/** Shown to whoever presses the Insight button on a POV message posted before Insight was removed. */
+export const INSIGHT_REMOVED = 'Insight đã bỏ.';
 
 /** Shown when a submitted form is not one this build knows how to read. */
 const STALE_FORM = 'Biểu mẫu này không còn dùng được. Bấm lại nút Xin nghỉ.';
@@ -329,18 +331,12 @@ export class InteractionRouter {
       return openAutoAttend(callerDiscordId(interaction), this.deps);
     }
 
-    const povInsightId = decodePovInsightId(interaction.data.custom_id);
-
-    if (povInsightId) {
-      return povInsightReply(
-        callerDiscordId(interaction),
-        povInsightId,
-        this.deps,
-      );
-    }
-
-    if (isPovComponentId(interaction.data.custom_id)) {
-      return ephemeralText(STALE_INSIGHT);
+    // Old POV messages still carry the Insight button; answer it instead of letting Discord fail it.
+    if (
+      decodePovInsightId(interaction.data.custom_id) ||
+      isPovComponentId(interaction.data.custom_id)
+    ) {
+      return ephemeralText(INSIGHT_REMOVED);
     }
 
     const teamNoticeRetry = decodeTeamNoticeRetryId(interaction.data.custom_id);

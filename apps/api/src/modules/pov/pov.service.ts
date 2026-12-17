@@ -5,15 +5,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { GuildRole, PovRemovalReason } from '@guild/shared/enums';
+import { Capability, PovRemovalReason } from '@guild/shared/enums';
 import type { GuildClass } from '@guild/shared/enums';
-import { formatPovMatchLabel, youtubeEmbedUrl } from '@guild/shared/lib';
+import { can, formatPovMatchLabel, youtubeEmbedUrl } from '@guild/shared/lib';
 import type {
   PovClosedLabel,
   PovDayDetail,
   PovDaysPage,
   PovDaysQuery,
-  PovInsight,
+  PovMatchChoice,
   PovMinePage,
   PovMineQuery,
   PovOpenResult,
@@ -21,7 +21,11 @@ import type {
   PovSubmit,
   SessionKindFilter,
 } from '@guild/shared/schemas';
-import { povDaysPageSchema, povMinePageSchema } from '@guild/shared/schemas';
+import {
+  povDaysPageSchema,
+  povMatchChoiceSchema,
+  povMinePageSchema,
+} from '@guild/shared/schemas';
 
 import {
   assertNever,
@@ -42,7 +46,6 @@ import {
   povLabel,
   toPovDayDetail,
   toPovDaySummary,
-  toPovInsight,
   toPovOpened,
   toPovRow,
 } from './pov.codec';
@@ -73,20 +76,10 @@ const MATCH_OUT_OF_RANGE = 'Ngày đánh này không có trận đó.';
 const MATCH_NOT_STARTED = 'Trận chưa bắt đầu, chưa nộp được POV.';
 const DAY_NOT_STARTED = 'Ngày đánh này chưa bắt đầu.';
 const POV_NOT_FOUND = 'Không tìm thấy POV.';
-const INSIGHT_FORBIDDEN =
-  'Chỉ người nộp POV hoặc Admin mới xem được Insight của POV này.';
 const DELETE_FORBIDDEN = 'Chỉ người nộp POV mới xoá được POV này.';
-const HIDE_FORBIDDEN = 'Chỉ Admin mới ẩn hoặc hiện lại được POV.';
+const POV_NOT_GRANTED = 'Bạn chưa được cấp quyền xem POV.';
 const SUBMIT_RACE =
   'Bạn vừa nộp một POV khác cho trận này cùng lúc. Thử nộp lại.';
-
-/** One match in the `/pov` picker. */
-export interface PovMatchChoice {
-  sessionId: string;
-  matchIndex: number;
-  /** "GW 13/12 · trận 2" */
-  label: string;
-}
 
 /**
  * Owns every POV rule: who may submit for which match, what each caller may see, and when opening
@@ -104,7 +97,7 @@ export class PovService {
 
   /**
    * Submit a POV for a started match. The submitter's earlier visible POV for that match, if any,
-   * becomes REPLACED in the same transaction, so the new one starts its Insight from zero.
+   * becomes REPLACED in the same transaction.
    * @param member - The submitter
    * @param input - Match and link, already validated by `povSubmitSchema`
    * @returns The new POV
@@ -184,10 +177,12 @@ export class PovService {
     const sessions = await this.battleSessions.readStartedSessions(since);
     const needle = normalise(query);
 
-    return sessions
+    const choices = sessions
       .flatMap(matchChoicesOf)
       .filter((choice) => normalise(searchTextOf(choice)).includes(needle))
       .slice(0, RECENT_MATCH_LIMIT);
+
+    return verifyResponse(povMatchChoiceSchema.array(), choices);
   }
 
   /**
@@ -197,12 +192,15 @@ export class PovService {
    * @param member - The caller
    * @param query - The page, its size and the filters
    * @returns The page of days with their total
+   * @throws ForbiddenException unless the caller holds the POV Capability
    */
   async listDays(
     member: CurrentMember,
     query: PovDaysQuery,
   ): Promise<PovDaysPage> {
-    const onlyIds = query.hasPov ? await this.sessionIdsWithPov(member) : null;
+    assertCanViewPov(member);
+
+    const onlyIds = query.hasPov ? await this.sessionIdsWithPov() : null;
     const { items: sessions, total } =
       await this.battleSessions.readStartedPage({
         ...pageArgs(query),
@@ -211,7 +209,6 @@ export class PovService {
         onlyIds,
       });
     const counts = await this.povCountsOf(
-      member,
       sessions.map((session) => session.id),
     );
     const countBySession = new Map(
@@ -225,11 +222,11 @@ export class PovService {
   }
 
   /**
-   * One started battle day's POVs, grouped by match. A member sees only visible, unhidden POVs; an
-   * Admin sees every POV with its label.
+   * One started battle day's POVs, grouped by match, every POV with its label.
    * @param member - The caller
    * @param sessionId - The battle day
    * @returns The day with its POVs, without links
+   * @throws ForbiddenException unless the caller holds the POV Capability
    * @throws NotFoundException when the day does not exist
    * @throws BadRequestException when the day has not started
    */
@@ -237,6 +234,8 @@ export class PovService {
     member: CurrentMember,
     sessionId: string,
   ): Promise<PovDayDetail> {
+    assertCanViewPov(member);
+
     const session = await this.battleSessions.findById(sessionId);
 
     if (!session) throw new NotFoundException(SESSION_NOT_FOUND);
@@ -247,10 +246,7 @@ export class PovService {
     }
 
     const rows = await this.prisma.pov.findMany({
-      where: {
-        battleSessionId: sessionId,
-        ...(isAdmin(member) ? {} : { removedAt: null, hiddenAt: null }),
-      },
+      where: { battleSessionId: sessionId },
       orderBy: { submittedAt: 'asc' },
       include: WITH_DAY,
     });
@@ -259,8 +255,9 @@ export class PovService {
   }
 
   /**
-   * Open a POV. A member gets the link only for a visible, unhidden POV; an Admin gets it whatever
-   * its state. Every opening that returns the link logs one POV view, so the log has no gaps.
+   * Open a POV. Someone with the POV Capability gets the link whatever its state; the submitter
+   * gets it for their own visible POV; anyone else is told they have no access, and nothing about the
+   * POV. Every opening that returns the link logs one POV view, so the log has no gaps.
    * @param member - The caller
    * @param povId - The POV
    * @returns The link and player URL, or why there is none
@@ -275,8 +272,13 @@ export class PovService {
 
     if (!pov) throw new NotFoundException(POV_NOT_FOUND);
 
+    const canViewAny = can(member, Capability.POV);
+    if (!canViewAny && pov.submitterId !== member.memberId) {
+      return { status: 'NO_ACCESS' };
+    }
+
     const label = povLabel(pov);
-    if (label !== 'VISIBLE' && !isAdmin(member)) {
+    if (label !== 'VISIBLE' && !canViewAny) {
       return this.closedResult(label, pov);
     }
 
@@ -293,35 +295,6 @@ export class PovService {
     });
 
     return toPovOpened(pov, pov.url, youtubeEmbedUrl(pov.url), member.memberId);
-  }
-
-  /**
-   * Who viewed a POV: one line per viewer, with how often and when last. A replaced or deleted POV
-   * keeps its log, so an old Discord message still reads.
-   * @param member - The caller
-   * @param povId - The POV
-   * @returns The Insight, latest viewer first
-   * @throws NotFoundException when the POV does not exist
-   * @throws ForbiddenException unless the caller submitted the POV or is an Admin
-   */
-  async insight(member: CurrentMember, povId: string): Promise<PovInsight> {
-    const pov = await this.prisma.pov.findUnique({
-      where: { id: povId },
-      select: { id: true, submitterId: true },
-    });
-
-    if (!pov) throw new NotFoundException(POV_NOT_FOUND);
-    if (!isAdmin(member) && pov.submitterId !== member.memberId) {
-      throw new ForbiddenException(INSIGHT_FORBIDDEN);
-    }
-
-    const views = await this.prisma.povView.findMany({
-      where: { povId: pov.id },
-      orderBy: { viewedAt: 'desc' },
-      select: { viewerId: true, viewerName: true, viewedAt: true },
-    });
-
-    return toPovInsight(pov.id, views);
   }
 
   /**
@@ -386,12 +359,12 @@ export class PovService {
   }
 
   /**
-   * Hide a POV from members, or show it again. Only an Admin may. Showing it again clears who hid it.
+   * Hide a POV from members, or show it again. Needs the POV Capability. Showing it again clears who hid it.
    * @param member - The caller
    * @param povId - The POV
    * @param hidden - true to hide, false to show again
-   * @returns The POV as the Admin now sees it
-   * @throws ForbiddenException unless the caller is an Admin
+   * @returns The POV as the caller now sees it
+   * @throws ForbiddenException unless the caller holds the POV Capability
    * @throws NotFoundException when the POV does not exist
    */
   async setHidden(
@@ -399,7 +372,7 @@ export class PovService {
     povId: string,
     hidden: boolean,
   ): Promise<PovRow> {
-    if (!isAdmin(member)) throw new ForbiddenException(HIDE_FORBIDDEN);
+    assertCanViewPov(member);
 
     const pov = await this.prisma.pov.findUnique({
       where: { id: povId },
@@ -424,36 +397,29 @@ export class PovService {
   }
 
   /**
-   * How many POVs the caller may see on each of the given days.
-   * @param member - The caller
+   * How many current POVs, hidden ones included, each of the given days has.
    * @param sessionIds - The days to count
    * @returns One row per day that has any
    */
-  private povCountsOf(member: CurrentMember, sessionIds: string[]) {
+  private povCountsOf(sessionIds: string[]) {
     return this.prisma.pov.groupBy({
       by: ['battleSessionId'],
       where: {
         battleSessionId: { in: sessionIds },
         removedAt: null,
-        ...(isAdmin(member) ? {} : { hiddenAt: null }),
       },
       _count: { _all: true },
     });
   }
 
   /**
-   * The days with at least one POV the caller may see: a member does not count a hidden POV, an
-   * Admin does.
-   * @param member - The caller
+   * The days with at least one current POV, hidden ones included.
    * @returns The battle day ids
    */
-  private async sessionIdsWithPov(member: CurrentMember): Promise<string[]> {
+  private async sessionIdsWithPov(): Promise<string[]> {
     const days = await this.prisma.pov.groupBy({
       by: ['battleSessionId'],
-      where: {
-        removedAt: null,
-        ...(isAdmin(member) ? {} : { hiddenAt: null }),
-      },
+      where: { removedAt: null },
     });
 
     return days.map((day) => day.battleSessionId);
@@ -510,12 +476,13 @@ function toIsGuildWar(kind: SessionKindFilter): boolean | null {
 }
 
 /**
- * Whether the caller sees every POV whatever its state.
+ * Refuse a caller without the POV Capability (Admin always has it).
  * @param member - The caller
- * @returns true for an Admin
+ * @throws ForbiddenException unless the caller holds the POV Capability
  */
-function isAdmin(member: CurrentMember): boolean {
-  return member.role === GuildRole.ADMIN;
+function assertCanViewPov(member: CurrentMember): void {
+  if (!can(member, Capability.POV))
+    throw new ForbiddenException(POV_NOT_GRANTED);
 }
 
 /**

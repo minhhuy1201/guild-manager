@@ -21,7 +21,6 @@ vi.mock("../api/pov-api", () => ({
   fetchMyPovs: vi.fn(),
   deletePov: vi.fn(),
   fetchPovDay: vi.fn(),
-  fetchPovInsight: vi.fn(),
   openPov: vi.fn(),
   setPovHidden: vi.fn(),
   submitPov: vi.fn(),

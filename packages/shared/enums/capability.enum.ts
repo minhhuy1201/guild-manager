@@ -18,6 +18,8 @@ export enum Capability {
   CAT_RACE = "CAT_RACE",
   /** Creating, editing and deleting tactics */
   TACTICS = "TACTICS",
+  /** `/pov`: every battle day and every POV in any state, hiding and showing again */
+  POV = "POV",
 }
 
 /** Vietnamese display label per Capability, keys in display order. */
@@ -28,4 +30,5 @@ export const CAPABILITY_LABEL: Record<Capability, string> = {
   [Capability.ATTENDANCE]: "Điểm danh & nghỉ phép",
   [Capability.CAT_RACE]: "Đua mèo",
   [Capability.TACTICS]: "Sửa chiến thuật",
+  [Capability.POV]: "POV",
 };

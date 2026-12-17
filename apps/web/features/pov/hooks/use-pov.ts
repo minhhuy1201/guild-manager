@@ -13,7 +13,7 @@ import {
   fetchMyPovs,
   fetchPovDay,
   fetchPovDays,
-  fetchPovInsight,
+  fetchPovMatches,
   openPov,
   setPovHidden,
   submitPov,
@@ -86,16 +86,13 @@ export function usePovDay(sessionId: string) {
 }
 
 /**
- * Query who viewed a POV. Off until `enabled`, so the log is read only when someone asks for it.
- * @param id - POV id
- * @param enabled - Whether to fetch, true while the Insight is open
- * @returns The TanStack query result (data is the viewer lines, latest first)
+ * Query the recent matches the submit dialog offers.
+ * @returns The TanStack query result (data is the list of match choices)
  */
-export function usePovInsight(id: string, enabled: boolean) {
+export function usePovMatches() {
   return useQuery({
-    queryKey: povKeys.insight(id),
-    queryFn: () => fromAction(fetchPovInsight)(id),
-    enabled,
+    queryKey: povKeys.matches(),
+    queryFn: () => fromAction(fetchPovMatches)(),
   });
 }
 

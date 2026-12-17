@@ -9,4 +9,3 @@
  * other that is a real domain cycle, and the answer is a third module, not `forwardRef()`.
  */
 export { PovService } from './pov.service';
-export type { PovMatchChoice } from './pov.service';

@@ -45,6 +45,7 @@ enum Capability {
   ATTENDANCE
   CAT_RACE
   TACTICS
+  POV
 }
 
 /// An admin Discord command an admin grants to a Manager. Values must match the GrantableCommand

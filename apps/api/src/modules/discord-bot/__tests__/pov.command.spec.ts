@@ -1,4 +1,4 @@
-import { GuildRole } from '@guild/shared/enums';
+import { Capability, GuildRole } from '@guild/shared/enums';
 
 import { TOKEN_TYPE } from '../../../common';
 import type { CommandDeps } from '../commands/command.types';
@@ -10,7 +10,13 @@ import type {
 } from '../interaction.schema';
 
 const RESOLVED = {
-  actor: { sub: '111', role: GuildRole.MEMBER, type: TOKEN_TYPE.access },
+  actor: {
+    sub: '111',
+    role: GuildRole.MANAGER,
+    type: TOKEN_TYPE.access,
+    capabilities: [Capability.POV],
+    grantedCommands: [],
+  },
   character: { id: 'meo-beo-k7ma3x' },
 };
 
@@ -123,7 +129,11 @@ describe('/pov execute', () => {
     const reply = await povCommand.execute(invoke('gw-2026-12-13:2'), deps);
 
     expect(submitAndPost).toHaveBeenCalledWith(
-      { memberId: 'meo-beo-k7ma3x', role: GuildRole.MEMBER },
+      {
+        memberId: 'meo-beo-k7ma3x',
+        role: GuildRole.MANAGER,
+        capabilities: [Capability.POV],
+      },
       {
         sessionId: 'gw-2026-12-13',
         matchIndex: 2,

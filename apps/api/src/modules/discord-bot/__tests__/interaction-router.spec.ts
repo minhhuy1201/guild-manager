@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import {
   ClassChangeConfidence,
   GuildClass,
@@ -18,14 +18,10 @@ import {
   encodeSurveySelectId,
   encodeTeamNoticeRetryId,
 } from '../custom-id';
-import {
-  EMBED_COLOR,
-  INTERACTION_RESPONSE_TYPE,
-  MESSAGE_FLAG,
-} from '../discord.constants';
+import { INTERACTION_RESPONSE_TYPE, MESSAGE_FLAG } from '../discord.constants';
 import { waitUntil } from '@vercel/functions';
 
-import { InteractionRouter } from '../interaction-router';
+import { INSIGHT_REMOVED, InteractionRouter } from '../interaction-router';
 
 jest.mock('@vercel/functions', () => ({ waitUntil: jest.fn() }));
 
@@ -180,37 +176,7 @@ describe('InteractionRouter', () => {
     });
   });
 
-  describe('nút Insight của tin POV', () => {
-    const MEMBER_ACTOR = {
-      actor: { role: GuildRole.MEMBER },
-      character: { id: 'meo' },
-    };
-
-    /**
-     * A router whose only live collaborators are the actor resolver and PovService.insight.
-     * @param insight - The PovService.insight stub
-     * @returns The router
-     */
-    function insightRouter(insight: jest.Mock): InteractionRouter {
-      return new InteractionRouter(
-        {} as never,
-        {} as never,
-        {} as never,
-        { resolve: jest.fn().mockResolvedValue(MEMBER_ACTOR) } as never,
-        { get: jest.fn().mockReturnValue('') } as never,
-        {} as never,
-        {} as never,
-        {} as never,
-        {} as never,
-        {} as never,
-        {} as never,
-        {} as never,
-        {} as never,
-        { insight } as never,
-        {} as never,
-      );
-    }
-
+  describe('nút Insight của tin POV cũ', () => {
     const press = (customId: string) => ({
       type: 3 as const,
       application_id: '777',
@@ -219,73 +185,18 @@ describe('InteractionRouter', () => {
       member: { user: { id: '111' } },
     });
 
-    it('người nộp hoặc Admin nhận danh sách người xem, chỉ mình họ thấy', async () => {
-      const insight = jest.fn().mockResolvedValue({
-        povId: 'p1',
-        lines: [
-          {
-            viewerName: 'Bình',
-            views: 2,
-            lastViewedAt: vn('2026-12-14T21:05').toISOString(),
-          },
-        ],
-      });
+    it.each(['pov:insight:p1', 'pov:insight:'])(
+      'trả riêng "Insight đã bỏ." cho %s',
+      async (customId) => {
+        const reply = await makeRouter().route(press(customId));
 
-      const reply = await insightRouter(insight).route(press('pov:insight:p1'));
-
-      expect(insight).toHaveBeenCalledWith(
-        { memberId: 'meo', role: GuildRole.MEMBER },
-        'p1',
-      );
-      expect(reply).toEqual({
-        type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
-        data: {
-          content: '',
-          embeds: [
-            {
-              title: '👁️ Insight - ai đã xem POV này',
-              description: 'Bình - 2 lần - gần nhất 14/12 21:05',
-              color: EMBED_COLOR,
-            },
-          ],
-          flags: MESSAGE_FLAG.ephemeral,
-        },
-      });
-    });
-
-    it('người không có quyền nhận câu báo riêng, không lộ danh sách', async () => {
-      const insight = jest
-        .fn()
-        .mockRejectedValue(
-          new ForbiddenException('Không có quyền xem Insight'),
-        );
-
-      const reply = await insightRouter(insight).route(press('pov:insight:p1'));
-
-      expect(reply).toEqual({
-        type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
-        data: {
-          content: 'Không có quyền xem Insight',
-          flags: MESSAGE_FLAG.ephemeral,
-        },
-      });
-    });
-
-    it('custom_id POV hỏng thì trả câu rõ ràng, không gọi service', async () => {
-      const insight = jest.fn();
-
-      const reply = await insightRouter(insight).route(press('pov:insight:'));
-
-      expect(insight).not.toHaveBeenCalled();
-      expect(reply).toEqual({
-        type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
-        data: {
-          content:
-            'Nút Insight này không còn dùng được. Mở POV trên web để xem Insight.',
-          flags: MESSAGE_FLAG.ephemeral,
-        },
-      });
-    });
+        expect(reply).toEqual({
+          type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
+          data: { content: INSIGHT_REMOVED, flags: MESSAGE_FLAG.ephemeral },
+        });
+        expect(INSIGHT_REMOVED).toBe('Insight đã bỏ.');
+      },
+    );
   });
 
   it('đọc ba channel id của /chao-mung từ env đúng tên biến', async () => {
