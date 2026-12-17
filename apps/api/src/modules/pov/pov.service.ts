@@ -11,14 +11,26 @@ import { formatPovMatchLabel, youtubeEmbedUrl } from '@guild/shared/lib';
 import type {
   PovClosedLabel,
   PovDayDetail,
-  PovDaySummary,
+  PovDaysPage,
+  PovDaysQuery,
   PovInsight,
+  PovMinePage,
+  PovMineQuery,
   PovOpenResult,
   PovRow,
   PovSubmit,
+  SessionKindFilter,
 } from '@guild/shared/schemas';
+import { povDaysPageSchema, povMinePageSchema } from '@guild/shared/schemas';
 
-import { Clock, type CurrentMember } from '../../common';
+import {
+  assertNever,
+  Clock,
+  type CurrentMember,
+  pageArgs,
+  toPage,
+} from '../../common';
+import { verifyResponse } from '../../config';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import {
   BattleSessionsService,
@@ -179,28 +191,37 @@ export class PovService {
   }
 
   /**
-   * Every started battle day, newest first, with how many visible POVs the caller may see.
+   * One page of the started battle days, newest first, each with how many visible POVs the caller
+   * may see. Only the page's days are counted. `hasPov` keeps the days with a POV the caller may
+   * see, so a member's count and filter agree.
    * @param member - The caller
-   * @returns The days
+   * @param query - The page, its size and the filters
+   * @returns The page of days with their total
    */
-  async listDays(member: CurrentMember): Promise<PovDaySummary[]> {
-    const sessions = await this.battleSessions.readStartedSessions(null);
-    const counts = await this.prisma.pov.groupBy({
-      by: ['battleSessionId'],
-      where: {
-        battleSessionId: { in: sessions.map((session) => session.id) },
-        removedAt: null,
-        ...(isAdmin(member) ? {} : { hiddenAt: null }),
-      },
-      _count: { _all: true },
-    });
+  async listDays(
+    member: CurrentMember,
+    query: PovDaysQuery,
+  ): Promise<PovDaysPage> {
+    const onlyIds = query.hasPov ? await this.sessionIdsWithPov(member) : null;
+    const { items: sessions, total } =
+      await this.battleSessions.readStartedPage({
+        ...pageArgs(query),
+        opponent: query.q || null,
+        isGuildWar: toIsGuildWar(query.kind),
+        onlyIds,
+      });
+    const counts = await this.povCountsOf(
+      member,
+      sessions.map((session) => session.id),
+    );
     const countBySession = new Map(
       counts.map((row) => [row.battleSessionId, row._count._all]),
     );
-
-    return sessions.map((session) =>
+    const items = sessions.map((session) =>
       toPovDaySummary(session, countBySession.get(session.id) ?? 0),
     );
+
+    return verifyResponse(povDaysPageSchema, toPage(items, total, query));
   }
 
   /**
@@ -304,19 +325,36 @@ export class PovService {
   }
 
   /**
-   * The caller's own POVs across every battle day, newest first. A POV an Admin hid stays in the
-   * list with its label, so its submitter can still delete it; replaced and deleted ones do not.
+   * One page of the caller's own POVs across every battle day, newest first. A POV an Admin hid
+   * stays in the list with its label, so its submitter can still delete it; replaced and deleted
+   * ones do not.
    * @param member - The caller
-   * @returns The caller's current POVs, without links
+   * @param query - The page, its size and the kind of battle day
+   * @returns The page of the caller's current POVs, without links, with their total
    */
-  async listMine(member: CurrentMember): Promise<PovRow[]> {
-    const rows = await this.prisma.pov.findMany({
-      where: { submitterId: member.memberId, removedAt: null },
-      orderBy: { submittedAt: 'desc' },
-      include: WITH_DAY,
-    });
+  async listMine(
+    member: CurrentMember,
+    query: PovMineQuery,
+  ): Promise<PovMinePage> {
+    const isGuildWar = toIsGuildWar(query.kind);
+    const where = {
+      submitterId: member.memberId,
+      removedAt: null,
+      ...(isGuildWar === null ? {} : { battleSession: { isGuildWar } }),
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.pov.findMany({
+        where,
+        // id breaks a tie on submittedAt, so a row never shows on two pages or on none.
+        orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+        ...pageArgs(query),
+        include: WITH_DAY,
+      }),
+      this.prisma.pov.count({ where }),
+    ]);
+    const items = rows.map((row) => toPovRow(row, member.memberId));
 
-    return rows.map((row) => toPovRow(row, member.memberId));
+    return verifyResponse(povMinePageSchema, toPage(items, total, query));
   }
 
   /**
@@ -386,6 +424,42 @@ export class PovService {
   }
 
   /**
+   * How many POVs the caller may see on each of the given days.
+   * @param member - The caller
+   * @param sessionIds - The days to count
+   * @returns One row per day that has any
+   */
+  private povCountsOf(member: CurrentMember, sessionIds: string[]) {
+    return this.prisma.pov.groupBy({
+      by: ['battleSessionId'],
+      where: {
+        battleSessionId: { in: sessionIds },
+        removedAt: null,
+        ...(isAdmin(member) ? {} : { hiddenAt: null }),
+      },
+      _count: { _all: true },
+    });
+  }
+
+  /**
+   * The days with at least one POV the caller may see: a member does not count a hidden POV, an
+   * Admin does.
+   * @param member - The caller
+   * @returns The battle day ids
+   */
+  private async sessionIdsWithPov(member: CurrentMember): Promise<string[]> {
+    const days = await this.prisma.pov.groupBy({
+      by: ['battleSessionId'],
+      where: {
+        removedAt: null,
+        ...(isAdmin(member) ? {} : { hiddenAt: null }),
+      },
+    });
+
+    return days.map((day) => day.battleSessionId);
+  }
+
+  /**
    * What a member is told about a POV they may not open.
    * @param label - The POV's state, anything but VISIBLE
    * @param pov - The POV
@@ -414,6 +488,24 @@ export class PovService {
     });
 
     return { status: 'REPLACED', currentPovId: current?.id ?? null };
+  }
+}
+
+/**
+ * The `isGuildWar` value a kind filter stands for.
+ * @param kind - The filter
+ * @returns true for Guild War, false for Scrim, null for both
+ */
+function toIsGuildWar(kind: SessionKindFilter): boolean | null {
+  switch (kind) {
+    case 'all':
+      return null;
+    case 'gw':
+      return true;
+    case 'scrim':
+      return false;
+    default:
+      return assertNever(kind, 'Loại buổi lọc ngoài dự kiến');
   }
 }
 

@@ -1,27 +1,39 @@
 "use server";
 
-import type {
-  PovDayDetail,
-  PovDaySummary,
-  PovHidden,
-  PovInsight,
-  PovOpenResult,
-  PovRow,
-  PovSubmit,
-  PovSubmitOutcome,
+import {
+  povDaysQuerySchema,
+  povMineQuerySchema,
+  type PovDayDetail,
+  type PovDaysPage,
+  type PovDaysQuery,
+  type PovHidden,
+  type PovInsight,
+  type PovMinePage,
+  type PovMineQuery,
+  type PovOpenResult,
+  type PovRow,
+  type PovSubmit,
+  type PovSubmitOutcome,
 } from "@guild/shared/schemas";
 
 import { authHeader } from "@/features/auth/server";
 import { type ActionResult, toActionResult } from "@/lib/action-result";
 import { apiFetch } from "@/lib/api-client";
+import { writePagedQuery } from "@/lib/paged-query";
 
 /**
- * Get the battle days that have started, newest first, with how many POVs the caller may see.
- * @returns The days
+ * Get one page of the battle days that have started, newest first, with how many POVs the caller
+ * may see.
+ * @param query - The page and its size
+ * @returns The page of days, with their total
  */
-export async function fetchPovDays(): Promise<ActionResult<PovDaySummary[]>> {
+export async function fetchPovDays(query: PovDaysQuery): Promise<ActionResult<PovDaysPage>> {
+  const search = writePagedQuery(povDaysQuerySchema, query, new URLSearchParams()).toString();
+
   return toActionResult(async () =>
-    apiFetch<PovDaySummary[]>("/povs/days", { headers: await authHeader() })
+    apiFetch<PovDaysPage>(search ? `/povs/days?${search}` : "/povs/days", {
+      headers: await authHeader(),
+    })
   );
 }
 
@@ -82,12 +94,17 @@ export async function openPov(id: string): Promise<ActionResult<PovOpenResult>> 
 }
 
 /**
- * Get the caller's own current POVs across every battle day, newest first.
- * @returns The POVs, without links; an Admin-hidden one carries its label
+ * Get one page of the caller's own current POVs across every battle day, newest first.
+ * @param query - The page and its size
+ * @returns The page of POVs, without links (an Admin-hidden one carries its label), with their total
  */
-export async function fetchMyPovs(): Promise<ActionResult<PovRow[]>> {
+export async function fetchMyPovs(query: PovMineQuery): Promise<ActionResult<PovMinePage>> {
+  const search = writePagedQuery(povMineQuerySchema, query, new URLSearchParams()).toString();
+
   return toActionResult(async () =>
-    apiFetch<PovRow[]>("/povs/mine", { headers: await authHeader() })
+    apiFetch<PovMinePage>(search ? `/povs/mine?${search}` : "/povs/mine", {
+      headers: await authHeader(),
+    })
   );
 }
 

@@ -141,3 +141,8 @@ export const weekSchema = z.object({
 export type BattleSession = z.infer<typeof battleSessionSchema>;
 
 export type Week = z.infer<typeof weekSchema>;
+
+/** The battle kinds a list can be narrowed to: every kind, Guild War only, or Scrim only. */
+export const sessionKindFilterSchema = z.enum(["all", "gw", "scrim"]).default("all");
+
+export type SessionKindFilter = z.infer<typeof sessionKindFilterSchema>;

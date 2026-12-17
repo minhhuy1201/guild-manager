@@ -1,5 +1,7 @@
 "use client";
 
+import { PAGE_SIZE_OPTIONS } from "@guild/shared/schemas";
+
 import {
   Select,
   SelectContent,
@@ -7,12 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-/** The page-size options offered to the user. */
-export const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
-
-/** Default page size for tables. */
-export const DEFAULT_PAGE_SIZE = PAGE_SIZE_OPTIONS[0];
 
 interface PageSizeSelectProps {
   /** Currently selected page size. */

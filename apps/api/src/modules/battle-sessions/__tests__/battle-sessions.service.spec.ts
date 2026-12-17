@@ -78,6 +78,7 @@ describe('BattleSessionsService', () => {
       upsert: jest.Mock;
       findMany: jest.Mock;
       findUnique: jest.Mock;
+      count: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
       updateMany: jest.Mock;
@@ -93,6 +94,7 @@ describe('BattleSessionsService', () => {
         upsert: jest.fn().mockResolvedValue(row()),
         findMany: jest.fn().mockResolvedValue([row()]),
         findUnique: jest.fn().mockResolvedValue(row()),
+        count: jest.fn().mockResolvedValue(0),
         create: jest.fn().mockImplementation(() => Promise.resolve(row())),
         update: jest.fn().mockImplementation(() => Promise.resolve(row())),
         delete: jest.fn().mockResolvedValue(row()),
@@ -101,9 +103,14 @@ describe('BattleSessionsService', () => {
       formationMatch: {
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
+      // The array form runs the given queries together; the callback form gets the client itself.
       $transaction: jest
         .fn()
-        .mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma)),
+        .mockImplementation((arg: unknown) =>
+          Array.isArray(arg)
+            ? Promise.all(arg)
+            : (arg as (tx: unknown) => unknown)(prisma),
+        ),
     };
 
     makeService = (now: Date) =>
@@ -317,6 +324,95 @@ describe('BattleSessionsService', () => {
           where: { dateTime: { gte: since, lte: WEDNESDAY } },
         }),
       );
+    });
+  });
+
+  describe('readStartedPage', () => {
+    const NO_FILTER = { opponent: null, isGuildWar: null, onlyIds: null };
+    const SCHEDULED_FIELDS = {
+      id: true,
+      dateTime: true,
+      isGuildWar: true,
+      matchCount: true,
+      opponent: true,
+    };
+
+    beforeEach(() => {
+      prisma.battleSession.count.mockResolvedValue(7);
+    });
+
+    it('đọc một trang ngày đã bắt đầu, mới nhất trước, cùng giờ thì id lớn hơn trước, kèm tổng', async () => {
+      const page = await service.readStartedPage({
+        skip: 20,
+        take: 10,
+        ...NO_FILTER,
+      });
+
+      expect(prisma.battleSession.findMany).toHaveBeenCalledWith({
+        where: { dateTime: { lte: WEDNESDAY } },
+        orderBy: [{ dateTime: 'desc' }, { id: 'desc' }],
+        skip: 20,
+        take: 10,
+        select: SCHEDULED_FIELDS,
+      });
+      expect(prisma.battleSession.count).toHaveBeenCalledWith({
+        where: { dateTime: { lte: WEDNESDAY } },
+      });
+      expect(page).toEqual({
+        items: [
+          {
+            id: 'session-tue',
+            label: 'Thứ 3 · 20:30',
+            dateTime: vn('2026-07-21T20:30'),
+            isGuildWar: false,
+            matchCount: 2,
+            opponent: 'Hắc Long Đường',
+          },
+        ],
+        total: 7,
+      });
+    });
+
+    it('đọc trang và tổng trong cùng một transaction', async () => {
+      await service.readStartedPage({ skip: 0, take: 10, ...NO_FILTER });
+
+      expect(prisma.$transaction).toHaveBeenCalledWith([
+        expect.anything(),
+        expect.anything(),
+      ]);
+    });
+
+    it('lọc theo đối thủ không phân biệt hoa thường, loại buổi và danh sách id', async () => {
+      await service.readStartedPage({
+        skip: 0,
+        take: 10,
+        opponent: 'thiên hạ',
+        isGuildWar: false,
+        onlyIds: ['a', 'b'],
+      });
+
+      const where = {
+        dateTime: { lte: WEDNESDAY },
+        opponent: { contains: 'thiên hạ', mode: 'insensitive' },
+        isGuildWar: false,
+        id: { in: ['a', 'b'] },
+      };
+      expect(prisma.battleSession.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where }),
+      );
+      expect(prisma.battleSession.count).toHaveBeenCalledWith({ where });
+    });
+
+    it('danh sách id rỗng ra trang rỗng mà không hỏi DB', async () => {
+      await expect(
+        service.readStartedPage({
+          skip: 0,
+          take: 10,
+          ...NO_FILTER,
+          onlyIds: [],
+        }),
+      ).resolves.toEqual({ items: [], total: 0 });
+      expect(prisma.battleSession.findMany).not.toHaveBeenCalled();
     });
   });
 

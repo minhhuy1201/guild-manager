@@ -3,10 +3,19 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PovDaySummary } from "@guild/shared/schemas";
 
-const { usePovDays, useMyPovs } = vi.hoisted(() => ({ usePovDays: vi.fn(), useMyPovs: vi.fn() }));
+const { usePovDays, useMyPovs, replace, navigation } = vi.hoisted(() => ({
+  usePovDays: vi.fn(),
+  useMyPovs: vi.fn(),
+  replace: vi.fn(),
+  navigation: { search: "" },
+}));
 
 vi.mock("../hooks/use-pov", () => ({ usePovDays, useMyPovs, useDeletePov: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace }),
+  usePathname: () => "/pov",
+  useSearchParams: () => new URLSearchParams(navigation.search),
+}));
 vi.mock("@/components/shared/page-header", () => ({
   PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));
@@ -53,11 +62,41 @@ function queryResult(overrides: Record<string, unknown>) {
   };
 }
 
-afterEach(cleanup);
+/**
+ * A stand-in for a paged list the hooks return.
+ * @param items - The rows of the only page
+ * @param overrides - Query result fields to change
+ * @returns The paged list
+ */
+function pagedList(items: unknown[] = [], overrides: Record<string, unknown> = {}) {
+  return {
+    query: { page: 1, pageSize: 10, q: "", kind: "all", hasPov: false },
+    setFilters: vi.fn(),
+    clearFilters: vi.fn(),
+    isFiltered: false,
+    pagination: {
+      page: 1,
+      pageCount: 1,
+      pageSize: 10,
+      total: items.length,
+      onPageChange: vi.fn(),
+      onPageSizeChange: vi.fn(),
+    },
+    result: queryResult({
+      data: { items, total: items.length, page: 1, pageSize: 10 },
+      ...overrides,
+    }),
+  };
+}
+
+afterEach(() => {
+  cleanup();
+  navigation.search = "";
+});
 
 describe("PovListScreen", () => {
   it("lists the days in the order given, each linking to its page with its POV count", () => {
-    usePovDays.mockReturnValue(queryResult({ data: DAYS }));
+    usePovDays.mockReturnValue(pagedList(DAYS));
 
     render(<PovListScreen />);
 
@@ -73,7 +112,7 @@ describe("PovListScreen", () => {
   });
 
   it("marks a Guild War with the swords icon and a scrim without", () => {
-    usePovDays.mockReturnValue(queryResult({ data: DAYS }));
+    usePovDays.mockReturnValue(pagedList(DAYS));
 
     render(<PovListScreen />);
 
@@ -83,24 +122,69 @@ describe("PovListScreen", () => {
     expect(screen.getByText(/VS: Rồng Lửa/)).toBeTruthy();
   });
 
-  it("swaps the day list for my POVs when the Của tôi tab is selected", () => {
-    usePovDays.mockReturnValue(queryResult({ data: DAYS }));
-    useMyPovs.mockReturnValue(queryResult({ data: [] }));
+  it("opens Tất cả on a bare address", () => {
+    usePovDays.mockReturnValue(pagedList(DAYS));
 
     render(<PovListScreen />);
-    const all = screen.getByRole("tab", { name: "Tất cả" });
-    const mine = screen.getByRole("tab", { name: "Của tôi" });
-    expect(all.getAttribute("aria-selected")).toBe("true");
-    expect(mine.getAttribute("aria-selected")).toBe("false");
-    fireEvent.click(mine);
 
-    expect(mine.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Tất cả" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("3 POV")).toBeTruthy();
+  });
+
+  it("opens Của tôi from the address and shows my POVs instead of the days", () => {
+    navigation.search = "view=mine";
+    usePovDays.mockReturnValue(pagedList(DAYS));
+    useMyPovs.mockReturnValue(pagedList());
+
+    render(<PovListScreen />);
+
+    expect(screen.getByRole("tab", { name: "Của tôi" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByText("Bạn chưa nộp POV nào.")).toBeTruthy();
     expect(screen.queryByText("3 POV")).toBeNull();
   });
 
+  it("switches to Của tôi by replacing the address, not pushing a history entry", () => {
+    usePovDays.mockReturnValue(pagedList(DAYS));
+
+    render(<PovListScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Của tôi" }));
+
+    expect(replace).toHaveBeenCalledWith("/pov?view=mine", { scroll: false });
+  });
+
+  it("switches back to Tất cả on a bare address, dropping the other tab's page", () => {
+    navigation.search = "view=mine&page=2&pageSize=20";
+    usePovDays.mockReturnValue(pagedList(DAYS));
+    useMyPovs.mockReturnValue(pagedList());
+
+    render(<PovListScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Tất cả" }));
+
+    expect(replace).toHaveBeenCalledWith("/pov", { scroll: false });
+  });
+
+  it("always shows the pagination bar on Của tôi, even with one page or none", () => {
+    navigation.search = "view=mine";
+    usePovDays.mockReturnValue(pagedList(DAYS));
+    useMyPovs.mockReturnValue(pagedList());
+
+    render(<PovListScreen />);
+
+    expect(screen.getByRole("button", { name: "Trang sau" })).toBeTruthy();
+    expect(screen.getByText(/0 POV · trang/)).toBeTruthy();
+  });
+
+  it("always shows the pagination bar on Tất cả, even with one page", () => {
+    usePovDays.mockReturnValue(pagedList(DAYS));
+
+    render(<PovListScreen />);
+
+    expect(screen.getByRole("button", { name: "Trang sau" })).toBeTruthy();
+    expect(screen.getByText(/2 ngày đánh · trang/)).toBeTruthy();
+  });
+
   it("says so when no day has started", () => {
-    usePovDays.mockReturnValue(queryResult({ data: [] }));
+    usePovDays.mockReturnValue(pagedList([]));
 
     render(<PovListScreen />);
 
@@ -109,7 +193,7 @@ describe("PovListScreen", () => {
 
   it("shows the failure message", () => {
     usePovDays.mockReturnValue(
-      queryResult({ isError: true, error: new Error("Lỗi máy chủ") })
+      pagedList([], { isError: true, error: new Error("Lỗi máy chủ"), data: undefined })
     );
 
     render(<PovListScreen />);

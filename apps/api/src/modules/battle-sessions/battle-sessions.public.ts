@@ -12,6 +12,8 @@ export { BattleSessionsService } from './battle-sessions.service';
 export type {
   CoverageSessionRow,
   ScheduledSession,
+  StartedPage,
+  StartedPageFilter,
 } from './battle-sessions.service';
 export {
   closingMoment,

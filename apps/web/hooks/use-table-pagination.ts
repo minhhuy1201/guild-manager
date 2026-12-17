@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-
-import { DEFAULT_PAGE_SIZE } from "@/components/shared/page-size-select";
+import { DEFAULT_PAGE_SIZE } from "@guild/shared/schemas";
 
 interface UseTablePaginationOptions<TItem> {
   /** The whole filtered list, before paging. */

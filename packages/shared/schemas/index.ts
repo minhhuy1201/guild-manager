@@ -7,6 +7,7 @@ export * from "./character.schema";
 export * from "./class-survey.schema";
 export * from "./formation.schema";
 export * from "./leave.schema";
+export * from "./paged-list.schema";
 export * from "./pov.schema";
 export * from "./lift-tactic-scene";
 export * from "./tactic.schema";

@@ -1,12 +1,12 @@
 /** Query key factory for the POV domain. Imports nothing, so `lib/cache-graph.ts` may read it. */
 export const povKeys = {
   all: ["pov"] as const,
-  /** The started battle days with their POV counts. */
-  days: () => [...povKeys.all, "days"] as const,
+  /** One page of the started battle days; every page sits under `["pov", "days"]`. */
+  days: (query: Readonly<Record<string, unknown>>) => [...povKeys.all, "days", query] as const,
   /** One battle day's POVs, grouped by match. */
   day: (sessionId: string) => [...povKeys.all, "day", sessionId] as const,
-  /** The caller's own POVs across every day. */
-  mine: () => [...povKeys.all, "mine"] as const,
+  /** One page of the caller's own POVs; every page sits under `["pov", "mine"]`. */
+  mine: (query: Readonly<Record<string, unknown>>) => [...povKeys.all, "mine", query] as const,
   /** Who viewed one POV. */
   insight: (id: string) => [...povKeys.all, "insight", id] as const,
 };
