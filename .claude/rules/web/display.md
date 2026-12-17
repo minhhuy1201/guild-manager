@@ -84,6 +84,10 @@ Screens must look like one app. A new display convention goes here; its reason g
 - Name a class on the Y axis by its icon, drawn as an SVG `<image>` clipped to a circle on an opaque `card` disc, with a `<title>`.
 - Follow only the page-wide week and session pickers, and count the whole guild. People filters belong to the table's card header.
 
+## Copy spelling
+
+- Write "Huỷ" (never "Hủy"), "..." (three dots, never "…"), "Sao chép" (never "Copy"), "Tuỳ chỉnh" (never "Custom"), and " - " (never an em dash) in text a user reads, including `<title>`.
+
 ## Control sizes
 
 - Take control sizes from `components/ui/` only. Button `default` `h-10`, `lg` `h-11`, `sm` `h-9`, `xs` `h-7`; icon sizes `size-10 / 11 / 9 / 7`.

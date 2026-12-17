@@ -10,7 +10,7 @@ export type BadgeTone = "success" | "danger" | "muted";
  * attendance "answered" green; `danger` mirrors the `destructive` variant.
  */
 const TONE_CLASS: Record<BadgeTone, string> = {
-  success: "bg-success/15 text-success dark:text-[color-mix(in_oklab,var(--success)_55%,white)]",
+  success: "bg-success/15 text-success-ink",
   danger: "bg-destructive/10 text-destructive dark:bg-destructive/20",
   muted: "bg-muted text-muted-foreground",
 };

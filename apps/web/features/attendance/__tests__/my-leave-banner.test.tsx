@@ -71,6 +71,6 @@ describe("MyLeaveBanner", () => {
     fireEvent.click(screen.getByRole("button", { name: "Huỷ nghỉ" }));
 
     await waitFor(() => expect(cancel).toHaveBeenCalledWith("l1"));
-    expect(toastSuccess).toHaveBeenCalledWith("Đã hủy lần nghỉ.");
+    expect(toastSuccess).toHaveBeenCalledWith("Đã huỷ lần nghỉ.");
   });
 });

@@ -70,8 +70,8 @@ const NO_CHARACTER_MESSAGE =
 
 /**
  * Surface of a day tile, by the answer recorded for it: the tile says its own state before a single
- * button is read. Amber is the one tone the design system has no token for — it means "this day is
- * still waiting for you", which is neither a success nor a failure.
+ * button is read. `--pending` is the tone for "this day is still waiting for you", which is neither a
+ * success nor a failure.
  *
  * The border carries the tone at full strength and the background at a twentieth of it: a whole
  * week of tiles is a lot of surface, and a fill as strong as the border would drown the text and
@@ -300,7 +300,7 @@ function WeekSummary({ unanswered }: WeekSummaryProps) {
 
   if (unanswered === 0) {
     return (
-      <p className="flex items-center gap-1.5 text-base font-semibold text-success">
+      <p className="flex items-center gap-1.5 text-base font-semibold text-success-ink">
         <Check className="size-4" aria-hidden />
         Bạn đã điểm danh đủ tuần này.
       </p>

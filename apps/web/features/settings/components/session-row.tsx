@@ -49,13 +49,13 @@ export function SessionRow({
   onEdit,
   onDelete,
 }: SessionRowProps) {
-  // A Guild War with nothing to reopen has no actions at all, and an empty group would still take
-  // the row's gap after the content.
   const stateBadge = isFought
     ? "Đã đánh"
     : session.canReopenAttendance
       ? "Đã chốt đội hình"
       : null;
+  // A Guild War with nothing to reopen has no actions at all, and an empty group would still take
+  // the row's gap after the content.
   const hasActions = !session.isGuildWar || session.canReopenAttendance;
 
   return (

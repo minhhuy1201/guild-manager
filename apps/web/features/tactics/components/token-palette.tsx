@@ -73,7 +73,7 @@ interface TokenPaletteProps {
 
 /**
  * The token palette, in three groups: the named roles ("Quân hiệu"), the ten numbered teams
- * ("Đội"), and whatever an admin saved ("Custom").
+ * ("Đội"), and whatever an admin saved ("Tuỳ chỉnh").
  * Picking an entry arms the token tool; the next click on the map drops it there. Dragging an entry
  * onto the map drops it where it is let go, in one move.
  *

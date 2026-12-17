@@ -263,6 +263,7 @@ export function AttendanceGrid({ canManageOthers }: AttendanceGridProps) {
           </p>
         )}
         <DataTable
+          pinned="start"
           header={
             <>
               <TableRow>

@@ -93,6 +93,7 @@ export function MembersPanel() {
         pagination={pagination}
         state={state}
         columns={COLUMN_COUNT}
+        pinned="end"
         columnClassNames={MEMBER_COLUMN_CLASSES}
         emptyMessage={
           isFiltering

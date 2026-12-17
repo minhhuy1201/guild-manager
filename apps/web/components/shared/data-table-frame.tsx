@@ -18,21 +18,28 @@ const TABLE_SKIN = [
   "[&_tbody_tr:hover]:bg-foreground/5!",
 ].join(" ");
 
+/** The edge of the scroll area a column is pinned to, so the scroll fade stays off that edge. */
+export type PinnedEdge = "start" | "end";
+
 interface DataTableFrameProps {
   /** `<TableHeader>` and `<TableBody>` of the table. */
   children: ReactNode;
+  /** Edge holding a pinned column, if any: a fade there would dim the column it pins. */
+  pinned?: PinnedEdge;
 }
 
 /**
  * The bordered, striped table without pagination: the skin every table of the app shares. A list that
  * is short by nature (the leaves) uses it directly; a paged list goes through `DataTable`.
  * @param children - The header and body sections
+ * @param pinned - Edge holding a pinned column, if any
  * @returns The framed table
  */
-export function DataTableFrame({ children }: DataTableFrameProps) {
+export function DataTableFrame({ children, pinned }: DataTableFrameProps) {
   return (
     <div
       data-slot="data-table-frame"
+      data-pinned={pinned}
       className="overflow-hidden rounded-inner border"
     >
       <Table className={TABLE_SKIN}>{children}</Table>

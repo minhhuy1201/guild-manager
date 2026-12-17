@@ -120,6 +120,7 @@
     --color-destructive-foreground: var(--destructive-foreground);
     --color-success: var(--success);
     --color-success-foreground: var(--success-foreground);
+    --color-success-ink: var(--success-ink);
     --color-pending: var(--pending);
     --color-pending-foreground: var(--pending-foreground);
 }
@@ -154,6 +155,8 @@
        above 4.5:1; --pending is an icon/border colour (3:1), its foreground is dark text on it. */
     --success: oklch(0.5 0.12 160);
     --success-foreground: oklch(1 0 0);
+    /* --success as text on a card or a tint: same as --success here, lighter in dark (see below). */
+    --success-ink: oklch(0.5 0.12 160);
     --pending: oklch(0.64 0.15 70);
     --pending-foreground: oklch(0.22 0.05 70);
     --border: oklch(0.84 0.014 80);
@@ -249,6 +252,7 @@
     --destructive: oklch(0.64 0.2 25);
     --success: oklch(0.52 0.1 160);
     --success-foreground: oklch(0.985 0 0);
+    --success-ink: oklch(0.72 0.12 160);
     --pending: oklch(0.78 0.13 75);
     --pending-foreground: oklch(0.22 0.05 70);
     --border: oklch(0.34 0.03 262);
@@ -460,6 +464,15 @@
       #000 calc(100% - var(--fade-end)),
       transparent
     );
+  }
+
+  /* A pinned column stays solid, so its edge takes no fade. */
+  [data-slot="data-table-frame"][data-pinned="start"] > div {
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-end)), transparent);
+  }
+
+  [data-slot="data-table-frame"][data-pinned="end"] > div {
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start));
   }
 }
 

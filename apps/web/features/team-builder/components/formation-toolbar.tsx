@@ -47,7 +47,7 @@ interface FormationToolbarProps {
  * window already shows one team at a time, and has no room for two columns.
  *
  * Below `sm` the two buttons share the row, and the copy button shows a short name: its full name
- * ("Copy từ <day>") nearly filled a phone's width. The full name stays its accessible name.
+ * ("Sao chép từ <day>") nearly filled a phone's width. The full name stays its accessible name.
  * @param dirty - Whether the battle or the team names hold unsaved changes
  * @param saving - Whether either save is in flight
  * @param editable - Whether this battle still accepts edits

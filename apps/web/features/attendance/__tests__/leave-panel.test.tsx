@@ -84,20 +84,20 @@ describe("LeavePanel", () => {
     expect(screen.getByRole("columnheader", { name: "Người khai" })).toBeTruthy();
   });
 
-  it("bấm Huỷ chỉ mở hộp xác nhận nêu tên và khoảng ngày, chưa hủy", () => {
+  it("bấm Huỷ chỉ mở hộp xác nhận nêu tên và khoảng ngày, chưa huỷ", () => {
     render(<LeavePanel />);
     const row = screen.getAllByRole("row")[2];
 
     fireEvent.click(within(row).getByRole("button", { name: "Huỷ" }));
 
     expect(screen.getByText("Huỷ lần nghỉ của Cún Con?")).toBeTruthy();
-    expect(screen.getByText(/Lần nghỉ 08\/10 - 09\/10 sẽ bị hủy/)).toBeTruthy();
+    expect(screen.getByText(/Lần nghỉ 08\/10 - 09\/10 sẽ bị huỷ/)).toBeTruthy();
     // Said plainly: an admin cancel also frees days that already closed.
     expect(screen.getByText(/đã khoá/)).toBeTruthy();
     expect(cancel).not.toHaveBeenCalled();
   });
 
-  it("xác nhận thì hủy đúng lần nghỉ của dòng đó và báo thành công", async () => {
+  it("xác nhận thì huỷ đúng lần nghỉ của dòng đó và báo thành công", async () => {
     render(<LeavePanel />);
     fireEvent.click(
       within(screen.getAllByRole("row")[2]).getByRole("button", { name: "Huỷ" })
@@ -107,14 +107,14 @@ describe("LeavePanel", () => {
 
     await waitFor(() => expect(cancel).toHaveBeenCalledWith("l2"));
     await waitFor(() =>
-      expect(toastSuccess).toHaveBeenCalledWith("Đã hủy lần nghỉ.")
+      expect(toastSuccess).toHaveBeenCalledWith("Đã huỷ lần nghỉ.")
     );
     await waitFor(() =>
       expect(screen.queryByText("Huỷ lần nghỉ của Cún Con?")).toBeNull()
     );
   });
 
-  it("bỏ qua hộp xác nhận thì không hủy gì", () => {
+  it("bỏ qua hộp xác nhận thì không huỷ gì", () => {
     render(<LeavePanel />);
     fireEvent.click(
       within(screen.getAllByRole("row")[2]).getByRole("button", { name: "Huỷ" })

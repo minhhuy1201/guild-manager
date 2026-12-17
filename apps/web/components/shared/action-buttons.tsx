@@ -143,8 +143,14 @@ export function RowActionButton({
     // tap or a keyboard press on it opens the reason, which a tooltip could not offer on a phone.
     return (
       <Popover>
-        <PopoverTrigger nativeButton={false} render={<span className="inline-flex" />}>
-          {button}
+        <PopoverTrigger
+          nativeButton={false}
+          render={<span className="inline-flex" />}
+          aria-label={`${label} - ${disabledReason}`}
+        >
+          {/* The wrapper is the one control a screen reader meets; the disabled button inside is
+              only its picture. */}
+          <span aria-hidden>{button}</span>
         </PopoverTrigger>
         <PopoverContent className="w-auto max-w-64">{disabledReason}</PopoverContent>
       </Popover>

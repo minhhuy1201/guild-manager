@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { DataTableFrame } from "@/components/shared/data-table-frame";
+import { DataTableFrame, type PinnedEdge } from "@/components/shared/data-table-frame";
 import { TableBodyState } from "@/components/shared/table-body-state";
 import { TablePaginationBar } from "@/components/shared/table-pagination-bar";
 import { TableBody, TableHeader } from "@/components/ui/table";
@@ -32,6 +32,8 @@ interface DataTableProps<TItem> {
   pageSizeId?: string;
   /** Optional block between the table and the pagination bar, e.g. an error message. */
   footer?: ReactNode;
+  /** Edge holding a pinned column, if any. */
+  pinned?: PinnedEdge;
 }
 
 /**
@@ -53,10 +55,11 @@ export function DataTable<TItem>({
   itemLabel,
   pageSizeId,
   footer,
+  pinned,
 }: DataTableProps<TItem>) {
   return (
     <div className="w-full space-y-4">
-      <DataTableFrame>
+      <DataTableFrame pinned={pinned}>
         <TableHeader>{header}</TableHeader>
         <TableBody>
           <TableBodyState

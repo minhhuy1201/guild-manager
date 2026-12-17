@@ -5,7 +5,7 @@ import { ApiError } from "@/lib/api-client";
 import { useCancelLeave } from "./use-leaves";
 
 /** Shown when the cancel fails with something other than an `ApiError`. */
-const FALLBACK_ERROR = "Không hủy được lần nghỉ, thử lại giúp mình.";
+const FALLBACK_ERROR = "Không huỷ được lần nghỉ, thử lại giúp mình.";
 
 /** What a cancel button needs: the action, and which leave is being cancelled right now. */
 export interface CancelLeaveAction {
@@ -27,7 +27,7 @@ export function useCancelLeaveWithToast(): CancelLeaveAction {
     cancel: async (id) => {
       try {
         await mutateAsync(id);
-        toastSuccess("Đã hủy lần nghỉ.");
+        toastSuccess("Đã huỷ lần nghỉ.");
       } catch (error) {
         toastError(error instanceof ApiError ? error.message : FALLBACK_ERROR);
       }
