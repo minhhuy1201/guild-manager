@@ -40,7 +40,7 @@ export interface PagedList<TQuery extends PageQuery, TItem> {
   clearFilters: () => void;
   /** Whether any filter differs from its default. */
   isFiltered: boolean;
-  /** An empty page while rows exist: a stale link or a deleted last row, about to move to the last page. */
+  /** The page is past the last one (a stale link, or the last row deleted): it moves to the last page. */
   isPastEnd: boolean;
   /** Spread into `TablePaginationBar`. */
   pagination: PagedListPagination;
@@ -99,12 +99,9 @@ export function usePagedList<TQuery extends PageQuery, TItem>({
 
   const total = result.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / query.pageSize));
-  const isPastLastPage =
-    result.data !== undefined &&
-    !result.isPlaceholderData &&
-    result.data.items.length === 0 &&
-    query.page > pageCount;
-  const lastPageHref = isPastLastPage ? hrefOf({ ...query, page: pageCount }) : null;
+  const isPastEnd =
+    result.data !== undefined && result.data.items.length === 0 && query.page > pageCount;
+  const lastPageHref = isPastEnd && !result.isPlaceholderData ? hrefOf({ ...query, page: pageCount }) : null;
 
   useEffect(() => {
     if (lastPageHref === null) return;
@@ -116,7 +113,7 @@ export function usePagedList<TQuery extends PageQuery, TItem>({
     setFilters: (patch) => replaceQuery({ ...query, ...patch, page: 1 }),
     clearFilters: () => replaceQuery({ ...query, ...defaultFilters(schema), page: 1 }),
     isFiltered: isPagedQueryFiltered(schema, query),
-    isPastEnd: result.data !== undefined && result.data.items.length === 0 && result.data.total > 0,
+    isPastEnd,
     pagination: {
       page: query.page,
       pageCount,
