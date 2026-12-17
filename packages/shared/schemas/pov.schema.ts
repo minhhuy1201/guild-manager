@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 import { GuildClass } from "../enums/guild-class.enum";
-import { MATCH_COUNT_MAX } from "./battle-session.schema";
+import { MATCH_COUNT_MAX, sessionKindFilterSchema } from "./battle-session.schema";
+import { type Paged, pageQuerySchema, pagedSchema } from "./paged-list.schema";
 
 /**
  * A POV submission, from `/pov` or the web form. The match must also be within the day's own
@@ -46,6 +47,18 @@ export const povRowSchema = z.object({
 
 export type PovRow = z.infer<typeof povRowSchema>;
 
+/** Query of "POV của tôi": paging, and which kind of battle day to keep. */
+export const povMineQuerySchema = pageQuerySchema.extend({
+  kind: sessionKindFilterSchema,
+});
+
+export type PovMineQuery = z.infer<typeof povMineQuerySchema>;
+
+/** One page of "POV của tôi", newest first. */
+export const povMinePageSchema = pagedSchema(povRowSchema);
+
+export type PovMinePage = Paged<PovRow>;
+
 /** One started battle day in the POV list. */
 export const povDaySummarySchema = z.object({
   sessionId: z.string(),
@@ -62,6 +75,25 @@ export const povDaySummarySchema = z.object({
 });
 
 export type PovDaySummary = z.infer<typeof povDaySummarySchema>;
+
+/** Longest opponent search the day list accepts. */
+export const POV_SEARCH_MAX_LENGTH = 100;
+
+/** Query of the battle day list: paging, an opponent search, a kind and "only days with a POV". */
+export const povDaysQuerySchema = pageQuerySchema.extend({
+  /** Part of the opponent's name; empty means no search. */
+  q: z.string().trim().max(POV_SEARCH_MAX_LENGTH).default(""),
+  kind: sessionKindFilterSchema,
+  /** Only days with at least one POV the caller may see. */
+  hasPov: z.stringbool().default(false),
+});
+
+export type PovDaysQuery = z.infer<typeof povDaysQuerySchema>;
+
+/** One page of started battle days, newest first. */
+export const povDaysPageSchema = pagedSchema(povDaySummarySchema);
+
+export type PovDaysPage = Paged<PovDaySummary>;
 
 /** One battle day's POVs, grouped by match. */
 export const povDayDetailSchema = z.object({

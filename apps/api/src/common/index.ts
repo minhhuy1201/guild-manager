@@ -16,3 +16,4 @@ export * from './guards/member.guard';
 export * from './interceptors/logging.interceptor';
 export * from './interceptors/transform.interceptor';
 export * from './middleware/request-id.middleware';
+export * from './paging/paging';

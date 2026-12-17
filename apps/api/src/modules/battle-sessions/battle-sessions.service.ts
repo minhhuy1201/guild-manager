@@ -84,6 +84,24 @@ export interface ScheduledSession {
   opponent: string | null;
 }
 
+/** Which started battle days one page reads. */
+export interface StartedPageFilter {
+  skip: number;
+  take: number;
+  /** Part of the opponent's name, any case; null for every opponent. */
+  opponent: string | null;
+  /** null for both Guild Wars and Scrims. */
+  isGuildWar: boolean | null;
+  /** The only days that may appear; null for no limit, empty for an empty page. */
+  onlyIds: string[] | null;
+}
+
+/** One page of started battle days and how many there are across every page. */
+export interface StartedPage {
+  items: ScheduledSession[];
+  total: number;
+}
+
 const SCHEDULED_SELECT = {
   id: true,
   dateTime: true,
@@ -306,6 +324,42 @@ export class BattleSessionsService {
     });
 
     return rows.map(toScheduledSession);
+  }
+
+  /**
+   * One page of the battle days whose battle time has come, newest first, with how many match.
+   * @param filter - The rows to skip and take, and the filters; a null filter does not narrow
+   * @returns The page's sessions with labels built, and the total after filtering
+   */
+  async readStartedPage(filter: StartedPageFilter): Promise<StartedPage> {
+    if (filter.onlyIds?.length === 0) return { items: [], total: 0 };
+
+    const where = {
+      dateTime: { lte: this.clock.now() },
+      ...(filter.opponent === null
+        ? {}
+        : {
+            opponent: {
+              contains: filter.opponent,
+              mode: 'insensitive' as const,
+            },
+          }),
+      ...(filter.isGuildWar === null ? {} : { isGuildWar: filter.isGuildWar }),
+      ...(filter.onlyIds === null ? {} : { id: { in: filter.onlyIds } }),
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.battleSession.findMany({
+        where,
+        // id breaks a tie on dateTime, so a day never shows on two pages or on none.
+        orderBy: [{ dateTime: 'desc' }, { id: 'desc' }],
+        skip: filter.skip,
+        take: filter.take,
+        select: SCHEDULED_SELECT,
+      }),
+      this.prisma.battleSession.count({ where }),
+    ]);
+
+    return { items: rows.map(toScheduledSession), total };
   }
 
   /**

@@ -22,3 +22,10 @@ Spec: [`docs/specs/pov.md`](../specs/pov.md). Mỗi quyết định sau khi spec
 - **Decision:** `formatPovMatchLabel` nhận thêm `matchCount` của ngày đánh. Ngày có một trận thì nhãn chỉ là "GW 13/12" (hoặc "Scrim 10/12"), không thêm "· trận 1"; ngày hai trận giữ "GW 13/12 · trận 2". Nhãn này dùng chung cho gợi ý `/pov`, tin POV trên Discord và danh sách "POV của tôi" trên web.
 - **Reason:** "trận 1" ở ngày chỉ có một trận làm người chơi tưởng còn trận 2, dễ hiểu lầm khi chọn trận.
 - **Changes:** Spec `docs/specs/pov.md` (user story 2 và các dòng "<nhãn trận> · trận N"); sketch `docs/plans/pov/architecture.md` §3 (`PovMatchChoice.label`).
+
+## 2026-12-17 - Danh sách ngày đánh và "POV của tôi" phân trang và lọc ở server
+
+- **Decided by:** user
+- **Decision:** Danh sách ngày đánh và "POV của tôi" chuyển sang contract danh sách phân trang dùng chung, lọc và cắt trang ở server; tab, trang và bộ lọc nằm trên URL. Chi tiết trong spec `docs/specs/paged-list.md`.
+- **Reason:** Danh sách ngày đánh tăng mỗi tuần; trả mảng trơn rồi vẽ hết không tìm được ngày cần xem.
+- **Changes:** Spec `docs/specs/pov.md` user story 13 (danh sách ngày đánh nay có trang và bộ lọc) và 17 ("POV của tôi" nay có trang và lọc loại buổi); sketch `docs/plans/pov/architecture.md` §3 (hai endpoint trả trang thay vì mảng).

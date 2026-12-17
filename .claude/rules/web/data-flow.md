@@ -10,6 +10,7 @@ paths:
 
 - **Server data goes through TanStack Query**, in `features/<feature>/hooks/`. Never put an API response in a Zustand store.
 - **UI state goes in Zustand**, in `features/<feature>/store/` (filters, dialogs, drag state). Nothing from the network.
+- **Exception: a server-paged list keeps its page and filters in the URL.** Its query schema comes from `packages/shared/schemas/paged-list.schema.ts`, and `usePagedList` (`hooks/use-paged-list.ts`) reads and writes the address through `lib/paged-query.ts`, so reload and shared links open the same view. Tab and filters for other lists stay in Zustand. Spec: [`docs/specs/paged-list.md`](../../../docs/specs/paged-list.md).
 - **Never let two hooks write the same store slice.** One hook owns it; the others hand it a value through that hook's handler.
 - **`lib/api-client.ts` is the only place that calls `fetch` against the backend.** Feature request functions wrap `apiFetch` in `features/<feature>/api/`. Components never fetch and never call `useQuery`; they call the feature's hook. Both are lint errors (`eslint.config.mjs`).
 - **Import another feature only through its entry point:** `index.ts` (client-safe), `server.ts` (server-only), `core/index.ts` (Edge). Never an internal file. `eslint-plugin-boundaries` enforces it; `__tests__/lint-rules.test.ts` keeps it from going silent.

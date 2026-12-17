@@ -2,9 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import type { PovSubmit } from "@guild/shared/schemas";
+import { povDaysQuerySchema, povMineQuerySchema, type PovSubmit } from "@guild/shared/schemas";
 
 import { useInvalidate } from "@/hooks/use-invalidate";
+import { usePagedList } from "@/hooks/use-paged-list";
 import { fromAction } from "@/lib/action-result";
 import { povKeys } from "../api/pov-keys";
 import {
@@ -19,11 +20,16 @@ import {
 } from "../api/pov-api";
 
 /**
- * Query the caller's own POVs across every battle day.
- * @returns The TanStack query result (data is the POVs, newest first)
+ * One page of the caller's own POVs across every battle day, newest first. Page and size live in
+ * the address.
+ * @returns The paged list: query, pagination bar props and the page result
  */
 export function useMyPovs() {
-  return useQuery({ queryKey: povKeys.mine(), queryFn: fromAction(fetchMyPovs) });
+  return usePagedList({
+    schema: povMineQuerySchema,
+    queryKey: povKeys.mine,
+    fetchPage: fromAction(fetchMyPovs),
+  });
 }
 
 /**
@@ -55,11 +61,16 @@ export function useSetPovHidden() {
 }
 
 /**
- * Query the started battle days.
- * @returns The TanStack query result (data is the days, newest first)
+ * One page of the started battle days, newest first, each with its POV count. Page and size live
+ * in the address.
+ * @returns The paged list: query, pagination bar props and the page result
  */
 export function usePovDays() {
-  return useQuery({ queryKey: povKeys.days(), queryFn: fromAction(fetchPovDays) });
+  return usePagedList({
+    schema: povDaysQuerySchema,
+    queryKey: povKeys.days,
+    fetchPage: fromAction(fetchPovDays),
+  });
 }
 
 /**

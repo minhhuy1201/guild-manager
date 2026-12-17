@@ -8,19 +8,23 @@ import {
   Param,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
   PovDayDetail,
-  PovDaySummary,
+  PovDaysPage,
   PovInsight,
+  PovMinePage,
   PovOpenResult,
   PovRow,
 } from '@guild/shared/schemas';
 
 import { CurrentMember, JwtAuthGuard, MemberGuard } from '../../common';
+import { PovDaysQueryDto } from './dto/pov-days-query.dto';
 import { PovHiddenDto } from './dto/pov-hidden.dto';
+import { PovMineQueryDto } from './dto/pov-mine-query.dto';
 import { PovService } from './pov.service';
 
 /**
@@ -35,14 +39,18 @@ export class PovController {
   constructor(private readonly povs: PovService) {}
 
   /**
-   * The started battle days, newest first, with how many POVs the caller may see.
+   * One page of the started battle days, newest first, with how many POVs the caller may see.
    * @param member - The caller
-   * @returns The days
+   * @param query - The page and its size
+   * @returns The page of days
    */
   @Get('days')
   @ApiOperation({ summary: 'Các ngày đánh đã bắt đầu, kèm số POV' })
-  days(@CurrentMember() member: CurrentMember): Promise<PovDaySummary[]> {
-    return this.povs.listDays(member);
+  days(
+    @CurrentMember() member: CurrentMember,
+    @Query() query: PovDaysQueryDto,
+  ): Promise<PovDaysPage> {
+    return this.povs.listDays(member, query);
   }
 
   /**
@@ -61,14 +69,18 @@ export class PovController {
   }
 
   /**
-   * The caller's own current POVs across every battle day, newest first.
+   * One page of the caller's own current POVs across every battle day, newest first.
    * @param member - The caller
-   * @returns The POVs, without links
+   * @param query - The page and its size
+   * @returns The page of POVs, without links
    */
   @Get('mine')
   @ApiOperation({ summary: 'POV của tôi, mới nhất ở trên' })
-  mine(@CurrentMember() member: CurrentMember): Promise<PovRow[]> {
-    return this.povs.listMine(member);
+  mine(
+    @CurrentMember() member: CurrentMember,
+    @Query() query: PovMineQueryDto,
+  ): Promise<PovMinePage> {
+    return this.povs.listMine(member, query);
   }
 
   /**

@@ -100,13 +100,18 @@ describe('PovService', () => {
       findUnique: jest.Mock;
       findFirst: jest.Mock;
       findMany: jest.Mock;
+      count: jest.Mock;
       groupBy: jest.Mock;
       update: jest.Mock;
       updateMany: jest.Mock;
     };
     povView: { create: jest.Mock; findMany: jest.Mock };
   };
-  let battleSessions: { findById: jest.Mock; readStartedSessions: jest.Mock };
+  let battleSessions: {
+    findById: jest.Mock;
+    readStartedSessions: jest.Mock;
+    readStartedPage: jest.Mock;
+  };
   let characters: { findById: jest.Mock };
   let teamBuilder: { teamOf: jest.Mock };
   let service: PovService;
@@ -123,11 +128,17 @@ describe('PovService', () => {
       },
     };
     prisma = {
-      $transaction: jest.fn((run: (client: unknown) => unknown) => run(tx)),
+      // The array form runs the given queries together; the callback form gets the tx client.
+      $transaction: jest.fn((arg: unknown) =>
+        Array.isArray(arg)
+          ? Promise.all(arg)
+          : (arg as (client: unknown) => unknown)(tx),
+      ),
       pov: {
         findUnique: jest.fn().mockResolvedValue(pov()),
         findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
         groupBy: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest
@@ -144,6 +155,7 @@ describe('PovService', () => {
     battleSessions = {
       findById: jest.fn().mockResolvedValue(session()),
       readStartedSessions: jest.fn().mockResolvedValue([]),
+      readStartedPage: jest.fn().mockResolvedValue({ items: [], total: 0 }),
     };
     characters = {
       findById: jest.fn((id: string) =>
@@ -354,44 +366,74 @@ describe('PovService', () => {
   });
 
   describe('listDays', () => {
+    const FIRST_PAGE = {
+      page: 1,
+      pageSize: 10,
+      q: '',
+      kind: 'all',
+      hasPov: false,
+    } as const;
     const DAYS = [
       scheduled('gw-2026-12-07', '2026-12-13T20:00', { isGuildWar: true }),
       scheduled('scrim-1', '2026-12-10T20:30', { opponent: 'Bang ABC' }),
     ];
 
     beforeEach(() => {
-      battleSessions.readStartedSessions.mockResolvedValue(DAYS);
+      battleSessions.readStartedPage.mockResolvedValue({
+        items: DAYS,
+        total: 12,
+      });
       prisma.pov.groupBy.mockResolvedValue([
         { battleSessionId: 'gw-2026-12-07', _count: { _all: 4 } },
       ]);
     });
 
-    it('liệt kê mọi ngày đã bắt đầu, mới nhất ở trên, kèm số POV', async () => {
-      await expect(service.listDays(MEMBER)).resolves.toEqual([
-        {
-          sessionId: 'gw-2026-12-07',
-          label: 'GW 13/12',
-          dateTime: vn('2026-12-13T20:00').toISOString(),
-          isGuildWar: true,
-          opponent: null,
-          matchCount: 2,
-          povCount: 4,
-        },
-        {
-          sessionId: 'scrim-1',
-          label: 'Scrim 10/12',
-          dateTime: vn('2026-12-10T20:30').toISOString(),
-          isGuildWar: false,
-          opponent: 'Bang ABC',
-          matchCount: 2,
-          povCount: 0,
-        },
-      ]);
-      expect(battleSessions.readStartedSessions).toHaveBeenCalledWith(null);
+    it('trả một trang ngày đã bắt đầu, mới nhất ở trên, kèm số POV và tổng', async () => {
+      await expect(service.listDays(MEMBER, FIRST_PAGE)).resolves.toEqual({
+        items: [
+          {
+            sessionId: 'gw-2026-12-07',
+            label: 'GW 13/12',
+            dateTime: vn('2026-12-13T20:00').toISOString(),
+            isGuildWar: true,
+            opponent: null,
+            matchCount: 2,
+            povCount: 4,
+          },
+          {
+            sessionId: 'scrim-1',
+            label: 'Scrim 10/12',
+            dateTime: vn('2026-12-10T20:30').toISOString(),
+            isGuildWar: false,
+            opponent: 'Bang ABC',
+            matchCount: 2,
+            povCount: 0,
+          },
+        ],
+        total: 12,
+        page: 1,
+        pageSize: 10,
+      });
     });
 
-    it('thành viên chỉ đếm POV đang hiện và chưa bị ẩn', async () => {
-      await service.listDays(MEMBER);
+    it('đọc đúng trang từ module lịch đánh, chưa lọc gì', async () => {
+      await service.listDays(MEMBER, {
+        ...FIRST_PAGE,
+        page: 3,
+        pageSize: 20,
+      });
+
+      expect(battleSessions.readStartedPage).toHaveBeenCalledWith({
+        skip: 40,
+        take: 20,
+        opponent: null,
+        isGuildWar: null,
+        onlyIds: null,
+      });
+    });
+
+    it('thành viên chỉ đếm POV đang hiện và chưa bị ẩn, chỉ cho ngày của trang', async () => {
+      await service.listDays(MEMBER, FIRST_PAGE);
 
       expect(prisma.pov.groupBy).toHaveBeenCalledWith({
         by: ['battleSessionId'],
@@ -405,7 +447,7 @@ describe('PovService', () => {
     });
 
     it('Admin đếm cả POV đã ẩn', async () => {
-      await service.listDays(ADMIN);
+      await service.listDays(ADMIN, FIRST_PAGE);
 
       expect(prisma.pov.groupBy).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -415,6 +457,79 @@ describe('PovService', () => {
           },
         }),
       );
+    });
+
+    it('q cắt khoảng trắng đã làm ở boundary, truyền nguyên cho lịch đánh làm đối thủ', async () => {
+      await service.listDays(MEMBER, { ...FIRST_PAGE, q: 'abc' });
+
+      expect(battleSessions.readStartedPage).toHaveBeenCalledWith(
+        expect.objectContaining({ opponent: 'abc' }),
+      );
+    });
+
+    it.each([
+      ['all', null],
+      ['gw', true],
+      ['scrim', false],
+    ] as const)('kind %s đọc isGuildWar %s', async (kind, isGuildWar) => {
+      await service.listDays(MEMBER, { ...FIRST_PAGE, kind });
+
+      expect(battleSessions.readStartedPage).toHaveBeenCalledWith(
+        expect.objectContaining({ isGuildWar }),
+      );
+    });
+
+    it('hasPov của thành viên chỉ tính POV đang hiện và chưa ẩn, rồi giới hạn ngày theo id đó', async () => {
+      prisma.pov.groupBy.mockResolvedValueOnce([
+        { battleSessionId: 'gw-2026-12-07' },
+      ]);
+
+      await service.listDays(MEMBER, { ...FIRST_PAGE, hasPov: true });
+
+      expect(prisma.pov.groupBy).toHaveBeenNthCalledWith(1, {
+        by: ['battleSessionId'],
+        where: { removedAt: null, hiddenAt: null },
+      });
+      expect(battleSessions.readStartedPage).toHaveBeenCalledWith(
+        expect.objectContaining({ onlyIds: ['gw-2026-12-07'] }),
+      );
+    });
+
+    it('hasPov của Admin tính cả POV đã ẩn', async () => {
+      prisma.pov.groupBy.mockResolvedValueOnce([
+        { battleSessionId: 'scrim-1' },
+      ]);
+
+      await service.listDays(ADMIN, { ...FIRST_PAGE, hasPov: true });
+
+      expect(prisma.pov.groupBy).toHaveBeenNthCalledWith(1, {
+        by: ['battleSessionId'],
+        where: { removedAt: null },
+      });
+      expect(battleSessions.readStartedPage).toHaveBeenCalledWith(
+        expect.objectContaining({ onlyIds: ['scrim-1'] }),
+      );
+    });
+
+    it('hasPov mà chưa ngày nào có POV truyền danh sách rỗng, không phải không giới hạn', async () => {
+      prisma.pov.groupBy.mockResolvedValueOnce([]);
+
+      await service.listDays(MEMBER, { ...FIRST_PAGE, hasPov: true });
+
+      expect(battleSessions.readStartedPage).toHaveBeenCalledWith(
+        expect.objectContaining({ onlyIds: [] }),
+      );
+    });
+
+    it('trang vượt trang cuối trả không dòng nào kèm tổng thật', async () => {
+      battleSessions.readStartedPage.mockResolvedValue({
+        items: [],
+        total: 12,
+      });
+
+      await expect(
+        service.listDays(MEMBER, { ...FIRST_PAGE, page: 9 }),
+      ).resolves.toEqual({ items: [], total: 12, page: 9, pageSize: 10 });
     });
   });
 
@@ -735,24 +850,76 @@ describe('PovService', () => {
   });
 
   describe('listMine', () => {
-    it('đọc POV đang hiện của người gọi qua mọi ngày, mới nhất ở trên, gồm POV bị ẩn kèm nhãn', async () => {
+    const FIRST_PAGE = { page: 1, pageSize: 10, kind: 'all' } as const;
+    const MINE = { submitterId: 'meo', removedAt: null };
+
+    it('đọc một trang POV đang hiện của người gọi, gồm POV bị ẩn kèm nhãn, kèm tổng', async () => {
       prisma.pov.findMany.mockResolvedValue([
         pov({ id: 'a', hiddenAt: NOW }),
         pov({ id: 'b' }),
       ]);
+      prisma.pov.count.mockResolvedValue(2);
 
-      const rows = await service.listMine(MEMBER);
+      const page = await service.listMine(MEMBER, FIRST_PAGE);
 
-      expect(prisma.pov.findMany).toHaveBeenCalledWith({
-        where: { submitterId: 'meo', removedAt: null },
-        orderBy: { submittedAt: 'desc' },
-        include: expect.anything() as unknown,
-      });
-      expect(rows.map((row) => [row.id, row.label, row.isMine])).toEqual([
+      expect(prisma.pov.count).toHaveBeenCalledWith({ where: MINE });
+      expect(page).toMatchObject({ total: 2, page: 1, pageSize: 10 });
+      expect(page.items.map((row) => [row.id, row.label, row.isMine])).toEqual([
         ['a', 'HIDDEN', true],
         ['b', 'VISIBLE', true],
       ]);
-      expect(rows[0]).not.toHaveProperty('url');
+      expect(page.items[0]).not.toHaveProperty('url');
+    });
+
+    it('cắt trang trong DB, mới nhất ở trên, cùng giờ nộp thì id lớn hơn ở trên', async () => {
+      await service.listMine(MEMBER, {
+        ...FIRST_PAGE,
+        page: 3,
+        pageSize: 20,
+      });
+
+      expect(prisma.pov.findMany).toHaveBeenCalledWith({
+        where: MINE,
+        orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+        skip: 40,
+        take: 20,
+        include: expect.anything() as unknown,
+      });
+    });
+
+    it.each([
+      ['gw', true],
+      ['scrim', false],
+    ] as const)(
+      'kind %s lọc qua ngày đánh của POV cho cả trang lẫn tổng',
+      async (kind, isGuildWar) => {
+        const where = { ...MINE, battleSession: { isGuildWar } };
+
+        await service.listMine(MEMBER, { ...FIRST_PAGE, kind });
+
+        expect(prisma.pov.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({ where }),
+        );
+        expect(prisma.pov.count).toHaveBeenCalledWith({ where });
+      },
+    );
+
+    it('đọc trang và tổng trong cùng một transaction', async () => {
+      await service.listMine(MEMBER, FIRST_PAGE);
+
+      expect(prisma.$transaction).toHaveBeenCalledWith([
+        expect.anything(),
+        expect.anything(),
+      ]);
+    });
+
+    it('trang vượt trang cuối trả không dòng nào kèm tổng thật', async () => {
+      prisma.pov.findMany.mockResolvedValue([]);
+      prisma.pov.count.mockResolvedValue(11);
+
+      await expect(
+        service.listMine(MEMBER, { ...FIRST_PAGE, page: 9 }),
+      ).resolves.toEqual({ items: [], total: 11, page: 9, pageSize: 10 });
     });
   });
 
