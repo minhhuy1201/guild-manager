@@ -41,7 +41,9 @@ export function PovDaysList() {
       />
       <QueryBoundary state={state} skeleton={<Skeleton className="h-16 w-full" />}>
         <div className="flex flex-col gap-4">
-          {items.length === 0 ? (
+          {items.length === 0 && days.isPastEnd ? (
+            <Skeleton className="h-16 w-full" />
+          ) : items.length === 0 ? (
             <EmptyState message={emptyMessage} icon={<Video className="size-6" />} />
           ) : (
             <ul className="flex flex-col gap-3">

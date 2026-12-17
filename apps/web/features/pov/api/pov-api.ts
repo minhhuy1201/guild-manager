@@ -19,7 +19,7 @@ import {
 import { authHeader } from "@/features/auth/server";
 import { type ActionResult, toActionResult } from "@/lib/action-result";
 import { apiFetch } from "@/lib/api-client";
-import { writePagedQuery } from "@/lib/paged-query";
+import { pagedHref } from "@/lib/paged-query";
 
 /**
  * Get one page of the battle days that have started, newest first, with how many POVs the caller
@@ -28,10 +28,8 @@ import { writePagedQuery } from "@/lib/paged-query";
  * @returns The page of days, with their total
  */
 export async function fetchPovDays(query: PovDaysQuery): Promise<ActionResult<PovDaysPage>> {
-  const search = writePagedQuery(povDaysQuerySchema, query, new URLSearchParams()).toString();
-
   return toActionResult(async () =>
-    apiFetch<PovDaysPage>(search ? `/povs/days?${search}` : "/povs/days", {
+    apiFetch<PovDaysPage>(pagedHref("/povs/days", povDaysQuerySchema, query), {
       headers: await authHeader(),
     })
   );
@@ -99,10 +97,8 @@ export async function openPov(id: string): Promise<ActionResult<PovOpenResult>> 
  * @returns The page of POVs, without links (an Admin-hidden one carries its label), with their total
  */
 export async function fetchMyPovs(query: PovMineQuery): Promise<ActionResult<PovMinePage>> {
-  const search = writePagedQuery(povMineQuerySchema, query, new URLSearchParams()).toString();
-
   return toActionResult(async () =>
-    apiFetch<PovMinePage>(search ? `/povs/mine?${search}` : "/povs/mine", {
+    apiFetch<PovMinePage>(pagedHref("/povs/mine", povMineQuerySchema, query), {
       headers: await authHeader(),
     })
   );

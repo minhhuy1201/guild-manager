@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pageQuerySchema, povDaysQuerySchema } from "@guild/shared/schemas";
 
-import { isPagedQueryFiltered, readPagedQuery, writePagedQuery } from "../paged-query";
+import { isPagedQueryFiltered, pagedHref, readPagedQuery, writePagedQuery } from "../paged-query";
 
 describe("readPagedQuery", () => {
   it("gives every default for a bare address", () => {
@@ -129,4 +129,18 @@ describe("isPagedQueryFiltered", () => {
       expect(isPagedQueryFiltered(povDaysQuerySchema, { ...BARE, ...patch })).toBe(true);
     }
   );
+});
+
+describe("pagedHref", () => {
+  const defaults = readPagedQuery(pageQuerySchema, new URLSearchParams());
+
+  it("is the bare path for the default view", () => {
+    expect(pagedHref("/pov", pageQuerySchema, defaults)).toBe("/pov");
+  });
+
+  it("adds the search string and keeps a parameter the list does not own", () => {
+    expect(
+      pagedHref("/pov", pageQuerySchema, { ...defaults, page: 2 }, new URLSearchParams("view=mine"))
+    ).toBe("/pov?view=mine&page=2");
+  });
 });

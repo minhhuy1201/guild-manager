@@ -119,6 +119,24 @@ describe("PovDaysList", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/pov?page=3", { scroll: false }));
   });
 
+  it("shows no empty message while it moves off a page past the last one", async () => {
+    navigation.search = "page=9";
+    fetchPovDays.mockResolvedValue(answer([], 25, 9));
+
+    renderList();
+
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(screen.queryByText("Chưa có ngày đánh nào bắt đầu.")).toBeNull();
+  });
+
+  it("stops the search box at the longest search the server takes", async () => {
+    fetchPovDays.mockResolvedValue(answer([DAY]));
+
+    renderList();
+
+    expect((await screen.findByLabelText("Đối thủ")).getAttribute("maxlength")).toBe("100");
+  });
+
   describe("filters", () => {
     it("asks the server for the filters in the address, a wrong value at its default", async () => {
       navigation.search = "q=R%E1%BB%93ng&kind=both&hasPov=true";

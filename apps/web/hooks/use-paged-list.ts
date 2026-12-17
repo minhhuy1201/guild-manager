@@ -13,9 +13,9 @@ import type { PageQuery, Paged } from "@guild/shared/schemas";
 import {
   defaultFilters,
   isPagedQueryFiltered,
+  pagedHref,
   type PagedQuerySchema,
   readPagedQuery,
-  writePagedQuery,
 } from "@/lib/paged-query";
 
 /** What `TablePaginationBar` takes from a paged list, minus its labels. */
@@ -40,6 +40,8 @@ export interface PagedList<TQuery extends PageQuery, TItem> {
   clearFilters: () => void;
   /** Whether any filter differs from its default. */
   isFiltered: boolean;
+  /** An empty page while rows exist: a stale link or a deleted last row, about to move to the last page. */
+  isPastEnd: boolean;
   /** Spread into `TablePaginationBar`. */
   pagination: PagedListPagination;
   /** The page; the previous one stays as placeholder while the next loads. */
@@ -84,9 +86,7 @@ export function usePagedList<TQuery extends PageQuery, TItem>({
    * @returns The path with its search string; the bare path for the default view
    */
   function hrefOf(next: TQuery): string {
-    const search = writePagedQuery(schema, next, new URLSearchParams(searchParams)).toString();
-
-    return search ? `${pathname}?${search}` : pathname;
+    return pagedHref(pathname, schema, next, new URLSearchParams(searchParams));
   }
 
   /**
@@ -116,6 +116,7 @@ export function usePagedList<TQuery extends PageQuery, TItem>({
     setFilters: (patch) => replaceQuery({ ...query, ...patch, page: 1 }),
     clearFilters: () => replaceQuery({ ...query, ...defaultFilters(schema), page: 1 }),
     isFiltered: isPagedQueryFiltered(schema, query),
+    isPastEnd: result.data !== undefined && result.data.items.length === 0 && result.data.total > 0,
     pagination: {
       page: query.page,
       pageCount,

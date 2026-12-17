@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
-import type { PovDaysQuery } from "@guild/shared/schemas";
+import { POV_SEARCH_MAX_LENGTH, type PovDaysQuery } from "@guild/shared/schemas";
 
 import { FilterClearButton } from "@/components/shared/filter-clear-button";
 import { Input } from "@/components/ui/input";
@@ -82,6 +82,7 @@ export function PovDayFilters({ value, onChange, onClear, isFiltered }: PovDayFi
             ref={searchRef}
             value={text}
             onChange={(event) => setText(event.target.value)}
+            maxLength={POV_SEARCH_MAX_LENGTH}
             placeholder="Tên bang đối thủ..."
             // Held whether or not the X is there, so the first letter does not reflow the box.
             className="pr-10 pl-9"

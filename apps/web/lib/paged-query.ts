@@ -108,3 +108,22 @@ export function writePagedQuery<TQuery extends object>(
 
   return params;
 }
+
+/**
+ * A path with a list's query as its search string.
+ * @param path - The path, without a search string
+ * @param schema - The list's query schema
+ * @param query - The query to write
+ * @param base - The search params to keep; defaults to none
+ * @returns The path, with `?` and the search string unless the query is the default view
+ */
+export function pagedHref<TQuery extends object>(
+  path: string,
+  schema: PagedQuerySchema<TQuery>,
+  query: TQuery,
+  base: URLSearchParams = new URLSearchParams()
+): string {
+  const search = writePagedQuery(schema, query, base).toString();
+
+  return search ? `${path}?${search}` : path;
+}

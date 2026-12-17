@@ -44,7 +44,9 @@ export function PovMineList() {
       />
       <QueryBoundary state={state} skeleton={<Skeleton className="h-16 w-full" />}>
         <div className="flex flex-col gap-4">
-          {povs.length === 0 ? (
+          {povs.length === 0 && mine.isPastEnd ? (
+            <Skeleton className="h-16 w-full" />
+          ) : povs.length === 0 ? (
             <EmptyState message={emptyMessage} icon={<Video className="size-6" />} />
           ) : (
             <ul className="flex flex-col gap-3">
