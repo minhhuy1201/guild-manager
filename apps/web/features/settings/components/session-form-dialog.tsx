@@ -169,7 +169,7 @@ function SessionForm({ session, onDone }: SessionFormProps) {
       willDropFormation(session, matchCount) &&
       !(await askToDropFormation())
     ) {
-      throw new Error("Chưa lưu — bạn đã huỷ việc hạ số trận.");
+      throw new Error("Chưa lưu - bạn đã huỷ việc hạ số trận.");
     }
 
     if (!session) {
@@ -198,7 +198,7 @@ function SessionForm({ session, onDone }: SessionFormProps) {
       <MutationForm
       title={session ? "Sửa ngày đánh" : "Thêm trận scrim"}
       submitLabel="Lưu"
-      pendingLabel="Đang lưu…"
+      pendingLabel="Đang lưu..."
       submitIcon={<Save />}
       fallbackError="Không lưu được thay đổi."
       successMessage={

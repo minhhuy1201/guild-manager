@@ -36,7 +36,7 @@ export function DeleteMemberDialog({
       // because `title` is a required string while `member` is nullable.
       title={member ? `Xoá ${member.name}?` : ""}
       submitLabel="Xoá thành viên"
-      pendingLabel="Đang xoá…"
+      pendingLabel="Đang xoá..."
       fallbackError="Không xoá được thành viên này."
       successMessage={member ? `Đã xoá ${member.name}.` : null}
       run={async () => {
@@ -46,7 +46,7 @@ export function DeleteMemberDialog({
     >
       <div className="text-sm">
         Toàn bộ lịch sử điểm danh của thành viên này sẽ mất theo, kể cả tuần cũ
-        — không khôi phục được. Các ô đội hình đã xếp chỉ bị bỏ trống, ghi chú
+        - không khôi phục được. Các ô đội hình đã xếp chỉ bị bỏ trống, ghi chú
         trên ô vẫn còn.
       </div>
     </ConfirmDeleteDialog>

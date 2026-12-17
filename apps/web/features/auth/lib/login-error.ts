@@ -17,7 +17,7 @@ const MESSAGES: Record<string, string> = {
   [WEB_AUTH_ERROR.notGranted]:
     "Trang đó cần quyền bạn chưa được cấp. Nếu bạn vừa bị đổi quyền, hãy liên hệ ADMIN.",
   [WEB_AUTH_ERROR.sessionInvalid]:
-    "Phiên đăng nhập không hợp lệ. Hãy đăng nhập lại — nếu vẫn không vào được, cấu hình máy chủ có thể đang sai, hãy báo ADMIN.",
+    "Phiên đăng nhập không hợp lệ. Hãy đăng nhập lại - nếu vẫn không vào được, cấu hình máy chủ có thể đang sai, hãy báo ADMIN.",
 };
 
 /**

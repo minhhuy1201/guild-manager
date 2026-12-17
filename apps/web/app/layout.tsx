@@ -26,7 +26,7 @@ const playfairDisplay = Playfair_Display({
 
 export const metadata: Metadata = {
   title: "Mèo Mập Giang Hồ",
-  description: "Điểm danh bang hội — Mèo Mập Giang Hồ",
+  description: "Điểm danh bang hội - Mèo Mập Giang Hồ",
 };
 
 // `viewportFit: "cover"` makes iOS report the home indicator's height through
@@ -50,6 +50,12 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <Providers>
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-inner focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:text-primary-foreground"
+          >
+            Bỏ qua tới nội dung
+          </a>
           <SiteHeader />
           {/* Only a navigation the user chose (a link with `transitionTypes={PAGE_NAV_TRANSITION}`)
               cross-fades the content; the header, outside this boundary, stays put. Refreshes, tab
@@ -61,6 +67,7 @@ export default function RootLayout({
             update={{ "page-nav": "page-fade", default: "none" }}
           >
             <main
+              id="main"
               className={`mx-auto flex w-full ${APP_SHELL_WIDTH} flex-col gap-6 px-4 pt-8 pb-12 sm:px-6`}
             >
               {children}

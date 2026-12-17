@@ -34,7 +34,7 @@ export function PovDeleteDialog({ povId, name, onClose, onDeleted }: PovDeleteDi
       }}
       title="Xoá POV này?"
       submitLabel="Xoá POV"
-      pendingLabel="Đang xoá…"
+      pendingLabel="Đang xoá..."
       fallbackError="Không xoá được POV, thử lại giúp mình."
       successMessage="Đã xoá POV."
       run={async () => {

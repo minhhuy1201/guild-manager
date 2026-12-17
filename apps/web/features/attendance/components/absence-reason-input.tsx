@@ -7,16 +7,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 /**
- * Placeholder of the reason field. It names the key rather than describing the field, because the
- * field is the only control on this screen that a click on an answer does not save.
+ * Placeholder of the reason field. It names no key: a phone has no Enter to name, and the unsaved
+ * line below says how to keep the text once there is some.
  */
-const REASON_PLACEHOLDER = "Lý do vắng - Enter để lưu";
+const REASON_PLACEHOLDER = "Lý do vắng";
 
 /**
  * The line under a field that differs from what is stored: it says the text is not kept yet, and how
  * to keep it. Visible text, not a tooltip or a `title`: members answer on a phone, which has neither.
  */
 const UNSAVED_HINT = "Chưa lưu. Bấm Enter hoặc Lưu để lưu, Esc để huỷ.";
+
+const UNSAVED_HINT_TOUCH = "Chưa lưu. Bấm Lưu để lưu.";
 
 interface AbsenceReasonInputProps {
   /** Reason already stored for this session - "" when none was given */
@@ -88,7 +90,10 @@ export function AbsenceReasonInput({
         ) : null}
       </div>
       {isUnsaved ? (
-        <span className="text-xs text-muted-foreground">{UNSAVED_HINT}</span>
+        <span className="text-xs text-muted-foreground">
+          <span className="pointer-coarse:hidden">{UNSAVED_HINT}</span>
+          <span className="hidden pointer-coarse:inline">{UNSAVED_HINT_TOUCH}</span>
+        </span>
       ) : null}
     </div>
   );

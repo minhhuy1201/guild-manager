@@ -58,8 +58,8 @@ export function StageTab({
         <ClockFace />
         {/* The number is what an admin counts stages by; the face only makes the strip read as a
             timeline, and past twelve o'clock the faces repeat. It is `aria-hidden` because the
-            tab's accessible name is the stage's own name — "1 Giai đoạn 1" only stutters. */}
-        <span aria-hidden className="text-[10px] tabular-nums">
+            tab's accessible name is the stage's own name - "1 Giai đoạn 1" only stutters. */}
+        <span aria-hidden className="text-xs tabular-nums">
           {position}
         </span>
         <span className="sr-only">{stage.name}</span>

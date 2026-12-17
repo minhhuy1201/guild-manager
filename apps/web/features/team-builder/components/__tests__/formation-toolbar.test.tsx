@@ -50,20 +50,20 @@ describe("FormationToolbar — nút copy đội hình", () => {
   it("nói rõ ngày nguồn trên nhãn nút", () => {
     renderToolbar();
 
-    expect(copyButton(/Copy từ Thứ 7 · Bang Chiến/).disabled).toBe(false);
+    expect(copyButton(/Sao chép từ Thứ 7 · Bang Chiến/).disabled).toBe(false);
   });
 
   it("không có nguồn thì nút bị khoá và về nhãn chung", () => {
     renderToolbar({ copySourceLabel: null, canCopy: false });
 
-    expect(copyButton(/Copy đội hình/).disabled).toBe(true);
+    expect(copyButton(/Sao chép đội hình/).disabled).toBe(true);
   });
 
   it("bấm nút thì gọi onCopy", () => {
     const onCopy = vi.fn();
     renderToolbar({ onCopy });
 
-    fireEvent.click(copyButton(/Copy từ/));
+    fireEvent.click(copyButton(/Sao chép từ/));
 
     expect(onCopy).toHaveBeenCalledOnce();
   });
@@ -71,7 +71,7 @@ describe("FormationToolbar — nút copy đội hình", () => {
   it("đang lưu thì không copy được", () => {
     renderToolbar({ saving: true });
 
-    expect(copyButton(/Copy từ/).disabled).toBe(true);
+    expect(copyButton(/Sao chép từ/).disabled).toBe(true);
   });
 
   it("ngày đã đánh xong thì không có nút nào", () => {
@@ -124,23 +124,22 @@ describe("FormationToolbar — nút gửi Discord", () => {
 // A phone has no hover to open a tooltip, and the full copy label takes up nearly the whole
 // screen.
 describe("FormationToolbar - dùng được bằng tay trên điện thoại", () => {
-  it("còn thay đổi chưa lưu thì dòng 'Lưu trước khi gửi' hiện bằng chữ", () => {
+  it("còn thay đổi chưa lưu thì dòng nhắc lưu hiện bằng chữ", () => {
     renderToolbar({ dirty: true });
 
-    expect(screen.getByText("Lưu trước khi gửi")).toBeTruthy();
+    expect(screen.getByText("Lưu trước khi gửi Discord.")).toBeTruthy();
   });
 
-  // Focus and reading order follow the DOM, so the hint must not trail the buttons it explains
-  // on screen while sitting first or last in the markup.
-  it("dòng nhắc lưu đứng ngay trước các nút, cùng hàng với chúng", () => {
+  // The hint explains the buttons, so it sits right under them and follows them in the DOM.
+  it("dòng nhắc lưu đứng ngay dưới các nút", () => {
     renderToolbar({ dirty: true });
 
-    const hint = screen.getByText("Lưu trước khi gửi");
+    const hint = screen.getByText("Lưu trước khi gửi Discord.");
     const buttons = screen.getAllByRole("button");
 
-    expect(hint.parentElement).toBe(buttons[0].parentElement);
+    expect(hint.parentElement).toBe(buttons[0].parentElement?.parentElement);
     expect(
-      hint.compareDocumentPosition(buttons[0]) &
+      buttons[0].compareDocumentPosition(hint) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
@@ -148,21 +147,21 @@ describe("FormationToolbar - dùng được bằng tay trên điện thoại", (
   it("đã lưu hết thì không có dòng nhắc lưu", () => {
     renderToolbar();
 
-    expect(screen.queryByText("Lưu trước khi gửi")).toBeNull();
+    expect(screen.queryByText("Lưu trước khi gửi Discord.")).toBeNull();
   });
 
   it("nút copy có tên truy cập đầy đủ, dưới sm hiện chữ ngắn", () => {
     renderToolbar();
 
     const button = screen.getByRole("button", {
-      name: "Copy từ Thứ 7 · Bang Chiến",
+      name: "Sao chép từ Thứ 7 · Bang Chiến",
     });
 
-    expect(within(button).getByText("Copy đội hình").className).toContain(
+    expect(within(button).getByText("Sao chép đội hình").className).toContain(
       "sm:hidden"
     );
     expect(
-      within(button).getByText("Copy từ Thứ 7 · Bang Chiến").className
+      within(button).getByText("Sao chép từ Thứ 7 · Bang Chiến").className
     ).toContain("max-sm:hidden");
   });
 });

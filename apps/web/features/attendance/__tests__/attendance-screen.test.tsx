@@ -36,13 +36,13 @@ describe("AttendanceScreen", () => {
 
   // The week schedule folded into the personal card and the filters into the table's card: the page
   // is down to two blocks.
-  it("mục xin nghỉ, rồi thẻ tuần của bạn, rồi card bảng, không còn thẻ lọc riêng", () => {
+  it("thẻ tuần của bạn, rồi mục xin nghỉ, rồi card bảng, không còn thẻ lọc riêng", () => {
     const { container } = render(<AttendanceScreen actor={{ role: GuildRole.MEMBER }} />);
     const order = [...container.querySelectorAll("[data-testid]")].map(
       (node) => node.getAttribute("data-testid")
     );
 
-    expect(order).toEqual(["leave", "member-card", "grid"]);
+    expect(order).toEqual(["member-card", "leave", "grid"]);
   });
 
   it("admin cũng thấy thẻ cá nhân, và lưới cho sửa được", () => {

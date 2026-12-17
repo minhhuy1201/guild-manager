@@ -85,7 +85,7 @@ export function ManualAnnouncementPanel({
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={copy}>
           <Copy />
-          Copy nội dung
+          Sao chép nội dung
         </Button>
         {failed.images.map((_, index) => (
           <Button key={index} variant="outline" onClick={() => download(index)}>

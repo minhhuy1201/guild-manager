@@ -241,17 +241,17 @@ describe("MemberAttendanceCard", () => {
   it("ngày chưa trả lời viền vàng hổ phách — chưa phải thành công cũng chưa phải từ chối", () => {
     render(<MemberAttendanceCard />);
 
-    expect(tileOf("sess-1").className).toContain("border-amber-500");
-    expect(tileOf("sess-1").className).toContain("bg-amber-500/5");
+    expect(tileOf("sess-1").className).toContain("border-pending");
+    expect(tileOf("sess-1").className).toContain("bg-pending/5");
   });
 
-  it('ngày đã trả lời "Có" chuyển sang tông emerald', () => {
+  it('ngày đã trả lời "Có" chuyển sang tông success', () => {
     records = makeRecords("sess-1", true);
 
     render(<MemberAttendanceCard />);
 
-    expect(tileOf("sess-1").className).toContain("border-emerald-500");
-    expect(tileOf("sess-1").className).not.toContain("amber");
+    expect(tileOf("sess-1").className).toContain("border-success");
+    expect(tileOf("sess-1").className).not.toContain("pending");
   });
 
   it('ngày đã trả lời "Không" là một câu trả lời thật, không còn là ngày chờ', () => {
@@ -260,7 +260,7 @@ describe("MemberAttendanceCard", () => {
     render(<MemberAttendanceCard />);
 
     expect(tileOf("sess-1").className).toContain("border-destructive");
-    expect(tileOf("sess-1").className).not.toContain("amber");
+    expect(tileOf("sess-1").className).not.toContain("pending");
   });
 
   it("câu trả lời đang giữ được đánh dấu aria-pressed", () => {
@@ -421,13 +421,13 @@ describe("MemberAttendanceCard", () => {
   });
 
   // A phone has no hover, so how to save has to be in visible text, not in a tooltip or a title.
-  it("ô lý do nói rõ bấm Enter để lưu ở placeholder, không dựa vào tooltip hay title", () => {
+  it("ô lý do có placeholder ngắn, không dựa vào tooltip hay title", () => {
     records = makeRecords("sess-1", false);
 
     render(<MemberAttendanceCard />);
 
     const input = screen.getByLabelText("Lý do vắng") as HTMLInputElement;
-    expect(input.placeholder).toBe("Lý do vắng - Enter để lưu");
+    expect(input.placeholder).toBe("Lý do vắng");
     expect(input.getAttribute("title")).toBeNull();
   });
 
@@ -572,6 +572,24 @@ describe("MemberAttendanceCard", () => {
 
     expect(screen.queryByLabelText("Lý do vắng")).toBeNull();
     expect(screen.getByText("Lý do: Bận đi công tác")).toBeTruthy();
+  });
+
+  it("ngày đã khoá vẫn nói bằng chữ bạn đã chọn gì, không chỉ bằng màu viền", () => {
+    sessions = [makeSession("sess-1", { isAttendanceClosed: true })];
+    records = makeRecords("sess-1", true);
+
+    render(<MemberAttendanceCard />);
+
+    expect(screen.getByText("Bạn đã chọn Có")).toBeTruthy();
+  });
+
+  it("ngày đã khoá mà chưa trả lời thì nói chưa trả lời và đã khoá", () => {
+    sessions = [makeSession("sess-1", { isAttendanceClosed: true })];
+    records = {};
+
+    render(<MemberAttendanceCard />);
+
+    expect(screen.getByText("Chưa trả lời - đã khoá")).toBeTruthy();
   });
 });
 

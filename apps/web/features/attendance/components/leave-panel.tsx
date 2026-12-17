@@ -93,7 +93,7 @@ export function LeavePanel() {
                     size="sm"
                     onClick={() => setCancelling(leave)}
                   >
-                    Hủy
+                    Huỷ
                   </Button>
                 </TableCell>
               </TableRow>

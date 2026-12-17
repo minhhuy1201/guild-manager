@@ -157,7 +157,7 @@ export function StageBar({
         title={removing ? `Xoá ${removing.name}?` : ""}
         description="Mọi phần tử trên giai đoạn này mất theo, và không hoàn tác được."
         submitLabel="Xoá"
-        pendingLabel="Đang xoá…"
+        pendingLabel="Đang xoá..."
         fallbackError="Không xoá được giai đoạn này."
         // The removal only edits the unsaved drawing; the save of the drawing is what gets a toast.
         successMessage={null}

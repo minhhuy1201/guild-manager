@@ -151,7 +151,7 @@ export function AttendanceLogTable() {
                 </TableCell>
                 {/* A 255-character sentence would stretch the table, so the cell is capped at two
                     lines and a tap opens the whole reason. */}
-                <TableCell className="max-w-56 text-muted-foreground">
+                <TableCell className="max-w-56 text-muted-foreground max-sm:max-w-36">
                   {record.reason ? (
                     <AbsenceReasonText reason={record.reason} />
                   ) : (

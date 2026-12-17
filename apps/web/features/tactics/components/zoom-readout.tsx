@@ -46,7 +46,7 @@ export function ZoomReadout({ zoom, onStep, onReset }: ZoomReadoutProps) {
       >
         <Minus />
       </Button>
-      <span className="min-w-10 text-center text-[11px] tabular-nums">
+      <span className="min-w-10 text-center text-xs tabular-nums">
         {zoomLabel(zoom)}
       </span>
       <Button
@@ -84,7 +84,7 @@ export function ZoomReadout({ zoom, onStep, onReset }: ZoomReadoutProps) {
         variant="ghost"
         aria-label="Đặt lại zoom 100%"
         title="Đặt lại zoom 100%"
-        className="gap-1 px-1.5 text-[11px] tabular-nums"
+        className="gap-1 px-1.5 text-xs tabular-nums"
         onClick={onReset}
       >
         <RotateCcw />

@@ -23,16 +23,16 @@ import { getSessionSubtitle, joinSessionMeta } from "../lib/session-subtitle";
 
 /**
  * The three answers, in the order they stack from the left, with the tones §6 of
- * `docs/frontend.md` already gives them on the member card: emerald for "Có", destructive for
- * "Không", amber for a day still waiting for an answer.
+ * `docs/frontend.md` already gives them on the member card: success green for "Có", destructive for
+ * "Không", pending amber for a day still waiting for an answer.
  *
  * Full-strength fills, not the tile's `/5`: a bar is a thin band on a card rather than a whole
  * surface, and at 16px tall a fifth of a tone is indistinguishable from the card behind it.
  */
 const CHART_CONFIG = {
-  co: { label: "Có", color: "var(--color-emerald-500)" },
+  co: { label: "Có", color: "var(--color-success)" },
   khong: { label: "Không", color: "var(--color-destructive)" },
-  chuaTraLoi: { label: "Chưa điểm danh", color: "var(--color-amber-500)" },
+  chuaTraLoi: { label: "Chưa điểm danh", color: "var(--color-pending)" },
 } satisfies ChartConfig;
 
 /** Thickness of one class's bar, and the corner radius of a stacked segment. */

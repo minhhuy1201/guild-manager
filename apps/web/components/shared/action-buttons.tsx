@@ -5,6 +5,11 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -125,7 +130,7 @@ export function RowActionButton({
       variant={variant}
       size="icon-sm"
       disabled={disabled}
-      className={className}
+      className={cn(isExplained && "pointer-events-none", className)}
       onClick={onClick}
     >
       {icon}
@@ -133,18 +138,23 @@ export function RowActionButton({
     </Button>
   );
 
+  if (isExplained) {
+    // A disabled button takes no pointer events, so the popover hangs on a focusable wrapper: a
+    // tap or a keyboard press on it opens the reason, which a tooltip could not offer on a phone.
+    return (
+      <Popover>
+        <PopoverTrigger nativeButton={false} render={<span className="inline-flex" />}>
+          {button}
+        </PopoverTrigger>
+        <PopoverContent className="w-auto max-w-64">{disabledReason}</PopoverContent>
+      </Popover>
+    );
+  }
+
   return (
     <Tooltip>
-      {isExplained ? (
-        // A disabled button gets no pointer events, so the tooltip hangs on a focusable wrapper: its
-        // tab stop is what lets a keyboard user read why the button is disabled.
-        <TooltipTrigger render={<span tabIndex={0} /* NOSONAR */ className="inline-flex" />}>
-          {button}
-        </TooltipTrigger>
-      ) : (
-        <TooltipTrigger render={button} />
-      )}
-      <TooltipContent>{isExplained ? disabledReason : label}</TooltipContent>
+      <TooltipTrigger render={button} />
+      <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );
 }

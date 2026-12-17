@@ -100,16 +100,15 @@ describe("MemberRow - quyền của người xem", () => {
     expect(screen.queryByRole("button", { name: `Xoá ${MEMBER.name}` })).toBeNull();
   });
 
-  it("hàng chỉ xem: không có nút nào, có dấu khoá nói rõ vì sao", () => {
+  it("hàng chỉ xem: không có nút sửa/xoá, chỉ có dấu khoá bấm được để đọc vì sao", () => {
     renderRow({ ...MEMBER, role: GuildRole.ADMIN }, false, {
       canEdit: false,
       canDelete: false,
     });
 
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
-    expect(
-      screen.getByText("Chỉ ADMIN sửa được hàng của Quản lý và ADMIN")
-    ).not.toBeNull();
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].textContent).toBe("Chỉ ADMIN sửa được hàng của Quản lý và ADMIN");
   });
 
   it("hàng chỉ xem vẫn hiện đủ thông tin, kể cả badge vai", () => {

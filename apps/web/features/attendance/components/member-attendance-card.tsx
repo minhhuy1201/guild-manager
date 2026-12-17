@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, History, Lock, Swords, X } from "lucide-react";
+import { Check, Clock, History, Lock, Swords, X } from "lucide-react";
 import { attendanceLabel } from "@guild/shared/enums";
 import type { AttendanceRecord, BattleSession } from "@guild/shared/schemas";
 
@@ -82,9 +82,9 @@ const NO_CHARACTER_MESSAGE =
  * answer for (no character linked) has no answer to show, so it takes the tint instead.
  */
 const TILE_TONE = {
-  co: "border-emerald-500 bg-emerald-500/5",
+  co: "border-success bg-success/5",
   khong: "border-destructive bg-destructive/5",
-  chuaTraLoi: "border-amber-500 bg-amber-500/5",
+  chuaTraLoi: "border-pending bg-pending/5",
 } as const;
 
 /** The mutation's current variables - which session and which answer are being written. */
@@ -299,13 +299,17 @@ function WeekSummary({ unanswered }: WeekSummaryProps) {
   }
 
   if (unanswered === 0) {
-    return <p className="text-sm">Bạn đã điểm danh đủ tuần này.</p>;
+    return (
+      <p className="flex items-center gap-1.5 text-base font-semibold text-success">
+        <Check className="size-4" aria-hidden />
+        Bạn đã điểm danh đủ tuần này.
+      </p>
+    );
   }
 
   return (
-    <p className="text-sm">
-      Bạn còn <strong className="font-semibold">{unanswered} trận</strong> chưa
-      điểm danh.
+    <p className="text-base font-semibold">
+      Bạn còn {unanswered} trận chưa điểm danh.
     </p>
   );
 }
@@ -399,7 +403,7 @@ function DayTile({
                 Đã đánh
               </StatusBadge>
             ) : isLocked ? (
-              <StatusBadge tone="danger">
+              <StatusBadge tone="muted">
                 <Lock className="size-3.5" />
                 Đã khoá
               </StatusBadge>
@@ -417,11 +421,14 @@ function DayTile({
         {canAnswer ? (
           <div className="mt-auto grid grid-cols-2 gap-2 @xl/tile:mt-0 @xl/tile:w-96 @xl/tile:shrink-0">
             {isLocked ? (
-              savedReason !== "" && (
-                <span className="col-span-2 text-center text-sm text-muted-foreground italic">
-                  Lý do: {savedReason}
-                </span>
-              )
+              <>
+                <LockedAnswer current={current} />
+                {savedReason !== "" && (
+                  <span className="col-span-2 text-center text-sm text-muted-foreground italic">
+                    Lý do: {savedReason}
+                  </span>
+                )}
+              </>
             ) : (
               <>
                 {CHOICES.map((isPresent) => (
@@ -459,6 +466,39 @@ function DayTile({
         ) : null}
       </div>
     </div>
+  );
+}
+
+interface LockedAnswerProps {
+  /** The recorded answer: `null` when none was given before the lock */
+  current: boolean | null;
+}
+
+/**
+ * What a locked day says about the member's own answer, in words and a mark: once the buttons are
+ * gone the tile's border colour would be the only thing left, and colour alone is not a message.
+ * @param current - The recorded answer, `null` when there is none
+ * @returns The line naming the answer
+ */
+function LockedAnswer({ current }: LockedAnswerProps) {
+  return (
+    <p className="col-span-2 flex items-center justify-center gap-2 text-sm font-medium">
+      {current === null ? (
+        <>
+          <UnansweredIcon className="size-5" />
+          Chưa trả lời - đã khoá
+        </>
+      ) : (
+        <>
+          <AttendanceStatusIcon
+            isPresent={current}
+            source="answer"
+            className="size-5"
+          />
+          Bạn đã chọn {current ? "Có" : "Không"}
+        </>
+      )}
+    </p>
   );
 }
 
@@ -505,7 +545,7 @@ function FoughtAnswers({ battles, recordMap, characterId }: FoughtAnswersProps) 
  * cells already show (frontend.md §6), so both screens read as one app.
  */
 const SELECTED_CLASS = {
-  co: "border-transparent bg-emerald-500 text-white hover:bg-emerald-500/90 dark:bg-emerald-600",
+  co: "border-transparent bg-success text-success-foreground hover:bg-success/90",
   khong: "border-transparent bg-destructive text-white hover:bg-destructive/90",
 } as const;
 

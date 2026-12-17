@@ -195,14 +195,16 @@ export function FormationGrid({
   return (
     <div className="relative">
       <div className="flex flex-col gap-3">
-        {isFocus ? null : (
+        {/* The screen's session tab above already names this battle, so only the capture, which has
+            no tab, carries the banner. */}
+        {isCapture ? (
           <FormationBanner
             title={bannerTitle}
             isGuildWar={isGuildWar}
             locked={locked}
-            size={isCapture ? "tall" : "compact"}
+            size="tall"
           />
-        )}
+        ) : null}
 
         {/* Below `md` the screen shows one team at a time: ten teams stacked made the page almost
             6,000px tall on a phone. The capture always holds all ten, whatever the window. */}

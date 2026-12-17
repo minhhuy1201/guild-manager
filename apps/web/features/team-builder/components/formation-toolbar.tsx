@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 
 /** The copy button's name with no source day, and its short name on a phone. */
-const SHORT_COPY_LABEL = "Copy đội hình";
+const SHORT_COPY_LABEL = "Sao chép đội hình";
 
 interface FormationToolbarProps {
   /** Whether the battle or the team names hold unsaved changes */
@@ -81,60 +81,61 @@ export function FormationToolbar({
   }
 
   const copyLabel = copySourceLabel
-    ? `Copy từ ${copySourceLabel}`
+    ? `Sao chép từ ${copySourceLabel}`
     : SHORT_COPY_LABEL;
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2 max-sm:w-full sm:ml-auto lg:flex-nowrap">
-      {/* Before the buttons, so the buttons keep their place at the right edge when it appears. */}
+    <div className="flex flex-col items-end gap-1 max-sm:w-full sm:ml-auto">
+      <div className="flex flex-wrap items-center justify-end gap-2 max-sm:w-full lg:flex-nowrap">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onCopy}
+          disabled={!canCopy || saving}
+          // Only when the visible name can be the short one, so it never repeats the text.
+          aria-label={copySourceLabel ? copyLabel : undefined}
+          className="max-sm:flex-1"
+        >
+          <ClipboardCopy />
+          {copySourceLabel ? (
+            <>
+              <span className="sm:hidden">{SHORT_COPY_LABEL}</span>
+              <span className="max-sm:hidden">{copyLabel}</span>
+            </>
+          ) : (
+            copyLabel
+          )}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onAnnounce}
+          disabled={dirty || saving || announcing}
+          className="max-sm:flex-1"
+        >
+          {announcing ? <Spinner /> : <Send />}
+          {announcing ? "Đang gửi..." : "Gửi Discord"}
+        </Button>
+        <Button
+          ref={focusButtonRef}
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onEnterFocus}
+          className="max-lg:hidden"
+        >
+          <Maximize2 />
+          Toàn màn hình
+          <Kbd aria-hidden>F</Kbd>
+        </Button>
+      </div>
       {dirty ? (
-        <p className="text-xs text-muted-foreground max-sm:w-full max-sm:text-right sm:whitespace-nowrap">
-          Lưu trước khi gửi
+        <p className="text-sm text-muted-foreground">
+          Lưu trước khi gửi Discord.
         </p>
       ) : null}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={onCopy}
-        disabled={!canCopy || saving}
-        // Only when the visible name can be the short one, so it never repeats the text.
-        aria-label={copySourceLabel ? copyLabel : undefined}
-        className="max-sm:flex-1"
-      >
-        <ClipboardCopy />
-        {copySourceLabel ? (
-          <>
-            <span className="sm:hidden">{SHORT_COPY_LABEL}</span>
-            <span className="max-sm:hidden">{copyLabel}</span>
-          </>
-        ) : (
-          copyLabel
-        )}
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={onAnnounce}
-        disabled={dirty || saving || announcing}
-        className="max-sm:flex-1"
-      >
-        {announcing ? <Spinner /> : <Send />}
-        {announcing ? "Đang gửi..." : "Gửi Discord"}
-      </Button>
-      <Button
-        ref={focusButtonRef}
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={onEnterFocus}
-        className="max-lg:hidden"
-      >
-        <Maximize2 />
-        Toàn màn hình
-        <Kbd aria-hidden>F</Kbd>
-      </Button>
     </div>
   );
 }

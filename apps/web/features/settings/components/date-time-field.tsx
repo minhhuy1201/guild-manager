@@ -152,7 +152,7 @@ export function DateTimeField({
             autoComplete="off"
             placeholder="HH:mm"
             maxLength={5}
-            aria-label={`${label} — giờ`}
+            aria-label={`${label} - giờ`}
             aria-invalid={isTimeInvalid || undefined}
             className={TIME_INPUT_CLASS}
             value={parts.time}

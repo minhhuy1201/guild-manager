@@ -228,7 +228,7 @@ export function TacticViewer({ name, stages, notes }: TacticViewerProps) {
           >
             <h2
               id={notesHeadingId}
-              className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase"
+              className="text-xs font-medium text-muted-foreground"
             >
               Ghi chú chiến thuật
             </h2>

@@ -32,8 +32,8 @@ export function AttendanceScreen({ actor }: AttendanceScreenProps) {
         title="Điểm danh"
         description="Chọn Có hoặc Không cho từng trận trong tuần, trước hạn chót của trận đó."
       />
-      <LeaveSection canManageOthers={canManageOthers} />
       <MemberAttendanceCard />
+      <LeaveSection canManageOthers={canManageOthers} />
       <AttendanceGrid canManageOthers={canManageOthers} />
     </>
   );

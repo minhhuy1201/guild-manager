@@ -27,11 +27,11 @@ export function MyLeaveBanner() {
       {mine.map((leave) => (
         <li
           key={leave.id}
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-inner border-2 border-amber-500 bg-amber-500/10 px-4 py-3 text-sm"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-inner border-2 border-pending bg-pending/10 px-4 py-3 text-sm"
         >
           <span
             aria-hidden
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-pending/10 text-pending"
           >
             <Plane className="size-4.5" />
           </span>
@@ -50,7 +50,7 @@ export function MyLeaveBanner() {
             disabled={isCancelling(leave.id)}
             onClick={() => cancel(leave.id)}
           >
-            Hủy nghỉ
+            Huỷ nghỉ
           </Button>
         </li>
       ))}

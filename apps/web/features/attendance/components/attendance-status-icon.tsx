@@ -23,7 +23,7 @@ interface AttendanceStatusIconProps {
 }
 
 /**
- * A recorded answer, read-only: emerald swords for "Có", destructive cross for "Không".
+ * A recorded answer, read-only: success-green swords for "Có", destructive cross for "Không".
  * The marks are the ones the answer buttons carry, so the grid, the history table and the member
  * card all say the same thing the same way.
  * A "Không" that comes from a leave keeps the danger tone but swaps the mark for a plane and says

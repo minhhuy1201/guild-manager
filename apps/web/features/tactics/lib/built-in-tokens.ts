@@ -33,7 +33,7 @@ export type TokenGroup = (typeof TOKEN_GROUPS)[number];
 export const TOKEN_GROUP_LABELS: Record<TokenGroup, string> = {
   insignia: "Quân hiệu",
   team: "Đội",
-  custom: "Custom",
+  custom: "Tuỳ chỉnh",
 };
 
 /** The palette's named roles, the "Quân hiệu" group, under their shared default names. */

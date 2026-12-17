@@ -51,6 +51,11 @@ export function SessionRow({
 }: SessionRowProps) {
   // A Guild War with nothing to reopen has no actions at all, and an empty group would still take
   // the row's gap after the content.
+  const stateBadge = isFought
+    ? "Đã đánh"
+    : session.canReopenAttendance
+      ? "Đã chốt đội hình"
+      : null;
   const hasActions = !session.isGuildWar || session.canReopenAttendance;
 
   return (
@@ -64,13 +69,10 @@ export function SessionRow({
       )}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <SessionLabel session={session}>
-          {session.isGuildWar && <Badge variant="secondary">Bang Chiến</Badge>}
-          {session.canReopenAttendance && (
-            <Badge variant="outline">Đã chốt đội hình</Badge>
-          )}
-          {isFought && <Badge variant="outline">Đã đánh</Badge>}
-        </SessionLabel>
+        {/* The title stays on one line: the label already names a Guild War, and the one state
+            badge goes on the line below instead of squeezing the title into three. */}
+        <SessionLabel session={session} />
+        {stateBadge && <div><Badge variant="outline">{stateBadge}</Badge></div>}
         {getSessionSubtitle(session) && (
           <div className="text-xs text-muted-foreground">
             {getSessionSubtitle(session)}

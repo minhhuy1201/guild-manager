@@ -31,7 +31,7 @@ export function AutoAttendConfirmDialog({
       onOpenChange={onOpenChange}
       title="Bật tự động điểm danh?"
       submitLabel="Bật"
-      pendingLabel="Đang bật…"
+      pendingLabel="Đang bật..."
       submitIcon={<Repeat />}
       cancelLabel="Để sau"
       fallbackError="Không bật được tự động điểm danh, thử lại giúp mình."

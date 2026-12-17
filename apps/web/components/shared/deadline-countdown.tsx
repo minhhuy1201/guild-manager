@@ -16,7 +16,7 @@ interface DeadlineCountdownProps {
 /**
  * "còn 5 giờ" beside a battle's deadline. It keeps its own clock, ticking once a minute, so only
  * this phrase re-renders - never the tile, the row or the table around it. Less than a day left
- * takes the working colour, navy (amber already means "not answered", red means "Không").
+ * takes the working colour, navy (`--pending` already means "not answered", red means "Không").
  *
  * Display only: the lock itself is the API's `isAttendanceClosed`, and `useDeadlineRefresh` is still
  * what refetches when a deadline passes.

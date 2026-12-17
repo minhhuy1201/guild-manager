@@ -60,7 +60,7 @@ const GROUP_CLASS =
  * cannot read on both.
  */
 const KEY_CAP_CLASS =
-  "h-4 min-w-4 bg-current/12 px-0.5 text-[9px] text-current";
+  "h-5 min-w-5 bg-current/12 px-1 text-xs text-current";
 
 interface ShortcutKeysProps {
   /** The shortcut to draw */

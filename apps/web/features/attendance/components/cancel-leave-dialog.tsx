@@ -38,9 +38,9 @@ export function CancelLeaveDialog({
       }}
       // The shell does not mount the body while closed, so the empty branches never render; they
       // exist because `leave` is nullable while `title` is a required string.
-      title={leave ? `Hủy lần nghỉ của ${memberName}?` : ""}
-      submitLabel="Hủy lần nghỉ"
-      pendingLabel="Đang hủy…"
+      title={leave ? `Huỷ lần nghỉ của ${memberName}?` : ""}
+      submitLabel="Huỷ lần nghỉ"
+      pendingLabel="Đang hủy..."
       fallbackError="Không hủy được lần nghỉ, thử lại giúp mình."
       successMessage="Đã hủy lần nghỉ."
       run={async () => {

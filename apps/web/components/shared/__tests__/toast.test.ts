@@ -40,14 +40,14 @@ describe("toast", () => {
     expect(success).not.toHaveBeenCalled();
   });
 
-  it("nền của toast thành công là emerald pha loãng, chữ và viền là chính accent đó", () => {
+  it("nền của toast thành công là success pha loãng, chữ và viền là chính accent đó", () => {
     toastSuccess("Xong.");
     const style = styleOf(success);
 
-    expect(style["--normal-text"]).toBe("var(--color-emerald-600)");
-    expect(style["--normal-border"]).toBe("var(--color-emerald-600)");
+    expect(style["--normal-text"]).toBe("var(--success)");
+    expect(style["--normal-border"]).toBe("var(--success)");
     expect(style["--normal-bg"]).toBe(
-      "color-mix(in oklab, var(--color-emerald-600) 10%, var(--background))"
+      "color-mix(in oklab, var(--success) 10%, var(--background))"
     );
   });
 

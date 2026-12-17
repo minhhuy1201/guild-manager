@@ -50,7 +50,7 @@ export function NotesRail({
         )}
       >
         {open ? (
-          <h2 className="text-[11px] font-medium tracking-wide whitespace-nowrap text-muted-foreground uppercase">
+          <h2 className="text-xs font-medium whitespace-nowrap text-muted-foreground">
             Ghi chú chiến thuật
           </h2>
         ) : null}

@@ -63,7 +63,7 @@ export function CopyFormationDialog({
               }}
             >
               <ClipboardCopy />
-              Copy đè
+              Sao chép đè
             </Button>
           </DialogFooter>
         </div>

@@ -120,7 +120,7 @@ function MemberForm({ member, onDone }: MemberFormProps) {
     <MutationForm
       title={member ? "Sửa thành viên" : "Thêm thành viên"}
       submitLabel="Lưu"
-      pendingLabel="Đang lưu…"
+      pendingLabel="Đang lưu..."
       submitIcon={<Save />}
       fallbackError="Không lưu được thay đổi."
       successMessage={

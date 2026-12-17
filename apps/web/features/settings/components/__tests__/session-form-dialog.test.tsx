@@ -111,7 +111,7 @@ describe("SessionFormDialog", () => {
       document.querySelector("#session-deadline")?.textContent
     ).toContain("10/09/2026");
     expect(
-      (screen.getByLabelText("Hạn chót điểm danh — giờ") as HTMLInputElement)
+      (screen.getByLabelText("Hạn chót điểm danh - giờ") as HTMLInputElement)
         .value
     ).toBe("11:00");
   });

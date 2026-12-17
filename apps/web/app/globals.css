@@ -118,6 +118,10 @@
     --shadow-opacity: var(--shadow-opacity);
     --color-shadow-color: var(--shadow-color);
     --color-destructive-foreground: var(--destructive-foreground);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-pending: var(--pending);
+    --color-pending-foreground: var(--pending-foreground);
 }
 
 /* Two themes, switched by next-themes (`components/providers.tsx`, `components/shared/theme-switch.tsx`):
@@ -146,10 +150,16 @@
     --accent: oklch(0.94 0.009 85);
     --accent-foreground: oklch(0.22 0.015 70);
     --destructive: oklch(0.56 0.22 27);
+    /* Attendance state: success = answered "Có", pending = not answered yet. White on --success is
+       above 4.5:1; --pending is an icon/border colour (3:1), its foreground is dark text on it. */
+    --success: oklch(0.5 0.12 160);
+    --success-foreground: oklch(1 0 0);
+    --pending: oklch(0.64 0.15 70);
+    --pending-foreground: oklch(0.22 0.05 70);
     --border: oklch(0.84 0.014 80);
     --input: oklch(0.8 0.015 80);
     /* Jade is the accent: active navigation, the guild seal, section dividers, the focus ring.
-       Gold marks the few important highlights and is never a state - amber is "not answered". */
+       Gold marks the few important highlights and is never a state - `--pending` is "not answered". */
     --jade: oklch(0.52 0.085 170);
     --jade-foreground: oklch(0.985 0.004 85);
     --gold: oklch(0.7 0.095 80);
@@ -237,6 +247,10 @@
     --accent: oklch(0.29 0.03 262);
     --accent-foreground: oklch(0.95 0.008 85);
     --destructive: oklch(0.64 0.2 25);
+    --success: oklch(0.52 0.1 160);
+    --success-foreground: oklch(0.985 0 0);
+    --pending: oklch(0.78 0.13 75);
+    --pending-foreground: oklch(0.22 0.05 70);
     --border: oklch(0.34 0.03 262);
     --input: oklch(0.38 0.03 262);
     --jade: oklch(0.74 0.1 170);
@@ -423,6 +437,32 @@
 }
 
 /* Every keyframe ends on `transform: none`, and every use fills `backwards` - see --animate-reveal. */
+/* A table that is wider than its card fades out at the edge still holding more columns. The fade is
+   driven by the scroll position, so a table that fits has no scroll timeline and shows none, and a
+   browser without scroll-driven animations just shows the cut edge, as before. */
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+@keyframes scroll-fade-x {
+  0% { --fade-start: 0px; --fade-end: 1.75rem; }
+  8%, 92% { --fade-start: 1.75rem; --fade-end: 1.75rem; }
+  100% { --fade-start: 1.75rem; --fade-end: 0px; }
+}
+
+@supports (animation-timeline: scroll()) {
+  [data-slot="data-table-frame"] > div {
+    animation: scroll-fade-x linear both;
+    animation-timeline: scroll(self inline);
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fade-start),
+      #000 calc(100% - var(--fade-end)),
+      transparent
+    );
+  }
+}
+
 @keyframes page-enter {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }

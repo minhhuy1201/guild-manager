@@ -84,13 +84,13 @@ describe("LeavePanel", () => {
     expect(screen.getByRole("columnheader", { name: "Người khai" })).toBeTruthy();
   });
 
-  it("bấm Hủy chỉ mở hộp xác nhận nêu tên và khoảng ngày, chưa hủy", () => {
+  it("bấm Huỷ chỉ mở hộp xác nhận nêu tên và khoảng ngày, chưa hủy", () => {
     render(<LeavePanel />);
     const row = screen.getAllByRole("row")[2];
 
-    fireEvent.click(within(row).getByRole("button", { name: "Hủy" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Huỷ" }));
 
-    expect(screen.getByText("Hủy lần nghỉ của Cún Con?")).toBeTruthy();
+    expect(screen.getByText("Huỷ lần nghỉ của Cún Con?")).toBeTruthy();
     expect(screen.getByText(/Lần nghỉ 08\/10 - 09\/10 sẽ bị hủy/)).toBeTruthy();
     // Said plainly: an admin cancel also frees days that already closed.
     expect(screen.getByText(/đã khoá/)).toBeTruthy();
@@ -100,24 +100,24 @@ describe("LeavePanel", () => {
   it("xác nhận thì hủy đúng lần nghỉ của dòng đó và báo thành công", async () => {
     render(<LeavePanel />);
     fireEvent.click(
-      within(screen.getAllByRole("row")[2]).getByRole("button", { name: "Hủy" })
+      within(screen.getAllByRole("row")[2]).getByRole("button", { name: "Huỷ" })
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Hủy lần nghỉ/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Huỷ lần nghỉ/ }));
 
     await waitFor(() => expect(cancel).toHaveBeenCalledWith("l2"));
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith("Đã hủy lần nghỉ.")
     );
     await waitFor(() =>
-      expect(screen.queryByText("Hủy lần nghỉ của Cún Con?")).toBeNull()
+      expect(screen.queryByText("Huỷ lần nghỉ của Cún Con?")).toBeNull()
     );
   });
 
   it("bỏ qua hộp xác nhận thì không hủy gì", () => {
     render(<LeavePanel />);
     fireEvent.click(
-      within(screen.getAllByRole("row")[2]).getByRole("button", { name: "Hủy" })
+      within(screen.getAllByRole("row")[2]).getByRole("button", { name: "Huỷ" })
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Huỷ" }));
@@ -129,10 +129,10 @@ describe("LeavePanel", () => {
     cancel.mockRejectedValue(new Error("Lần nghỉ không còn tồn tại."));
     render(<LeavePanel />);
     fireEvent.click(
-      within(screen.getAllByRole("row")[2]).getByRole("button", { name: "Hủy" })
+      within(screen.getAllByRole("row")[2]).getByRole("button", { name: "Huỷ" })
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Hủy lần nghỉ/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Huỷ lần nghỉ/ }));
 
     expect(await screen.findByText("Lần nghỉ không còn tồn tại.")).toBeTruthy();
     expect(toastSuccess).not.toHaveBeenCalled();
