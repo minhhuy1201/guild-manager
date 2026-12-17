@@ -86,7 +86,7 @@ Screens must look like one app. A new display convention goes here; its reason g
 
 ## Copy spelling
 
-- Write "Huỷ" (never "Hủy"), "..." (three dots, never "…"), "Sao chép" (never "Copy"), "Tuỳ chỉnh" (never "Custom"), and " - " (never an em dash) in text a user reads, including `<title>`.
+- Write "Huỷ" (never "Hủy"), "..." (three dots, never "…"), "Sao chép" (never "Copy"), "Tuỳ chỉnh" (never "Custom"), and " - " (never an em dash) in text a user reads, including `<title>`. A truncation glyph measured and drawn on a canvas (`LABEL_ELLIPSIS`) may stay "…".
 
 ## Control sizes
 

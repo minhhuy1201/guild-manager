@@ -30,4 +30,20 @@ describe("DataTableFrame", () => {
     expect(screen.getByRole("columnheader", { name: "Tên" })).toBeTruthy();
     expect(screen.getByRole("cell", { name: "Mèo Mập" })).toBeTruthy();
   });
+
+  it("names the pinned edge so the scroll fade can skip it", () => {
+    render(
+      <DataTableFrame pinned="end">
+        <TableBody>
+          <TableRow>
+            <TableCell>Mèo Mập</TableCell>
+          </TableRow>
+        </TableBody>
+      </DataTableFrame>
+    );
+
+    const frame = document.querySelector("[data-slot='data-table-frame']") as HTMLElement;
+
+    expect(frame.dataset.pinned).toBe("end");
+  });
 });
