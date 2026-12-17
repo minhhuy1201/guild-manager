@@ -22,7 +22,7 @@ interface DeleteTarget {
 
 /**
  * The "POV của tôi" list: one page of the caller's current POVs across every battle day, newest
- * first, over the pagination bar. One an Admin hid keeps its row with a badge but cannot be opened;
+ * first, over the pagination bar. A hidden one keeps its row with a badge but cannot be opened;
  * it can still be deleted. Deleting the last POV of the last page moves back a page.
  * @returns The list
  */

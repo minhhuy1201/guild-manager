@@ -116,10 +116,10 @@ export async function deletePov(id: string): Promise<ActionResult<void>> {
 }
 
 /**
- * Hide a POV from members, or show it again. Admin only.
+ * Hide a POV from members, or show it again. Needs the POV Capability.
  * @param id - POV id
  * @param hidden - true to hide, false to show again
- * @returns The POV as the Admin now sees it
+ * @returns The POV as the caller now sees it
  */
 export async function setPovHidden(id: string, hidden: boolean): Promise<ActionResult<PovRow>> {
   return toActionResult(async () =>

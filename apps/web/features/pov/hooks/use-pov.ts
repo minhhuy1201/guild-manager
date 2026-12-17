@@ -47,7 +47,7 @@ export function useDeletePov() {
 }
 
 /**
- * The Admin hide / show-again mutation; it stays pending until the lists have refetched.
+ * The hide / show-again mutation; it stays pending until the lists have refetched.
  * @returns The TanStack mutation, taking the POV id and whether it should be hidden
  */
 export function useSetPovHidden() {

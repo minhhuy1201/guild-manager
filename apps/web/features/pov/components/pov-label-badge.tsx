@@ -10,7 +10,7 @@ interface LabelBadge {
   icon: ReactNode;
 }
 
-/** Same tones as the day list's rows: an Admin hiding is a danger, a replaced or deleted POV is only history. */
+/** Same tones as the day list's rows: a hidden POV is a danger, a replaced or deleted POV is only history. */
 const LABEL_BADGE: Record<PovClosedLabel, LabelBadge> = {
   HIDDEN: { tone: "danger", icon: <EyeOff /> },
   REPLACED: { tone: "muted", icon: <Replace /> },
