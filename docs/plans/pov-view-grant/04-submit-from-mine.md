@@ -10,11 +10,11 @@ Spec: [`docs/specs/pov-view-grant.md`](../../specs/pov-view-grant.md) · Sketch:
 
 **Status:** done
 
-- [ ] `povMatchChoiceSchema` và `PovMatchChoice` nằm trong `packages/shared`; `PovService` và lệnh `/pov` dùng type này, bỏ interface riêng
-- [ ] `GET /povs/matches` trả các trận gần đây như `recentMatches('')`, ai đăng nhập và có member row cũng gọi được; test controller POV
-- [ ] Hộp thoại nộp POV tự tải danh sách trận, chọn một, dán link, gửi qua endpoint nộp POV hiện có; luật nộp không đổi; lỗi từ server hiện như hiện nay
-- [ ] Nút "Nộp POV" ở tab "Của tôi"; nộp xong danh sách "Của tôi" có POV mới
-- [ ] Trang của một ngày không còn nút nộp
-- [ ] Bảng endpoint trong README của `apps/api` có dòng `GET /povs/matches` nếu bảng đó liệt kê route POV
-- [ ] Test component web cho nút và hộp thoại (prior art: test hộp thoại nộp POV hiện có)
-- [ ] Typecheck và test `@guild/shared`, `api`, `web` xanh
+- [x] `povMatchChoiceSchema` và `PovMatchChoice` nằm trong `packages/shared`; `PovService` và lệnh `/pov` dùng type này, bỏ interface riêng
+- [x] `GET /povs/matches` trả các trận gần đây như `recentMatches('')`, ai đăng nhập và có member row cũng gọi được; test controller POV
+- [x] Hộp thoại nộp POV tự tải danh sách trận, chọn một, dán link, gửi qua endpoint nộp POV hiện có; luật nộp không đổi; lỗi từ server hiện như hiện nay
+- [x] Nút "Nộp POV" ở tab "Của tôi"; nộp xong danh sách "Của tôi" có POV mới
+- [x] Trang của một ngày không còn nút nộp
+- [x] Bảng endpoint trong README của `apps/api` có dòng `GET /povs/matches` nếu bảng đó liệt kê route POV
+- [x] Test component web cho nút và hộp thoại (prior art: test hộp thoại nộp POV hiện có)
+- [x] Typecheck và test `@guild/shared`, `api`, `web` xanh

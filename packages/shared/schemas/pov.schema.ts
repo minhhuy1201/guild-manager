@@ -144,7 +144,7 @@ export type PovOpenResult = z.infer<typeof povOpenResultSchema>;
 /** An open that returned no link: every status but OK. */
 export type PovClosedStatus = Exclude<PovOpenResult["status"], "OK">;
 
-/** Body of the Admin hide / unhide call. */
+/** Body of the hide / unhide call. */
 export const povHiddenSchema = z.object({ hidden: z.boolean() });
 
 export type PovHidden = z.infer<typeof povHiddenSchema>;

@@ -91,6 +91,7 @@ afterEach(() => {
 
 describe("PovScreen", () => {
   it("embeds a YouTube POV in a player", async () => {
+    session.role = "ADMIN";
     answerWith({
       status: "OK",
       pov: POV,
@@ -262,7 +263,7 @@ describe("PovScreen", () => {
       expect(screen.queryByRole("button", { name: "Xoá POV" })).toBeNull();
     });
 
-    it("deletes the submitter's own POV only after the confirmation, then leaves for the day", async () => {
+    it("deletes the submitter's own POV only after the confirmation, then leaves for their own tab", async () => {
       answerWith({ status: "OK", pov: { ...POV, isMine: true }, ...OPENED });
       deletePov.mockResolvedValue({ ok: true, data: undefined });
 
@@ -274,6 +275,30 @@ describe("PovScreen", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Xoá POV" }));
 
       await waitFor(() => expect(deletePov).toHaveBeenCalledWith("p1"));
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("/pov?view=mine"));
+    });
+
+    it("sends a submitter without the POV Capability back to their own tab, not the gated day", async () => {
+      answerWith({ status: "OK", pov: { ...POV, isMine: true }, ...OPENED });
+
+      renderScreen();
+
+      const back = await screen.findByRole("link", { name: "POV của tôi" });
+      expect(back.getAttribute("href")).toBe("/pov?view=mine");
+      expect(screen.queryByRole("link", { name: /Về các POV của ngày này/ })).toBeNull();
+    });
+
+    it("leaves a deleting submitter with the POV Capability on the day", async () => {
+      session.role = "MANAGER";
+      session.capabilities = [Capability.POV];
+      answerWith({ status: "OK", pov: { ...POV, isMine: true }, ...OPENED });
+      deletePov.mockResolvedValue({ ok: true, data: undefined });
+
+      renderScreen();
+      fireEvent.click(await screen.findByRole("button", { name: "Xoá POV" }));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Xoá POV" }));
+
       await waitFor(() => expect(replace).toHaveBeenCalledWith("/pov/tran/s1"));
     });
   });

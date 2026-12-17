@@ -39,7 +39,7 @@ export class PovController {
   constructor(private readonly povs: PovService) {}
 
   /**
-   * One page of the started battle days, newest first, with how many POVs the caller may see.
+   * One page of the started battle days, newest first, with how many current POVs each has.
    * @param member - The caller
    * @param query - The page and its size
    * @returns The page of days
@@ -110,14 +110,14 @@ export class PovController {
   }
 
   /**
-   * Hide a POV from members or show it again. Admin only.
+   * Hide a POV from members or show it again. Needs the POV Capability.
    * @param member - The caller
    * @param id - The POV
    * @param body - Whether the POV should be hidden
-   * @returns The POV as the Admin now sees it
+   * @returns The POV as the caller now sees it
    */
   @Put(':id/hidden')
-  @ApiOperation({ summary: 'Admin ẩn hoặc hiện lại một POV' })
+  @ApiOperation({ summary: 'Ẩn hoặc hiện lại một POV (cần quyền POV)' })
   setHidden(
     @CurrentMember() member: CurrentMember,
     @Param('id') id: string,

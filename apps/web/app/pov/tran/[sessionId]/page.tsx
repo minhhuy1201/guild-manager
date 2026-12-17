@@ -18,7 +18,7 @@ interface PovDayPageProps {
 }
 
 /**
- * Route "/pov/tran/[sessionId]" - one battle day's POVs and the submit form; needs the POV
+ * Route "/pov/tran/[sessionId]" - one battle day's POVs; needs the POV
  * Capability, otherwise it sends the caller back to the POV list.
  * @param params - Route parameters carrying the battle day id
  * @returns The day page

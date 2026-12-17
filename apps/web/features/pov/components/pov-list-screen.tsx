@@ -58,8 +58,7 @@ function PovListTabs() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const { data: actor } = useSession();
-  // Until the session loads nobody sees "Tất cả", so a member never gets a flash of a list the API refuses.
+  const { data: actor, isPending } = useSession();
   const seesAll = actor ? can(actor, Capability.POV) : false;
   const filter: PovFilter = seesAll && searchParams.get(VIEW_PARAM) !== "mine" ? "all" : "mine";
 
@@ -71,6 +70,9 @@ function PovListTabs() {
     const href = next === "mine" ? `${pathname}?${VIEW_PARAM}=mine` : pathname;
     router.replace(href, { scroll: false });
   }
+
+  // Wait for the session: it decides the tab, so neither a granted user nor a member sees the wrong list first.
+  if (isPending) return LIST_SKELETON;
 
   return (
     <div className="flex flex-col gap-4">

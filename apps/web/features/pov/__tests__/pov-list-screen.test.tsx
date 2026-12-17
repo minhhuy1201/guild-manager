@@ -9,10 +9,10 @@ const { usePovDays, useMyPovs, replace, navigation, session } = vi.hoisted(() =>
   useMyPovs: vi.fn(),
   replace: vi.fn(),
   navigation: { search: "" },
-  session: { actor: undefined as { role: string; capabilities: string[] } | undefined },
+  session: { actor: undefined as { role: string; capabilities: string[] } | undefined, pending: false },
 }));
 
-vi.mock("@/features/auth", () => ({ useSession: () => ({ data: session.actor }) }));
+vi.mock("@/features/auth", () => ({ useSession: () => ({ data: session.actor, isPending: session.pending }) }));
 
 vi.mock("../hooks/use-pov", () => ({ usePovDays, useMyPovs, useDeletePov: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -98,6 +98,7 @@ const PLAIN_MANAGER = { role: GuildRole.MANAGER, capabilities: [Capability.TEAM_
 
 beforeEach(() => {
   session.actor = POV_MANAGER;
+  session.pending = false;
 });
 
 afterEach(() => {
@@ -239,6 +240,18 @@ describe("PovListScreen", () => {
     render(<PovListScreen />);
 
     expect(screen.getByRole("tab", { name: "Tất cả" })).toBeTruthy();
+  });
+
+  it("renders neither list nor tabs until the session has loaded", () => {
+    session.actor = undefined;
+    session.pending = true;
+    usePovDays.mockReturnValue(pagedList(DAYS));
+
+    render(<PovListScreen />);
+
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(usePovDays).not.toHaveBeenCalled();
+    expect(useMyPovs).not.toHaveBeenCalled();
   });
 
   it("says so when no day has started", () => {

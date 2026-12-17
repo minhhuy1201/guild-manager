@@ -298,7 +298,7 @@ export class PovService {
   }
 
   /**
-   * One page of the caller's own POVs across every battle day, newest first. A POV an Admin hid
+   * One page of the caller's own POVs across every battle day, newest first. A hidden POV
    * stays in the list with its label, so its submitter can still delete it; replaced and deleted
    * ones do not.
    * @param member - The caller
@@ -332,7 +332,7 @@ export class PovService {
 
   /**
    * Delete the caller's own POV (soft: the row and its view log stay). Hidden POVs may be deleted
-   * too. Submitting again afterwards creates a new POV whose Insight starts from zero.
+   * too. Submitting again afterwards creates a new POV.
    * @param member - The caller
    * @param povId - The POV
    * @throws NotFoundException when the POV does not exist or is already replaced or deleted

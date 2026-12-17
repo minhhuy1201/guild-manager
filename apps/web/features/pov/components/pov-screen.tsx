@@ -82,11 +82,15 @@ function OpenedPov({ result }: { result: Extract<PovOpenResult, { status: "OK" }
   const [label, setLabel] = useState<PovLabel>(pov.label);
   const [deleting, setDeleting] = useState(false);
   const canHide = session ? can(session, Capability.POV) : false;
+  // The day page needs the POV Capability; a submitter without it goes back to their own tab.
+  const back = canHide
+    ? { href: povDayPath(pov.sessionId), label: "Về các POV của ngày này" }
+    : { href: `${ROUTES.pov}?view=mine`, label: "POV của tôi" };
 
   return (
     <>
       <PageHeader banner="pov" title={pov.matchLabel} />
-      <BackButton href={povDayPath(pov.sessionId)}>Về các POV của ngày này</BackButton>
+      <BackButton href={back.href}>{back.label}</BackButton>
       {embedUrl ? (
         <iframe
           src={embedUrl}
@@ -133,7 +137,7 @@ function OpenedPov({ result }: { result: Extract<PovOpenResult, { status: "OK" }
             povId={deleting ? pov.id : null}
             name={povLine(pov)}
             onClose={() => setDeleting(false)}
-            onDeleted={() => router.replace(povDayPath(pov.sessionId))}
+            onDeleted={() => router.replace(back.href)}
           />
         </div>
       )}
