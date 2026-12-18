@@ -72,7 +72,7 @@ export function UserMenu({
             variant="ghost"
             size="icon-lg"
             disabled={isPending}
-            aria-label={label ? `Menu tài khoản — ${label}` : "Menu tài khoản"}
+            aria-label={label ? `Menu tài khoản - ${label}` : "Menu tài khoản"}
           />
         }
       >
@@ -83,7 +83,7 @@ export function UserMenu({
       </DropdownMenuTrigger>
       {/*
         Opens rightwards, and flips to align on the right edge of the avatar when there is not enough
-        room — `shift`, Base UI's default, only slides the menu and can still leave it clipped.
+        room - `shift`, Base UI's default, only slides the menu and can still leave it clipped.
       */}
       <DropdownMenuContent
         align="start"

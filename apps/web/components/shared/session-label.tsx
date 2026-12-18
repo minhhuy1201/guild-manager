@@ -68,7 +68,7 @@ export function SessionLabel({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 font-medium",
+        "inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 font-medium",
         session.isGuildWar && "text-primary"
       )}
     >

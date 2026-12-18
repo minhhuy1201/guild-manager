@@ -16,11 +16,11 @@ Screens must look like one app. A new display convention goes here; its reason g
 - `jade`: the accent - current nav page, focus ring, guild seal, divider diamond, session card hover edge, the header login button fill.
 - `gold`: important highlights only - formation headline, login ornament, login button sheen. Never a state, and not on a raised card (that takes the jade glow).
 - A raised `Card` carries the jade glow (`--glow-jade`) and a lit inner edge (`--card-highlight`). Take glow and edge tokens from `globals.css` (`--glow-jade`, `--glow-gold`, `--card-highlight`), never a literal shadow colour. Round a block that holds blocks with `rounded-container`, what sits inside with `rounded-inner`.
-- emerald / `destructive` / amber: attendance state only ("Có" / "Không" / not answered). Never decoration.
+- `success` / `destructive` / `pending`: attendance state only ("Có" / "Không" / not answered). Never decoration. Take them as tokens (`bg-success`, `border-pending`), never a raw `emerald-*` or `amber-*`.
 
 ## Themes → tokens only, switched by next-themes
 
-- Use a token for every colour so it follows the theme. A literal colour is only for something identical in both themes: scrims, white text on a picture, attendance state colours, a guild class colour (`lib/guild-class.ts`).
+- Use a token for every colour so it follows the theme. A literal colour is only for something identical in both themes: scrims, white text on a picture, a guild class colour (`lib/guild-class.ts`).
 - Take the cat race stage colours from the `--stage-*` variables in `globals.css` (`lib/stage-palette.ts` for a canvas). That palette is a valid fixed colour: identical in both themes. Scrims, shadows and glows (translucent shades) inside the stage block may stay literal, like any scrim.
 - Treat a `dark:` variant as a last resort. Fix it with a token that fits both themes.
 - Give the header and the phone tab bar `className="dark"` plus `text-foreground`. Both are translucent glass (`bg-card/85` or `/80`, `backdrop-blur-xl`, a `border-white/10` edge); keep the tab bar a sibling of the header, since the blur is a containing block.
@@ -53,7 +53,7 @@ Screens must look like one app. A new display convention goes here; its reason g
 - Keep `status-badge.tsx` for descriptive labels with words ("Đã khoá", "Còn hạn"), never for binary state.
 - In the admin grid the cell is a round button holding the status icon. A press moves unanswered → "Có" → "Không" → "Có". Collect the moves in one draft (`clickCell`, `features/attendance/lib/grid-draft.ts`) and write them from `UnsavedChangesBar`.
 - A member answers in `member-attendance-card` with full `Button`s, then sees the guild-wide grid read-only (`AttendanceGrid isAdmin={false}`).
-- A member tile carries its answer in its surface: emerald "Có", `destructive` "Không", amber unanswered. Border at full strength, background at `/5`. An answering tile never calls `sessionTintClass`.
+- A member tile carries its answer in its surface: `success` "Có", `destructive` "Không", `pending` unanswered. Border at full strength, background at `/5`. An answering tile never calls `sessionTintClass`.
 - Save an absence reason (`absence-reason-input`) by Enter or its own "Lưu", never by blur. Show "Lưu" and "chưa lưu" while it differs from the stored value.
 
 ## Guild class → an icon with a tooltip
@@ -83,6 +83,10 @@ Screens must look like one app. A new display convention goes here; its reason g
 - Count in a pure `lib/` function (`summarizeByClass`), never inline. Return every class in `GUILD_CLASS_OPTIONS` order, zeroes included.
 - Name a class on the Y axis by its icon, drawn as an SVG `<image>` clipped to a circle on an opaque `card` disc, with a `<title>`.
 - Follow only the page-wide week and session pickers, and count the whole guild. People filters belong to the table's card header.
+
+## Copy spelling
+
+- Write "Huỷ" (never "Hủy"), "..." (three dots, never "…"), "Sao chép" (never "Copy"), "Tuỳ chỉnh" (never "Custom"), and " - " (never an em dash) in text a user reads, including `<title>`. A truncation glyph measured and drawn on a canvas (`LABEL_ELLIPSIS`) may stay "…".
 
 ## Control sizes
 

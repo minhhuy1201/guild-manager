@@ -30,7 +30,7 @@ function describeLoss(session: BattleSession): string {
 
   return `Trận này đã có ${losses.join(
     " và "
-  )} — xoá là mất hết, không khôi phục được.`;
+  )} - xoá là mất hết, không khôi phục được.`;
 }
 
 /**
@@ -63,7 +63,7 @@ export function DeleteSessionDialog({
         )
       }
       submitLabel="Xoá trận"
-      pendingLabel="Đang xoá…"
+      pendingLabel="Đang xoá..."
       fallbackError="Không xoá được trận này."
       successMessage={session ? `Đã xoá ${session.label}.` : null}
       run={async () => {

@@ -119,7 +119,7 @@ function LeaveForm({
     <MutationForm
       title="Xin nghỉ phép"
       submitLabel="Khai nghỉ"
-      pendingLabel="Đang lưu…"
+      pendingLabel="Đang lưu..."
       submitIcon={<Plane />}
       fallbackError="Không khai nghỉ được, thử lại giúp mình."
       // `submitLeave` refuses an empty range, so no write ever resolves without a start day.

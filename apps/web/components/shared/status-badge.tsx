@@ -6,11 +6,11 @@ export type BadgeTone = "success" | "danger" | "muted";
 
 /**
  * Tailwind classes for each tone. Kept here (a shared wrapper) instead of
- * editing the CLI-generated `ui/badge.tsx`. `success` uses emerald because the
- * design system has no green token; `danger` mirrors the `destructive` variant.
+ * editing the CLI-generated `ui/badge.tsx`. `success` uses the `--success` token, the
+ * attendance "answered" green; `danger` mirrors the `destructive` variant.
  */
 const TONE_CLASS: Record<BadgeTone, string> = {
-  success: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  success: "bg-success/15 text-success-ink",
   danger: "bg-destructive/10 text-destructive dark:bg-destructive/20",
   muted: "bg-muted text-muted-foreground",
 };

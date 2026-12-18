@@ -9,7 +9,7 @@ import { DiscordLoginButton, loginErrorMessage } from "@/features/auth";
 import { LOGIN_BACKDROP } from "@/lib/page-banners";
 
 export const metadata: Metadata = {
-  title: "Đăng nhập — Mèo Mập Giang Hồ",
+  title: "Đăng nhập - Mèo Mập Giang Hồ",
   description: "Đăng nhập bằng Discord để điểm danh",
 };
 

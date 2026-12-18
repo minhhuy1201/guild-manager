@@ -88,7 +88,7 @@ describe("UserMenu", () => {
     );
 
     expect(screen.getByRole("button").getAttribute("aria-label")).toBe(
-      "Menu tài khoản — Mèo Mập"
+      "Menu tài khoản - Mèo Mập"
     );
   });
 

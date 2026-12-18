@@ -15,6 +15,8 @@ import { matchesRosterFilter, type RosterFilter } from "@/lib/roster-filter";
 import { useMembers } from "../hooks/use-members";
 import { useSession } from "@/features/auth";
 import { isLastAdmin } from "../lib/last-admin";
+import { cn } from "@/lib/utils";
+import { ACTIONS_COLUMN, DISCORD_COLUMN, MEMBER_COLUMN_CLASSES } from "../lib/columns";
 import { memberAccess } from "../lib/member-access";
 import { DeleteMemberDialog } from "./delete-member-dialog";
 import { MemberFormDialog } from "./member-form-dialog";
@@ -81,14 +83,18 @@ export function MembersPanel() {
           <TableRow>
             <TableHead>Tên</TableHead>
             <TableHead>Lưu phái</TableHead>
-            <TableHead>Discord</TableHead>
+            <TableHead className={DISCORD_COLUMN}>Discord</TableHead>
             <TableHead>Quyền</TableHead>
-            <TableHead className="text-center">Thao tác</TableHead>
+            <TableHead className={cn("text-center", ACTIONS_COLUMN)}>
+              Thao tác
+            </TableHead>
           </TableRow>
         }
         pagination={pagination}
         state={state}
         columns={COLUMN_COUNT}
+        pinned="end"
+        columnClassNames={MEMBER_COLUMN_CLASSES}
         emptyMessage={
           isFiltering
             ? "Không có thành viên nào khớp."

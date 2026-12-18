@@ -64,13 +64,13 @@ describe("MyLeaveBanner", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("bấm Hủy nghỉ gọi cancel với id lần nghỉ", async () => {
+  it("bấm Huỷ nghỉ gọi cancel với id lần nghỉ", async () => {
     leaves = [leave({ id: "l1" })];
     render(<MyLeaveBanner />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Hủy nghỉ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ nghỉ" }));
 
     await waitFor(() => expect(cancel).toHaveBeenCalledWith("l1"));
-    expect(toastSuccess).toHaveBeenCalledWith("Đã hủy lần nghỉ.");
+    expect(toastSuccess).toHaveBeenCalledWith("Đã huỷ lần nghỉ.");
   });
 });

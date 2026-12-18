@@ -74,7 +74,7 @@ const GO_SHOUTS = 2;
 /** Keeps a bubble's tail over a spectator rather than the canvas edge. */
 const CROWD_EDGE_INSET = 24;
 const NAME_MAX_CHARS = 12;
-const ELLIPSIS = "…";
+const ELLIPSIS = "...";
 /** The ` #n` `catLabels` puts after the name of an owner who runs several cats. */
 const TICKET_SUFFIX = /( #\d+)$/;
 
@@ -84,7 +84,7 @@ const FINISH_TEXT = "Ảnh! Ảnh!";
 const LEAD_MEOW_TEXT = "MEOW!!";
 const SPRINT_MEOW_TEXT = "MEEEOW!!";
 const CAT_MEOWS = ["meow", "meo meo", "meoww", "mèo mèo", "meow meow"] as const;
-const TIRED_MEOWS = ["meo…", "hộc hộc"] as const;
+const TIRED_MEOWS = ["meo...", "hộc hộc"] as const;
 const CROWD_CHEERS = ["Cố lên!", "Lẹ lên!", "Chạy đi mèo!", "Wow!", "Đỉnh quá!", "Nhanh nữa!", "Hú hú!"] as const;
 
 /** Most bubbles alive at once, by what they hang over. */

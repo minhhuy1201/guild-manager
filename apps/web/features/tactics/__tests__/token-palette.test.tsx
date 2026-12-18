@@ -87,7 +87,7 @@ describe("TokenPalette", () => {
 
     expect(
       screen.getAllByRole("heading").map((heading) => heading.textContent)
-    ).toEqual(["Quân hiệu", "Đội", "Custom"]);
+    ).toEqual(["Quân hiệu", "Đội", "Tuỳ chỉnh"]);
   });
 
   it("gives each group its own panel, so the three read apart", () => {
@@ -120,20 +120,20 @@ describe("TokenPalette", () => {
     expect(teams.textContent).toContain("Đội 10");
   });
 
-  it("files a saved preset under Custom", () => {
+  it("files a saved preset under Tuỳ chỉnh", () => {
     renderPalette();
 
-    const custom = screen.getByRole("heading", { name: "Custom" })
+    const custom = screen.getByRole("heading", { name: "Tuỳ chỉnh" })
       .parentElement as HTMLElement;
 
     expect(custom.textContent).toContain("Đội cảm tử");
   });
 
-  it("keeps the Custom heading while nothing is saved", () => {
+  it("keeps the Tuỳ chỉnh heading while nothing is saved", () => {
     presets = [];
     renderPalette();
 
-    expect(screen.getByRole("heading", { name: "Custom" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Tuỳ chỉnh" })).toBeTruthy();
     expect(screen.getByText("Chưa có quân cờ tự đặt.")).toBeTruthy();
   });
 

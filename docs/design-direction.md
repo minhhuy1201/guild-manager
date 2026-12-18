@@ -57,7 +57,7 @@ immersion.
 | Navy (`--primary`) | Primary actions and selected tabs - the app's working colour; lit to a light navy on the dark theme |
 | Jade (`--jade`) | The accent: active navigation, focus ring, the guild seal, section dividers |
 | Antique gold (`--gold`) | Important highlights only: the formation headline, the login ornament, and the Featured race (Bảng vàng): its title accent, and the border, medal and one-off sheen of the HIGH prize; a raised card takes the jade glow, not gold |
-| Emerald / red / amber | Attendance state only ("Có" / "Không" / not answered yet) - never decoration |
+| `success` / `destructive` / `pending` | Attendance state only ("Có" / "Không" / not answered yet) - never decoration |
 
 Gold is never used for a state; amber is never used for decoration. The two stay apart by
 saturation. Gold as text (the Bảng vàng title) takes `--gold-ink`, a deeper shade of the same hue on

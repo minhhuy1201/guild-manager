@@ -50,7 +50,7 @@ export function LeavePanel() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Các lần nghỉ chưa hủy và chưa kết thúc của cả bang.
+          Các lần nghỉ chưa huỷ và chưa kết thúc của cả bang.
         </p>
         <Button type="button" onClick={() => setIsOpen(true)}>
           <Plane />
@@ -93,7 +93,7 @@ export function LeavePanel() {
                     size="sm"
                     onClick={() => setCancelling(leave)}
                   >
-                    Hủy
+                    Huỷ
                   </Button>
                 </TableCell>
               </TableRow>

@@ -89,7 +89,7 @@ A new interaction convention goes here; its reason goes in `frontend.md`.
 ## Feedback after a write → a toast
 
 - Raise a toast through `components/shared/toast.ts` (`toastSuccess` / `toastError`), never `sonner` directly. One `<Toaster position="top-center" />` lives in `components/providers.tsx`.
-- Use emerald for success and `destructive` for failure, as a 10% tint. The accent is `--color-emerald-600`, not `--color-green-600` (not emitted).
+- Use `success` for success and `destructive` for failure, as a 10% tint. The success accent is `var(--success)`.
 - Say every successful write in a toast. A dialog passes `successMessage` to `MutationForm` / `MutationDialog` and the form raises it once the write resolved (`null` only when the write is a draft edit that saves nothing yet); never call `toastSuccess` inside `run`. A screen that saves from a bar or a hook calls `toastSuccess` after the write resolved and the draft was cleared.
 - Skip the success toast when the write's result is the screen's own reveal (the cat race draw: a toast would spoil the winner).
 - Raise no success toast when the write failed, when the session expired (`recoverSession`), or when only part of a batch landed.

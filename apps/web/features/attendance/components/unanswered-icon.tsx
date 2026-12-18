@@ -17,7 +17,7 @@ export function UnansweredIcon({ className }: UnansweredIconProps) {
     <span
       className={cn("inline-flex size-5 items-center justify-center", className)}
     >
-      <CircleDashed aria-hidden className="size-full text-amber-500" />
+      <CircleDashed aria-hidden className="size-full text-pending" />
       <span className="sr-only">Chưa điểm danh</span>
     </span>
   );

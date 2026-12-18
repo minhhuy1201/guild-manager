@@ -15,7 +15,7 @@ export type StatusIconTone = "success" | "danger";
  * tone. Attendance does, with the swords of a battle.
  */
 const TONE: Record<StatusIconTone, { className: string; Icon: LucideIcon }> = {
-  success: { className: "bg-emerald-500 text-white dark:bg-emerald-600", Icon: Check },
+  success: { className: "bg-success text-success-foreground", Icon: Check },
   danger: { className: "bg-destructive text-white", Icon: X },
 };
 

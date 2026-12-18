@@ -25,7 +25,7 @@ describe("AttendanceStatusIcon", () => {
     const { container } = render(<AttendanceStatusIcon isPresent source="answer" />);
 
     expect(glyphOf(container)).toBe("swords");
-    expect(container.firstElementChild?.className).toContain("bg-emerald-500");
+    expect(container.firstElementChild?.className).toContain("bg-success");
     expect(container.querySelector(".sr-only")?.textContent).toBe("Có");
   });
 
@@ -49,11 +49,11 @@ describe("AttendanceStatusIcon", () => {
     );
   });
 
-  it('"Có" từ tự động điểm danh mang nhãn "Có · Tự động", hình lặp lại, nền emerald', () => {
+  it('"Có" từ tự động điểm danh mang nhãn "Có · Tự động", hình lặp lại, nền success', () => {
     const { container } = render(<AttendanceStatusIcon isPresent source="auto" />);
 
     expect(glyphOf(container)).toBe("repeat");
-    expect(container.firstElementChild?.className).toContain("bg-emerald-500");
+    expect(container.firstElementChild?.className).toContain("bg-success");
     expect(container.querySelector(".sr-only")?.textContent).toBe("Có · Tự động");
   });
 

@@ -75,7 +75,7 @@ export function AutoAttendToggle() {
         className={cn(
           "flex h-10 items-center gap-3 rounded-inner border bg-card px-3",
           "transition-colors duration-[var(--duration-fast)]",
-          status.enabled ? "border-emerald-500 bg-emerald-500/5" : "border-input"
+          status.enabled ? "border-success bg-success/5" : "border-input"
         )}
       >
         <FieldLabel htmlFor={SWITCH_ID} icon={<Repeat />} className="flex-1">
@@ -86,7 +86,7 @@ export function AutoAttendToggle() {
           checked={status.enabled}
           disabled={setAutoAttend.isPending}
           onCheckedChange={handleChange}
-          className="data-checked:bg-emerald-600"
+          className="data-checked:bg-success"
         />
       </div>
       <AutoAttendConfirmDialog open={isConfirming} onOpenChange={setIsConfirming} />

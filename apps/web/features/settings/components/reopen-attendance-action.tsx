@@ -55,7 +55,7 @@ export function ReopenAttendanceAction({
         onOpenChange={setOpen}
         title={`${ACTION_LABEL} ${session.label}?`}
         submitLabel="Mở lại"
-        pendingLabel="Đang mở…"
+        pendingLabel="Đang mở..."
         submitIcon={<LockOpen />}
         fallbackError={FAILED}
         successMessage={REOPENED}
@@ -67,7 +67,7 @@ export function ReopenAttendanceAction({
         <p className="text-sm">
           Đội hình ngày này đã gửi lên Discord nên điểm danh đang khoá. Mở lại
           thì thành viên đổi được câu trả lời, khác đi so với đội hình cả bang
-          vừa đọc — xếp lại rồi gửi lần nữa sau khi chốt.
+          vừa đọc - xếp lại rồi gửi lần nữa sau khi chốt.
         </p>
       </MutationDialog>
     </>

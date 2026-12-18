@@ -22,7 +22,7 @@ interface ErrorStateProps {
  */
 export function ErrorState({ message, onRetry }: ErrorStateProps) {
   return (
-    <div className="flex flex-col items-center gap-3 py-8 text-center">
+    <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
       <GuildSeal tone="destructive" glyph={<AlertCircle />} />
       <OrnamentDivider stroke="brush" align="center" className="w-24" />
       <p className="text-sm text-destructive">{message}</p>

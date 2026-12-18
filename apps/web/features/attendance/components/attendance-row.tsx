@@ -152,7 +152,7 @@ interface AnswerMarkProps {
  * One cell's answer, as the coloured status icon every screen uses for it.
  * @param isPresent - The answer shown
  * @param source - Whether the answer was pressed, or implied by a leave or Auto-attend
- * @returns An emerald swords (yes) / red cross (no) icon, or "—" when unanswered
+ * @returns A success-green swords (yes) / red cross (no) icon, or "—" when unanswered
  */
 function AnswerMark({ isPresent, source }: AnswerMarkProps) {
   // `false` is a real answer, so the unanswered branch must test undefined explicitly.

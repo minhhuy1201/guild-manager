@@ -73,7 +73,7 @@ interface TokenPaletteProps {
 
 /**
  * The token palette, in three groups: the named roles ("Quân hiệu"), the ten numbered teams
- * ("Đội"), and whatever an admin saved ("Custom").
+ * ("Đội"), and whatever an admin saved ("Tuỳ chỉnh").
  * Picking an entry arms the token tool; the next click on the map drops it there. Dragging an entry
  * onto the map drops it where it is let go, in one move.
  *
@@ -132,7 +132,7 @@ export function TokenPalette({
             the folded column's edge, and `overflow-hidden` clipped the only way back open. */}
         <span
           className={cn(
-            "overflow-hidden text-[11px] font-medium tracking-wide whitespace-nowrap text-muted-foreground uppercase transition-all duration-200",
+            "overflow-hidden text-xs font-medium whitespace-nowrap text-muted-foreground transition-all duration-200",
             collapsed && "w-0 opacity-0"
           )}
         >
@@ -176,14 +176,14 @@ export function TokenPalette({
               )}
             >
               <h3
-                className="text-[10px] font-semibold tracking-wide uppercase"
+                className="text-xs font-semibold"
                 style={{ color: headingColor(GROUP_STYLES[group].hue) }}
               >
                 {TOKEN_GROUP_LABELS[group]}
               </h3>
 
               {tokens.length === 0 ? (
-                <p className="text-[11px] leading-snug text-muted-foreground">
+                <p className="text-xs leading-snug text-muted-foreground">
                   Chưa có quân cờ tự đặt.
                 </p>
               ) : (

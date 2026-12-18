@@ -11,7 +11,7 @@ import {
 import { getSession } from "@/features/auth/server";
 
 export const metadata: Metadata = {
-  title: "Lịch sử điểm danh — Mèo Mập Giang Hồ",
+  title: "Lịch sử điểm danh - Mèo Mập Giang Hồ",
   description: "Lịch sử điểm danh của các thành viên bang hội",
 };
 

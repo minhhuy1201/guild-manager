@@ -38,11 +38,11 @@ export function CancelLeaveDialog({
       }}
       // The shell does not mount the body while closed, so the empty branches never render; they
       // exist because `leave` is nullable while `title` is a required string.
-      title={leave ? `Hủy lần nghỉ của ${memberName}?` : ""}
-      submitLabel="Hủy lần nghỉ"
-      pendingLabel="Đang hủy…"
-      fallbackError="Không hủy được lần nghỉ, thử lại giúp mình."
-      successMessage="Đã hủy lần nghỉ."
+      title={leave ? `Huỷ lần nghỉ của ${memberName}?` : ""}
+      submitLabel="Huỷ lần nghỉ"
+      pendingLabel="Đang huỷ..."
+      fallbackError="Không huỷ được lần nghỉ, thử lại giúp mình."
+      successMessage="Đã huỷ lần nghỉ."
       run={async () => {
         if (!leave) return;
 
@@ -51,7 +51,7 @@ export function CancelLeaveDialog({
     >
       <div className="text-sm">
         {leave &&
-          `Lần nghỉ ${formatLeaveRange(leave.startDate, leave.endDate)} sẽ bị hủy. Các trận trong khoảng này đã khoá điểm danh cũng trở về chưa điểm danh, câu trả lời đã xoá lúc khai nghỉ không khôi phục lại.`}
+          `Lần nghỉ ${formatLeaveRange(leave.startDate, leave.endDate)} sẽ bị huỷ. Các trận trong khoảng này đã khoá điểm danh cũng trở về chưa điểm danh, câu trả lời đã xoá lúc khai nghỉ không khôi phục lại.`}
       </div>
     </ConfirmDeleteDialog>
   );

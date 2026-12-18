@@ -34,6 +34,7 @@ import { countDayTotals, type DayTotals } from "../lib/day-totals";
 import { splitFoughtBattles } from "../lib/fought-battles";
 import { clickCell, type GridDraft } from "../lib/grid-draft";
 import { recordKey } from "../lib/record-key";
+import { splitSessionLabel } from "../lib/split-session-label";
 import { getSessionSubtitle } from "../lib/session-subtitle";
 import { STICKY_NAME_COLUMN } from "../lib/sticky-columns";
 import { countUnanswered } from "../lib/unanswered";
@@ -262,6 +263,7 @@ export function AttendanceGrid({ canManageOthers }: AttendanceGridProps) {
           </p>
         )}
         <DataTable
+          pinned="start"
           header={
             <>
               <TableRow>
@@ -276,9 +278,18 @@ export function AttendanceGrid({ canManageOthers }: AttendanceGridProps) {
                     ))
                   : shownSessions.map((session) => {
                       const subtitle = getSessionSubtitle(session);
+                      const { when, kind } = splitSessionLabel(session.label);
                       return (
                         <TableHead key={session.id} className={DAY_COLUMN}>
-                          <SessionLabel session={session} size="sm" />
+                          <SessionLabel
+                            session={{ ...session, label: when }}
+                            size="sm"
+                          />
+                          {kind && (
+                            <span className="block text-xs font-normal text-muted-foreground">
+                              {kind}
+                            </span>
+                          )}
                           {subtitle && (
                             <span className="block text-xs font-normal text-muted-foreground">
                               {subtitle}

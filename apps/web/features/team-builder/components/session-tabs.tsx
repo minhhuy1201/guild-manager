@@ -65,7 +65,7 @@ export function SessionTabs({
         TabsList's default height hangs off the `group-data-horizontal/tabs` modifier, so a bare
         `h-auto` does NOT override it: tailwind-merge treats two classes under different modifiers as
         non-conflicting, and with equal specificity the one emitted later wins. It has to be
-        overridden under that same modifier — otherwise the row of session cards is squeezed to 32px
+        overridden under that same modifier - otherwise the row of session cards is squeezed to 32px
         and spills over the "Trận 1 / Tạo trận 2" row below it.
       */}
       <TabsList className="grid w-full gap-2 border-0 bg-transparent p-0 shadow-none dark:bg-transparent group-data-horizontal/tabs:h-auto sm:grid-cols-2 lg:grid-cols-3">
@@ -88,7 +88,8 @@ export function SessionTabs({
                 {session.locked ? <Lock className="size-3 opacity-70" /> : null}
                 {dirtySessionIds.has(session.sessionId) ? (
                   <span
-                    className="size-1.5 rounded-full bg-current"
+                    role="img"
+                    className="size-2 rounded-full bg-current"
                     aria-label="Còn thay đổi chưa lưu"
                   />
                 ) : null}

@@ -24,11 +24,11 @@ function glyphOf(container: HTMLElement): string | null {
 }
 
 describe("StatusIcon", () => {
-  it("tone success mặc định là dấu tick trên nền emerald", () => {
+  it("tone success mặc định là dấu tick trên nền success", () => {
     const { container } = render(<StatusIcon tone="success" label="Đạt" />);
 
     expect(glyphOf(container)).toBe("check");
-    expect(container.firstElementChild?.className).toContain("bg-emerald-500");
+    expect(container.firstElementChild?.className).toContain("bg-success");
   });
 
   it("tone danger mặc định là dấu X trên nền destructive", () => {
@@ -44,7 +44,7 @@ describe("StatusIcon", () => {
     );
 
     expect(glyphOf(container)).toBe("swords");
-    expect(container.firstElementChild?.className).toContain("bg-emerald-500");
+    expect(container.firstElementChild?.className).toContain("bg-success");
   });
 
   it("nhãn chỉ dành cho trình đọc màn hình", () => {

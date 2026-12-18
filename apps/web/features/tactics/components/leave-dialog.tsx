@@ -63,7 +63,7 @@ export function LeaveDialog({ guard }: { guard: LeaveGuard }) {
             onClick={() => void guard.saveAndLeave()}
           >
             {guard.saving ? <Spinner /> : <Save />}
-            {guard.saving ? "Đang lưu…" : "Lưu rồi rời"}
+            {guard.saving ? "Đang lưu..." : "Lưu rồi rời"}
           </Button>
         </DialogFooter>
       </DialogContent>

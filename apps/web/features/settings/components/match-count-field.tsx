@@ -46,7 +46,7 @@ export function MatchCountField({
       <div className="flex flex-col gap-1.5">
         <FieldCaption icon={<Swords />}>Số trận</FieldCaption>
         <p className="text-sm text-muted-foreground">
-          {value} trận — hệ thống tự tính theo tuần, không sửa được.
+          {value} trận - hệ thống tự tính theo tuần, không sửa được.
         </p>
       </div>
     );

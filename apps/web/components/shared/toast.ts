@@ -4,14 +4,11 @@ import type { CSSProperties } from "react";
 import { toast } from "sonner";
 
 /**
- * Accent of each tone. Emerald is the "Có" mark and the destructive red the "Không" one
+ * Accent of each tone. `--success` is the "Có" mark and the destructive red the "Không" one
  * (frontend.md §6), so a toast is coloured by the same vocabulary as the screen that raised it.
- *
- * `--color-green-*` would not work here: Tailwind 4 only emits the palette variables the app
- * actually uses, and nothing in this app is green.
  */
 const ACCENT = {
-  success: "var(--color-emerald-600)",
+  success: "var(--success)",
   error: "var(--destructive)",
 } as const;
 

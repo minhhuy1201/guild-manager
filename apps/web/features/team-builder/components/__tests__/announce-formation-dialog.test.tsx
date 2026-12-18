@@ -149,14 +149,14 @@ describe("AnnounceFormationDialog - bot không đăng được", () => {
   it("chưa lỗi thì không có nút copy", () => {
     renderDialog();
 
-    expect(screen.queryByRole("button", { name: /Copy nội dung/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Sao chép nội dung/ })).toBeNull();
   });
 
   it("lỗi thì hiện lý do, nút copy và một nút tải cho mỗi ảnh", () => {
     renderDialog({ failed: FAILED });
 
     expect(screen.getByText("Discord từ chối gửi tin.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Copy nội dung/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Sao chép nội dung/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Tải ảnh trận 1/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Tải ảnh trận 2/ })).toBeTruthy();
   });
@@ -169,7 +169,7 @@ describe("AnnounceFormationDialog - bot không đăng được", () => {
     });
     renderDialog({ failed: FAILED, note: "Đổi map trận 2" });
 
-    fireEvent.click(screen.getByRole("button", { name: /Copy nội dung/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Sao chép nội dung/ }));
 
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledOnce());
     const [text] = writeText.mock.calls[0] as [string];

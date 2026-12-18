@@ -12,6 +12,8 @@ import { GuildClassIcon } from "@/components/shared/guild-class-icon";
 import { Badge } from "@/components/ui/badge";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { ACTIONS_COLUMN, DISCORD_COLUMN } from "../lib/columns";
 import type { MemberAccess } from "../lib/member-access";
 import { ViewOnlyMark } from "./view-only-mark";
 
@@ -63,7 +65,7 @@ export function MemberRow({
       <TableCell>
         <GuildClassIcon guildClass={member.guildClass} />
       </TableCell>
-      <TableCell>
+      <TableCell className={DISCORD_COLUMN}>
         {member.discordId === null ? (
           <span className="text-sm text-muted-foreground">Chưa liên kết</span>
         ) : (
@@ -84,7 +86,7 @@ export function MemberRow({
           {GUILD_ROLE_LABEL[member.role]}
         </Badge>
       </TableCell>
-      <TableCell className="text-center">
+      <TableCell className={cn("text-center", ACTIONS_COLUMN)}>
         {access.canEdit ? (
           <RowActions>
             <EditAction
