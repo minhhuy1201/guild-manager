@@ -62,8 +62,6 @@ export interface NewRegistrant {
 /** Prisma error code for a write whose `where` matched no row. */
 const RECORD_NOT_FOUND = 'P2025';
 
-/** Prisma error code for a unique constraint violation (here, a primary key collision). */
-
 /** Column name as it appears in both Prisma conflict shapes, and inside `Character_discordId_key`. */
 const DISCORD_ID_COLUMN = 'discordId';
 

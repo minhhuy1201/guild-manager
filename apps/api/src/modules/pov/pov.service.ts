@@ -61,8 +61,6 @@ const RECENT_MATCH_DAYS = 14;
 /** Milliseconds in a day. */
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Prisma error code for a unique constraint violation. */
-
 /** Loads the battle day beside a POV: the codec builds the match label from it. */
 const WITH_DAY = {
   battleSession: {

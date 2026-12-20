@@ -1,3 +1,4 @@
+/** Prisma error code for a unique constraint violation. */
 const UNIQUE_VIOLATION = 'P2002';
 
 /**

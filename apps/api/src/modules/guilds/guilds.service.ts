@@ -33,8 +33,6 @@ const ROLE_IS_CLASS_ROLE =
 const CLASS_ROLE_IS_GUILD_ROLE =
   'Role này đang là role của một bang. Role lưu phái phải khác role bang.';
 
-/** Prisma error code for a unique constraint violation. */
-
 /**
  * The one owner of the Guild rows and of the Discord configuration hanging off them: each Guild's
  * role and channels, and the class roles of the whole Federation. Nothing else reads or writes
