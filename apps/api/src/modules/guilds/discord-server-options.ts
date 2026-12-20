@@ -90,7 +90,6 @@ export function toChannelOptions(
   };
 
   return channels
-    .filter((channel) => KIND_BY_TYPE.has(channel.type))
     .toSorted(
       (a, b) =>
         categoryPosition(a) - categoryPosition(b) ||
@@ -99,6 +98,7 @@ export function toChannelOptions(
     .flatMap((channel) => {
       const kind = KIND_BY_TYPE.get(channel.type);
 
+      // Voice, stage and category channels have no kind and drop out here.
       return kind
         ? [
             {
