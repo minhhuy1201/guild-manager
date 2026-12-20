@@ -87,3 +87,10 @@ Spec: [`docs/specs/federation.md`](../specs/federation.md) (approved 2026-12-20)
 - **Decision:** the header's Guild picker posts `{ guildId }` to the web app's own `POST /chon-bang` Route Handler, which runs the same Admin-list check and writes the `active_guild` cookie, answering 204 or `{ message }`. The `setActiveGuild` Server Action is gone; the check is a server-only function. The picker still reloads the page after a success.
 - **Reason:** a Server Action that writes a cookie makes Next stream a re-render of the open page back in its response. The reload started before that stream ended, and in production the cut-off stream (`TypeError: Error in input stream`) showed Next's global error screen until the reload landed.
 - **Changes:** `docs/plans/federation/architecture.md` line "setActiveGuild (server action)"; `features/guilds/api/switch-guild.ts` is exempt from the fetch lint rule because it calls the app's own route, not the backend.
+
+## 2026-12-20 - Header shows Điểm danh, Xếp team, Thiết lập; the rest sits in "Quản lý"
+
+- **Decided by:** user (chủ app)
+- **Decision:** the header nav links are Điểm danh, Xếp team and Thiết lập, in that order, each shown only to a viewer who may open it. Every other page the viewer may open (Chiến thuật, POV, Đua mèo, Nhật ký) sits in the "Quản lý" menu, in that order. Chiến thuật and POV are open to everyone, so every viewer now has the menu. The phone's tab bar is unchanged.
+- **Reason:** not recorded
+- **Changes:** `docs/specs/federation.md` Web section (line 411: "Điểm danh · Chiến thuật · POV · Quản lý ▾", "Quản lý gồm Xếp team, Đua mèo, Thiết lập, Nhật ký ... ẩn hẳn khi không có mục nào") and user story 59.

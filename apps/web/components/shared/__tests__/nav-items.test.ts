@@ -5,6 +5,8 @@ import type { Actor } from "@guild/shared/lib";
 import { ROUTES } from "@/config/routes";
 
 import {
+  headerBarItemsFor,
+  headerMenuItemsFor,
   isNavItemActive,
   manageItemsFor,
   NAV_ITEMS,
@@ -99,6 +101,51 @@ describe("manageItemsFor", () => {
       .map((item) => item.href);
 
     expect(desktopOnly).toEqual([ROUTES.teamBuilder]);
+  });
+});
+
+/**
+ * The header's links and menu entries a viewer is offered.
+ * @param actor - The viewer
+ * @returns The hrefs of the links, then of the menu entries, in display order
+ */
+function headerHrefs(actor: Actor): { bar: string[]; menu: string[] } {
+  return {
+    bar: headerBarItemsFor(actor).map((item) => item.href),
+    menu: headerMenuItemsFor(actor).map((item) => item.href),
+  };
+}
+
+describe("header: link và menu Quản lý", () => {
+  it("Admin: Điểm danh, Xếp team, Thiết lập là link; còn lại trong menu theo thứ tự", () => {
+    expect(headerHrefs({ role: GuildRole.ADMIN })).toEqual({
+      bar: [ROUTES.attendance, ROUTES.teamBuilder, ROUTES.settings],
+      menu: [ROUTES.tactics, ROUTES.pov, ROUTES.catRace, ROUTES.auditLog],
+    });
+  });
+
+  it("Member chỉ có link Điểm danh, menu giữ Chiến thuật và POV", () => {
+    expect(headerHrefs({ role: GuildRole.MEMBER })).toEqual({
+      bar: [ROUTES.attendance],
+      menu: [ROUTES.tactics, ROUTES.pov],
+    });
+  });
+
+  it("mỗi trang chỉ ở một chỗ, link hay menu", () => {
+    const { bar, menu } = headerHrefs({ role: GuildRole.ADMIN });
+
+    expect(bar.filter((href) => menu.includes(href))).toEqual([]);
+  });
+
+  it("Capability chỉ thêm đúng mục của nó, vào link hoặc vào menu", () => {
+    expect(headerHrefs(manager(Capability.TEAM_BUILDER))).toEqual({
+      bar: [ROUTES.attendance, ROUTES.teamBuilder],
+      menu: [ROUTES.tactics, ROUTES.pov],
+    });
+    expect(headerHrefs(manager(Capability.CAT_RACE))).toEqual({
+      bar: [ROUTES.attendance],
+      menu: [ROUTES.tactics, ROUTES.pov, ROUTES.catRace],
+    });
   });
 });
 

@@ -7,8 +7,8 @@ import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import type { Actor } from "@guild/shared/lib";
 
 import {
+  headerMenuItemsFor,
   isNavItemActive,
-  manageItemsFor,
 } from "@/components/shared/nav-items";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -26,19 +26,16 @@ interface ManageMenuProps {
 }
 
 /**
- * The "Quản lý" menu in the header nav: one entry for every management page the viewer may open
- * (team builder, cat race, settings), so the row keeps to three links plus this one. Renders
- * nothing when the viewer may open none of them - a Member never sees a menu they cannot use.
- * The trigger reads as the current page while one of its entries is open.
+ * The "Quản lý" menu in the header nav: every page the viewer may open that is not one of the
+ * header's links (Chiến thuật, POV, Đua mèo, Nhật ký), so the row keeps to three links plus this
+ * one. Chiến thuật and POV are open to everyone, so every viewer has the menu. The trigger reads as
+ * the current page while one of its entries is open.
  * @param props.actor - Whose entries to show
- * @returns The menu, or null when it would be empty
+ * @returns The menu
  */
 export function ManageMenu({ actor }: ManageMenuProps) {
   const pathname = usePathname();
-  const items = manageItemsFor(actor);
-
-  if (items.length === 0) return null;
-
+  const items = headerMenuItemsFor(actor);
   const isActive = items.some((item) => isNavItemActive(item, pathname));
 
   return (

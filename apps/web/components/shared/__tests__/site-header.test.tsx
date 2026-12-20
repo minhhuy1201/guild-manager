@@ -291,7 +291,7 @@ describe("SiteHeader - nav theo Capability", () => {
   }
 
   /**
-   * The entries of the header's "Quản lý" menu, opened for the read. Empty when the menu is hidden.
+   * The entries of the header's "Quản lý" menu, opened for the read.
    * @returns The entry names
    */
   async function manageNames(): Promise<string[]> {
@@ -306,40 +306,42 @@ describe("SiteHeader - nav theo Capability", () => {
     return screen.getAllByRole("menuitem").map((item) => item.textContent ?? "");
   }
 
-  it("Manager chưa có Grant nào thấy nav y hệt Member, không có menu Quản lý", async () => {
+  it("Manager chưa có Grant nào thấy nav y hệt Member: Điểm danh, và Chiến thuật, POV trong menu", async () => {
     signInAsManager();
 
     await renderHeader();
 
-    expect(navLinkNames()).toEqual(["Điểm danh", "Chiến thuật", "POV"]);
-    expect(await manageNames()).toEqual([]);
+    expect(navLinkNames()).toEqual(["Điểm danh"]);
+    expect(await manageNames()).toEqual(["Chiến thuật", "POV"]);
   });
 
-  it("Manager có Xếp team thấy mục Xếp team trong menu, không có Thiết lập", async () => {
+  it("Manager có Xếp team thấy Xếp team thành link của header, không có Thiết lập", async () => {
     signInAsManager(Capability.TEAM_BUILDER);
 
     await renderHeader();
 
-    expect(await manageNames()).toEqual(["Xếp team"]);
+    expect(navLinkNames()).toEqual(["Điểm danh", "Xếp team"]);
+    expect(await manageNames()).toEqual(["Chiến thuật", "POV"]);
   });
 
   it.each([Capability.SCHEDULE, Capability.MEMBERS, Capability.ATTENDANCE])(
-    "Manager có %s thì menu có Thiết lập",
+    "Manager có %s thì header có link Thiết lập",
     async (capability) => {
       signInAsManager(capability);
 
       await renderHeader();
 
-      expect(await manageNames()).toContain("Thiết lập");
+      expect(navLinkNames()).toEqual(["Điểm danh", "Thiết lập"]);
     }
   );
 
-  it("Capability Đua mèo mở mục Đua mèo trong menu, không mở Thiết lập", async () => {
+  it("Capability Đua mèo thêm mục Đua mèo vào menu, không mở Thiết lập", async () => {
     signInAsManager(Capability.CAT_RACE, Capability.TACTICS);
 
     await renderHeader();
 
-    expect(await manageNames()).toEqual(["Đua mèo"]);
+    expect(navLinkNames()).toEqual(["Điểm danh"]);
+    expect(await manageNames()).toEqual(["Chiến thuật", "POV", "Đua mèo"]);
   });
 
   it("khi /auth/me lỗi, Manager không có mục nào thêm", async () => {
@@ -348,7 +350,7 @@ describe("SiteHeader - nav theo Capability", () => {
 
     await renderHeader();
 
-    expect(navLinkNames()).toEqual(["Điểm danh", "Chiến thuật", "POV"]);
+    expect(navLinkNames()).toEqual(["Điểm danh"]);
   });
 
   it("token Admin cũ mà /auth/me báo giờ là Member thì không thấy mục quản trị nào", async () => {
@@ -365,7 +367,7 @@ describe("SiteHeader - nav theo Capability", () => {
 
     await renderHeader();
 
-    expect(navLinkNames()).toEqual(["Điểm danh", "Chiến thuật", "POV"]);
+    expect(navLinkNames()).toEqual(["Điểm danh"]);
   });
 
   it("token Admin mà /auth/me lỗi thì nav chỉ còn như Member", async () => {
@@ -374,7 +376,7 @@ describe("SiteHeader - nav theo Capability", () => {
 
     await renderHeader();
 
-    expect(navLinkNames()).toEqual(["Điểm danh", "Chiến thuật", "POV"]);
+    expect(navLinkNames()).toEqual(["Điểm danh"]);
   });
 
   it("token Member cũ mà /auth/me báo giờ là Quản lý có Xếp team thì thấy mục này ngay", async () => {
@@ -391,6 +393,6 @@ describe("SiteHeader - nav theo Capability", () => {
 
     await renderHeader();
 
-    expect(await manageNames()).toContain("Xếp team");
+    expect(navLinkNames()).toContain("Xếp team");
   });
 });

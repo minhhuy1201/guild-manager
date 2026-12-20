@@ -57,12 +57,19 @@ async function openMenu(actor: Actor): Promise<string[]> {
 }
 
 describe("ManageMenu - menu Quản lý của header", () => {
-  it("Admin thấy Xếp team, Đua mèo, Thiết lập, Nhật ký", async () => {
+  it("Admin thấy Chiến thuật, POV, Đua mèo, Nhật ký", async () => {
     expect(await openMenu({ role: GuildRole.ADMIN })).toEqual([
-      "Xếp team",
+      "Chiến thuật",
+      "POV",
       "Đua mèo",
-      "Thiết lập",
       "Nhật ký",
+    ]);
+  });
+
+  it("Member vẫn có menu, với Chiến thuật và POV", async () => {
+    expect(await openMenu({ role: GuildRole.MEMBER })).toEqual([
+      "Chiến thuật",
+      "POV",
     ]);
   });
 
@@ -72,13 +79,20 @@ describe("ManageMenu - menu Quản lý của header", () => {
         role: GuildRole.MANAGER,
         capabilities: [Capability.CAT_RACE],
       })
-    ).toEqual(["Đua mèo"]);
+    ).toEqual(["Chiến thuật", "POV", "Đua mèo"]);
   });
 
-  it("Đương Gia mở được Thiết lập", async () => {
+  it("Đương Gia mở được Nhật ký", async () => {
     expect(await openMenu({ role: GuildRole.GUILD_LEADER })).toContain(
-      "Thiết lập"
+      "Nhật ký"
     );
+  });
+
+  it("Xếp team và Thiết lập là link của header, không nằm trong menu", async () => {
+    const names = await openMenu({ role: GuildRole.ADMIN });
+
+    expect(names).not.toContain("Xếp team");
+    expect(names).not.toContain("Thiết lập");
   });
 
   it("mỗi mục là một link tới đúng trang", async () => {
@@ -86,30 +100,17 @@ describe("ManageMenu - menu Quản lý của header", () => {
 
     expect(
       screen.getAllByRole("menuitem").map((item) => item.getAttribute("href"))
-    ).toEqual([
-      ROUTES.teamBuilder,
-      ROUTES.catRace,
-      ROUTES.settings,
-      ROUTES.auditLog,
-    ]);
+    ).toEqual([ROUTES.tactics, ROUTES.pov, ROUTES.catRace, ROUTES.auditLog]);
   });
 
-  it("không có mục nào thì ẩn hẳn cả menu", () => {
-    const { container } = render(
-      <ManageMenu
-        actor={{ role: GuildRole.MANAGER, capabilities: [Capability.TACTICS] }}
-      />
-    );
+  it("đang ở POV thì nút Quản lý sáng lên", () => {
+    pathname = ROUTES.pov;
+    render(<ManageMenu actor={{ role: GuildRole.MEMBER }} />);
 
-    expect(container.innerHTML).toBe("");
-  });
-
-  it("Member không thấy menu", () => {
-    const { container } = render(
-      <ManageMenu actor={{ role: GuildRole.MEMBER }} />
-    );
-
-    expect(container.innerHTML).toBe("");
+    expect(
+      screen.getByRole("button", { name: /Quản lý/ }).className
+    ).toContain("text-foreground");
+    pathname = ROUTES.attendance;
   });
 
   it("đang ở một trang quản lý (kể cả trang con) thì nút Quản lý sáng lên", () => {
