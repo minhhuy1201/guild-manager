@@ -143,8 +143,15 @@ describe('schedule and attendance across Guilds (real Postgres)', () => {
 
       const idsA = (a.json as { id: string }[]).map((s) => s.id);
       const idsB = (b.json as { id: string }[]).map((s) => s.id);
-      expect(idsA.sort()).toEqual(['gw-giang-ho-2026-07-20', SCRIM_A]);
-      expect(idsB.sort()).toEqual(['gw-lon-ton-2026-07-20', CLOSED_B, SCRIM_B]);
+      expect(idsA.sort((a, b) => a.localeCompare(b))).toEqual([
+        'gw-giang-ho-2026-07-20',
+        SCRIM_A,
+      ]);
+      expect(idsB.sort((a, b) => a.localeCompare(b))).toEqual([
+        'gw-lon-ton-2026-07-20',
+        CLOSED_B,
+        SCRIM_B,
+      ]);
       const wars = await prisma.battleSession.findMany({
         where: { isGuildWar: true },
         select: { id: true, guildId: true, deadline: true, matchCount: true },

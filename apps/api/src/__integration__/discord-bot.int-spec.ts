@@ -127,7 +127,10 @@ describe('Discord bot across Guilds (real Postgres)', () => {
 
       const outcomes = await harness.get(ReminderService).runScheduled();
 
-      expect(Object.keys(outcomes).sort()).toEqual([GUILD_A, GUILD_B]);
+      expect(Object.keys(outcomes).sort((a, b) => a.localeCompare(b))).toEqual([
+        GUILD_A,
+        GUILD_B,
+      ]);
       const recipients = sendAll.mock.calls.map(([batch]) =>
         batch.map((recipient) => recipient.discordId),
       );
@@ -162,8 +165,10 @@ describe('Discord bot across Guilds (real Postgres)', () => {
   it('offers the `bang` choices of exactly the Guild rows', async () => {
     const ids = await harness.get(GuildsService).ids();
 
-    expect(GUILD_CHOICES.map((choice) => choice.value).sort()).toEqual(
-      [...ids].sort(),
-    );
+    expect(
+      GUILD_CHOICES.map((choice) => choice.value).sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    ).toEqual([...ids].sort((a, b) => a.localeCompare(b)));
   });
 });

@@ -222,7 +222,9 @@ describe('formations and team settings across Guilds (real Postgres)', () => {
       );
 
       expect(
-        (json as { sessionId: string }[]).map((day) => day.sessionId).sort(),
+        (json as { sessionId: string }[])
+          .map((day) => day.sessionId)
+          .sort((a, b) => a.localeCompare(b)),
       ).toEqual(['gw-giang-ho-2026-07-20', SCRIM_A]);
     });
 

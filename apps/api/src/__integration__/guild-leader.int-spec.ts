@@ -352,7 +352,9 @@ describe('Guild Leader (real Postgres)', () => {
       await holder;
       const results = await sent;
 
-      expect(results.map((result) => result.status).sort()).toEqual([200, 400]);
+      expect(
+        results.map((result) => result.status).sort((a, b) => a - b),
+      ).toEqual([200, 400]);
       await expect(
         prisma.character.count({
           where: { guildId: GUILD_A, role: GuildRole.GUILD_LEADER },
