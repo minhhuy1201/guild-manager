@@ -177,6 +177,8 @@ not on what it may import: `session.ts` carries `import "server-only"` and no `"
 is how `getAccessToken` always travelled. The 401 it throws is the sentence the UI shows verbatim,
 and `features/auth/api/__tests__/auth-header.test.ts` pins that wording and the status.
 
+**A cookie write followed by a reload is a Route Handler, not a Server Action.** Next re-renders the open page after a Server Action sets or deletes a cookie and streams the result back in the action's response (`node_modules/next/dist/docs/01-app/01-getting-started/07-mutating-data.md`, "set or delete a cookie in a Server Action"). `useSwitchGuild` reloaded the page the moment the action's value arrived; in production the render was slow enough that the reload cut the stream off, the browser logged `TypeError: Error in input stream`, and Next showed its global "This page couldn't load" screen until the reload landed. `POST /chon-bang` answers 204 with no stream, so there is nothing to cut off. Decision: `docs/decisions/federation.md`, 2026-12-20.
+
 **A Server Action returns a rejection; it never throws one.** In a production build React sends the
 client only a digest for an error thrown by a Server Action, and the client rebuilds a bare
 `Error` carrying React's minified code 441: the backend's Vietnamese sentence and its status code are both gone. A thrown 401 is then no longer a 401 to

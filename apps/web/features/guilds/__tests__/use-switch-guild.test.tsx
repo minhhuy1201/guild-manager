@@ -3,13 +3,11 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ setActiveGuild: vi.fn(), toastError: vi.fn() }));
+const m = vi.hoisted(() => ({ fetch: vi.fn(), toastError: vi.fn() }));
 
-vi.mock("../api/switch-guild-action", () => ({
-  setActiveGuild: m.setActiveGuild,
-}));
 vi.mock("@/components/shared/toast", () => ({ toastError: m.toastError }));
 
+import { ROUTES } from "@/config/routes";
 import { useSwitchGuild } from "../hooks/use-switch-guild";
 
 afterEach(() => {
@@ -23,6 +21,7 @@ afterEach(() => {
 function setup() {
   const assign = vi.fn();
   vi.stubGlobal("location", { reload: assign });
+  vi.stubGlobal("fetch", m.fetch);
   const client = new QueryClient();
   const { result } = renderHook(() => useSwitchGuild(), {
     wrapper: ({ children }) => (
@@ -34,28 +33,46 @@ function setup() {
 }
 
 describe("useSwitchGuild", () => {
-  it("lưu bang rồi tải lại trang đang mở (reload giữ nguyên địa chỉ và xoá cache)", async () => {
-    m.setActiveGuild.mockResolvedValue({ ok: true, data: undefined });
+  it("lưu bang qua route /chon-bang rồi tải lại trang (reload giữ địa chỉ và xoá cache)", async () => {
+    m.fetch.mockResolvedValue(new Response(null, { status: 204 }));
     const { result, assign } = setup();
 
     act(() => result.current.switchGuild("lon-ton"));
 
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
-    expect(m.setActiveGuild).toHaveBeenCalledWith("lon-ton");
+    expect(m.fetch).toHaveBeenCalledWith(
+      ROUTES.switchGuild,
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ guildId: "lon-ton" }),
+      })
+    );
   });
 
   it("bị từ chối thì báo lỗi và không tải lại", async () => {
-    m.setActiveGuild.mockResolvedValue({
-      ok: false,
-      message: "Không tìm thấy bang này.",
-      statusCode: 404,
-    });
+    m.fetch.mockResolvedValue(
+      Response.json({ message: "Không tìm thấy bang này." }, { status: 404 })
+    );
     const { result, assign } = setup();
 
     act(() => result.current.switchGuild("nope"));
 
     await waitFor(() =>
       expect(m.toastError).toHaveBeenCalledWith("Không tìm thấy bang này.")
+    );
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("câu trả lời không có lời (vd. trang HTML) thì báo câu chung", async () => {
+    m.fetch.mockResolvedValue(new Response("<html>", { status: 500 }));
+    const { result, assign } = setup();
+
+    act(() => result.current.switchGuild("lon-ton"));
+
+    await waitFor(() =>
+      expect(m.toastError).toHaveBeenCalledWith(
+        "Không đổi được bang, vui lòng thử lại."
+      )
     );
     expect(assign).not.toHaveBeenCalled();
   });

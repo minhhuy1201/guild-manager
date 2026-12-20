@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { GuildClass } from '@guild/shared/enums';
 
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import type { DiscordServerClient } from '../discord-server.client';
@@ -265,6 +266,7 @@ describe('GuildsService', () => {
 
     const roles = await service.classRoles();
 
+    expect(Object.keys(roles).sort()).toEqual(Object.values(GuildClass).sort());
     expect(Object.values(roles).every((id) => id === null)).toBe(true);
   });
 

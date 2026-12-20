@@ -14,6 +14,7 @@ export const ROUTES = {
   login: "/dang-nhap",
   loginCallback: "/dang-nhap/discord",
   loginRegistration: "/dang-nhap/hoan-tat",
+  switchGuild: "/chon-bang",
 } as const;
 
 /**

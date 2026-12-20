@@ -11,6 +11,11 @@ export const guildIdSchema = z.string().min(1);
 
 export type GuildId = z.infer<typeof guildIdSchema>;
 
+/** Body of the web app's POST to pick the Guild an Admin manages. */
+export const switchGuildSchema = z.object({ guildId: guildIdSchema });
+
+export type SwitchGuildInput = z.infer<typeof switchGuildSchema>;
+
 /** Header the web app sends the active Guild in. The API reads it for an Admin only. */
 export const GUILD_HEADER = "x-guild-id";
 

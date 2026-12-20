@@ -1,6 +1,9 @@
-import { AUDIT_FEDERATION_METADATA } from '../../../common';
 import { accessOf, guardsOf } from '../../../__tests__/guards-of';
-import { CapabilityGuard, JwtAuthGuard } from '../../../common';
+import {
+  AUDIT_FEDERATION_METADATA,
+  CapabilityGuard,
+  JwtAuthGuard,
+} from '../../../common';
 import { GuildsController } from '../guilds.controller';
 
 describe('GuildsController', () => {
