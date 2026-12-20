@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { BotChannelPurpose } from "../enums/bot-channel-purpose.enum";
+import {
+  BotChannelPurpose,
+  DISCORD_CHANNEL_KINDS,
+} from "../enums/bot-channel-purpose.enum";
 import { GuildClass } from "../enums/guild-class.enum";
 
 /**
@@ -103,10 +106,11 @@ export const discordRoleOptionSchema = z.object({
 
 export type DiscordRoleOption = z.infer<typeof discordRoleOptionSchema>;
 
-/** A text channel of the Discord server the bot can see, for a dropdown. */
+/** A text, announcement, forum or media channel of the Discord server the bot can see, for a dropdown. */
 export const discordChannelOptionSchema = z.object({
   id: z.string(),
   name: z.string(),
+  kind: z.enum(DISCORD_CHANNEL_KINDS),
   /** Name of the category the channel sits under; null at the top level */
   category: z.string().nullable(),
 });

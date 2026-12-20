@@ -94,3 +94,10 @@ Spec: [`docs/specs/federation.md`](../specs/federation.md) (approved 2026-12-20)
 - **Decision:** the header nav links are Điểm danh, Xếp team and Thiết lập, in that order, each shown only to a viewer who may open it. Every other page the viewer may open (Chiến thuật, POV, Đua mèo, Nhật ký) sits in the "Quản lý" menu, in that order. Chiến thuật and POV are open to everyone, so every viewer now has the menu. The phone's tab bar is unchanged.
 - **Reason:** not recorded
 - **Changes:** `docs/specs/federation.md` Web section (line 411: "Điểm danh · Chiến thuật · POV · Quản lý ▾", "Quản lý gồm Xếp team, Đua mèo, Thiết lập, Nhật ký ... ẩn hẳn khi không có mục nào") and user stories 58 and 59; `docs/plans/federation/12-header-gon.md` line 5 (three links Điểm danh, Chiến thuật, POV) and line 14 (menu hidden when empty).
+
+## 2026-12-20 - Forum and media channels in the channel picker (ticket 20)
+
+- **Decided by:** user (chủ app)
+- **Decision:** (a) Only the three mention-only purposes (Khám acc, Nghịch Thuỷ Hàn, Báo bận) list forum (type 15) and media (type 16) channels; the four purposes where the bot posts keep the old text and announcement filter. (b) Media channels follow the same rule as forum channels. (c) The API adds no channel-type check on save. (d) Code first: the four Discord verifications in ticket 20 are NOT yet done (channels endpoint returns types 15 and 16, `<#id>` links to the forum, `/cau-hinh-kenh` behaviour in a forum and its posts, forums and media refuse plain bot messages). The channel type numbers and these behaviours are unverified knowledge of the Discord API.
+- **Reason:** the three purposes only mention the channel; posting into a forum would fail at runtime where nobody watches. A second check on save is one more place to keep in step with the type list.
+- **Changes:** ticket 20 "Quyết định cần chủ app chốt"; defers its "Việc cần kiểm chứng trước khi code" until after the code.

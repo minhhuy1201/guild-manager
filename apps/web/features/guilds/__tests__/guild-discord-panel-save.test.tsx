@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BotChannelPurpose, GuildClass } from "@guild/shared/enums";
 import type { GuildDiscordConfig } from "@guild/shared/schemas";
@@ -41,7 +41,10 @@ vi.mock("../hooks/use-guild-discord", () => ({
         { id: "1", name: "Giang Hồ" },
         { id: "2", name: "Lon Ton" },
       ],
-      channels: [{ id: "9", name: "bang-chien", category: null }],
+      channels: [
+        { id: "9", name: "bang-chien", kind: "text", category: null },
+        { id: "20", name: "kham-acc", kind: "forum", category: null },
+      ],
     }),
   useUpdateGuildDiscordConfig: () => ({ isPending: false, mutateAsync: m.updateGuild }),
   useUpdateClassRoles: () => ({ isPending: false, mutateAsync: m.updateClasses }),
@@ -98,6 +101,22 @@ describe("GuildDiscordPanel save", () => {
     render(<GuildDiscordPanel isAdmin />);
 
     expect(screen.queryByText(/thay đổi chưa lưu/)).toBeNull();
+  });
+
+  it("kênh forum chỉ có trong ô Khám acc, Nghịch Thuỷ Hàn và Báo bận", () => {
+    render(<GuildDiscordPanel isAdmin />);
+
+    const hasForum = (purpose: BotChannelPurpose) =>
+      within(screen.getByTestId(`guild-channel-${purpose}`)).queryByText("#kham-acc") !== null;
+    const withForum = Object.values(BotChannelPurpose).filter(hasForum);
+
+    expect(withForum.toSorted()).toEqual(
+      [
+        BotChannelPurpose.KHAM_ACC,
+        BotChannelPurpose.NGHICH_THUY_HAN,
+        BotChannelPurpose.BAO_BAN,
+      ].toSorted()
+    );
   });
 
   it("đổi role bang: thanh lưu đếm một thay đổi, Lưu gửi role mới rồi báo thành công", async () => {

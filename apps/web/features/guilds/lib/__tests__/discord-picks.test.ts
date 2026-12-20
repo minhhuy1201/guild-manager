@@ -1,3 +1,5 @@
+import { BotChannelPurpose } from "@guild/shared/enums";
+import type { DiscordChannelOption } from "@guild/shared/schemas";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,9 +13,9 @@ const ROLES = [
   { id: "2", name: "Lon Ton" },
 ];
 
-const CHANNELS = [
-  { id: "10", name: "bang-chien", category: "Bang hội" },
-  { id: "11", name: "chung", category: null },
+const CHANNELS: DiscordChannelOption[] = [
+  { id: "10", name: "bang-chien", kind: "text", category: "Bang hội" },
+  { id: "11", name: "chung", kind: "announcement", category: null },
 ];
 
 describe("rolePickOptions", () => {
@@ -36,16 +38,55 @@ describe("rolePickOptions", () => {
 
 describe("channelPickOptions", () => {
   it("tên kênh kèm danh mục khi có", () => {
-    expect(channelPickOptions(CHANNELS, null)).toEqual([
+    expect(channelPickOptions(BotChannelPurpose.BANG_CHIEN, CHANNELS, null)).toEqual([
       { id: "10", label: "#bang-chien · Bang hội" },
       { id: "11", label: "#chung" },
     ]);
   });
 
   it("kênh đã chọn mà bot không thấy nữa vẫn hiện, nói rõ", () => {
-    expect(channelPickOptions(CHANNELS, "99")[0]).toEqual({
+    expect(channelPickOptions(BotChannelPurpose.BANG_CHIEN, CHANNELS, "99")[0]).toEqual({
       id: "99",
       label: "Kênh bot không thấy (99)",
+    });
+  });
+});
+
+describe("channelPickOptions by purpose", () => {
+  const WITH_FORUMS: DiscordChannelOption[] = [
+    ...CHANNELS,
+    { id: "20", name: "kham-acc", kind: "forum", category: null },
+    { id: "21", name: "anh", kind: "media", category: null },
+  ];
+  const MENTION_ONLY = [
+    BotChannelPurpose.KHAM_ACC,
+    BotChannelPurpose.NGHICH_THUY_HAN,
+    BotChannelPurpose.BAO_BAN,
+  ];
+  const POSTED_TO = Object.values(BotChannelPurpose).filter(
+    (purpose) => !MENTION_ONLY.includes(purpose)
+  );
+
+  it.each(MENTION_ONLY)("%s liệt kê cả forum và media", (purpose) => {
+    expect(channelPickOptions(purpose, WITH_FORUMS, null).map((o) => o.id)).toEqual([
+      "10",
+      "11",
+      "20",
+      "21",
+    ]);
+  });
+
+  it.each(POSTED_TO)("%s không liệt kê forum và media", (purpose) => {
+    expect(channelPickOptions(purpose, WITH_FORUMS, null).map((o) => o.id)).toEqual([
+      "10",
+      "11",
+    ]);
+  });
+
+  it("forum đã lưu cho Khám acc hiện đúng tên, không phải 'Kênh bot không thấy'", () => {
+    expect(channelPickOptions(BotChannelPurpose.KHAM_ACC, WITH_FORUMS, "20")).toContainEqual({
+      id: "20",
+      label: "#kham-acc",
     });
   });
 });

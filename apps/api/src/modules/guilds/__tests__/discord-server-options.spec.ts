@@ -65,18 +65,21 @@ describe('toRoleOptions', () => {
 });
 
 describe('toChannelOptions', () => {
-  it('chỉ giữ kênh chữ và kênh thông báo, kèm tên danh mục', () => {
+  it('giữ kênh chữ, thông báo, forum và media kèm loại kênh và tên danh mục; bỏ kênh thoại', () => {
     const channels = [
       channel({ id: 'cat', type: 4, name: 'Bang hội', position: 0 }),
       channel({ id: 'text', type: 0, name: 'bang-chien', parent_id: 'cat' }),
       channel({ id: 'news', type: 5, name: 'thong-bao', position: 1 }),
       channel({ id: 'voice', type: 2, name: 'voice' }),
-      channel({ id: 'forum', type: 15, name: 'forum' }),
+      channel({ id: 'forum', type: 15, name: 'kham-acc', position: 2 }),
+      channel({ id: 'media', type: 16, name: 'anh', position: 3 }),
     ];
 
     expect(toChannelOptions(channels)).toEqual([
-      { id: 'news', name: 'thong-bao', category: null },
-      { id: 'text', name: 'bang-chien', category: 'Bang hội' },
+      { id: 'news', name: 'thong-bao', kind: 'announcement', category: null },
+      { id: 'forum', name: 'kham-acc', kind: 'forum', category: null },
+      { id: 'media', name: 'anh', kind: 'media', category: null },
+      { id: 'text', name: 'bang-chien', kind: 'text', category: 'Bang hội' },
     ]);
   });
 
@@ -100,7 +103,7 @@ describe('toChannelOptions', () => {
 
   it('kênh không có tên hiện bằng id, để vẫn chọn được', () => {
     expect(toChannelOptions([channel({ id: '9', name: null })])).toEqual([
-      { id: '9', name: '9', category: null },
+      { id: '9', name: '9', kind: 'text', category: null },
     ]);
   });
 });

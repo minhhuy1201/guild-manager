@@ -10,7 +10,7 @@ Spec: [`docs/specs/federation.md`](../../specs/federation.md) · Decisions: [`do
 
 **Model:** sonnet - thêm trường loại kênh vào danh sách, lọc theo mục đích ở web, không đổi schema Prisma
 
-**Status:** todo
+**Status:** code done; Discord verifications and the manual `/chao-mung` check pending (see decision log 2026-12-20)
 
 **Việc cần kiểm chứng trước khi code** (như ghi chú "verified against the local test application" trong `DiscordServerClient`; ghi kết quả vào decision log):
 - `GET /guilds/{id}/channels` trả kênh forum (loại 15) và media (loại 16) với bot token, kèm `name`, `parent_id`.
