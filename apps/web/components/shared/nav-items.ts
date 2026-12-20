@@ -15,7 +15,7 @@ import { can, type Actor } from "@guild/shared/lib";
 import { ROUTES } from "@/config/routes";
 import { SETTINGS_CAPABILITIES } from "@/config/settings-capabilities";
 
-/** One entry of the main navigation or of the "Quản lý" menu. */
+/** One page of the app's navigation. */
 export interface NavItem {
   /** Route the entry leads to */
   href: string;
@@ -42,7 +42,8 @@ export interface NavItem {
 }
 
 /**
- * The main navigation, in display order - open to everyone, shown in the header nav from `sm` up.
+ * The pages open to everyone, in display order. The phone's tab bar shows those that are not
+ * `desktopOnly`; the header nav regroups them with `MANAGE_ITEMS` (see `HEADER_BAR_HREFS`).
  * "Lịch sử điểm danh" is a tab of the attendance page, so the attendance entry stays current there.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -74,8 +75,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
 ];
 
 /**
- * The pages the "Quản lý" menu lists, in display order - each one only for a viewer holding a
- * Capability that opens it.
+ * The management pages, in display order - each one only for a viewer holding a Capability that
+ * opens it. They are the phone's "Quản lý" sheet; the header nav regroups them with `NAV_ITEMS`.
  */
 export const MANAGE_ITEMS: readonly NavItem[] = [
   {
@@ -114,6 +115,19 @@ export const MANAGE_ITEMS: readonly NavItem[] = [
 ];
 
 /**
+ * The pages the header nav shows as links, in this order. Every other page a viewer may open sits
+ * in its "Quản lý" menu, in the order of `ALL_ITEMS`.
+ */
+const HEADER_BAR_HREFS: readonly string[] = [
+  ROUTES.attendance,
+  ROUTES.teamBuilder,
+  ROUTES.settings,
+];
+
+/** Every page, in the order the header's "Quản lý" menu lists those that are not header links. */
+const ALL_ITEMS: readonly NavItem[] = [...NAV_ITEMS, ...MANAGE_ITEMS];
+
+/**
  * Keep the entries a viewer may see.
  * @param items - Entries to filter
  * @param actor - The viewer's role and Grants
@@ -140,7 +154,7 @@ function isGuildLeaderOrAdmin(actor: Actor): boolean {
 }
 
 /**
- * The main navigation entries a viewer is shown.
+ * The phone's tab bar entries open to everyone, minus what the viewer may not see.
  * @param actor - The viewer's role and Grants
  * @returns The entries open to everyone plus those whose Capability the viewer holds
  */
@@ -149,13 +163,38 @@ export function navItemsFor(actor: Actor): NavItem[] {
 }
 
 /**
- * The entries of the "Quản lý" menu a viewer is shown. Empty when the viewer may manage nothing,
- * which hides the menu altogether.
+ * The management pages a viewer is shown on a phone.
  * @param actor - The viewer's role and Grants
  * @returns The management pages whose Capability the viewer holds
  */
 export function manageItemsFor(actor: Actor): NavItem[] {
   return visibleTo(MANAGE_ITEMS, actor);
+}
+
+/**
+ * The links of the header nav: attendance, team builder and settings, in that order, each only when
+ * the viewer may open it.
+ * @param actor - The viewer's role and Grants
+ * @returns The links to show before the "Quản lý" menu
+ */
+export function headerBarItemsFor(actor: Actor): NavItem[] {
+  const visible = visibleTo(ALL_ITEMS, actor);
+
+  return HEADER_BAR_HREFS.flatMap((href) =>
+    visible.filter((item) => item.href === href)
+  );
+}
+
+/**
+ * The entries of the header's "Quản lý" menu: every page the viewer may open that is not a header
+ * link. Never empty, since the pages open to everyone are in it.
+ * @param actor - The viewer's role and Grants
+ * @returns The pages behind the menu, in display order
+ */
+export function headerMenuItemsFor(actor: Actor): NavItem[] {
+  return visibleTo(ALL_ITEMS, actor).filter(
+    (item) => !HEADER_BAR_HREFS.includes(item.href)
+  );
 }
 
 /**

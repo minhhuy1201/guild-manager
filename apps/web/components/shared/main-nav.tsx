@@ -7,7 +7,10 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Actor } from "@guild/shared/lib";
 
 import { ManageMenu } from "@/components/shared/manage-menu";
-import { isNavItemActive, navItemsFor } from "@/components/shared/nav-items";
+import {
+  headerBarItemsFor,
+  isNavItemActive,
+} from "@/components/shared/nav-items";
 import { buttonVariants } from "@/components/ui/button";
 import { PAGE_NAV_TRANSITION } from "@/lib/page-transition";
 import { cn } from "@/lib/utils";
@@ -32,9 +35,10 @@ interface MainNavProps {
  * Items needing a Capability only render for a viewer who holds one - the actual access control is the proxy's and the
  * server layout's job.
  *
- * From `sm` up only: on a phone the same entries move to `MobileTabBar` at the bottom of the
- * screen, each with its name. The management pages sit behind one "Quản lý" menu so the row is three
- * links and a menu, which is what fits the header from 640px.
+ * From `sm` up only: on a phone the entries move to `MobileTabBar` at the bottom of the screen,
+ * each with its name. The header shows Điểm danh, Xếp team and Thiết lập as links and every other
+ * page behind one "Quản lý" menu, so the row is three links and a menu, which is what fits the
+ * header from 640px.
  * @param props.actor - Whose entries to show
  * @returns The navigation bar
  */
@@ -45,7 +49,7 @@ export function MainNav({ actor }: MainNavProps) {
   // Off for the first placement, so the bar appears under the active link instead of sliding in
   // from the left edge on every full page load.
   const [isSettled, setIsSettled] = useState(false);
-  const items = navItemsFor(actor);
+  const items = headerBarItemsFor(actor);
   const activeHref = items.find((item) => isNavItemActive(item, pathname))
     ?.href;
 

@@ -44,21 +44,23 @@ beforeEach(() => {
 });
 
 describe("MainNav - các mục", () => {
-  it("Member thấy ba link và không có menu Quản lý", () => {
+  it("Member thấy link Điểm danh và menu Quản lý, không có Xếp team hay Thiết lập", () => {
     render(<MainNav actor={MEMBER} />);
 
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Điểm danh",
-      "Chiến thuật",
-      "POV",
     ]);
-    expect(screen.queryByRole("button", { name: /Quản lý/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Quản lý/ })).toBeTruthy();
   });
 
-  it("Admin có thêm menu Quản lý, các trang quản lý không phải link ngoài menu", () => {
+  it("Admin thấy Điểm danh, Xếp team, Thiết lập theo thứ tự rồi tới menu Quản lý", () => {
     render(<MainNav actor={ADMIN} />);
 
-    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Điểm danh",
+      "Xếp team",
+      "Thiết lập",
+    ]);
     expect(screen.getByRole("button", { name: /Quản lý/ })).toBeTruthy();
   });
 
@@ -86,13 +88,15 @@ describe("MainNav - mục active và indicator", () => {
   });
 
   it("một indicator chung trỏ tới mục active", () => {
-    nav.pathname = ROUTES.pov;
-    const { container } = render(<MainNav actor={MEMBER} />);
+    nav.pathname = ROUTES.settings;
+    const { container } = render(<MainNav actor={ADMIN} />);
 
     const indicators = container.querySelectorAll('[data-slot="nav-indicator"]');
 
     expect(indicators).toHaveLength(1);
-    expect(indicators[0].getAttribute("data-active-href")).toBe(ROUTES.pov);
+    expect(indicators[0].getAttribute("data-active-href")).toBe(
+      ROUTES.settings
+    );
   });
 
   it("route không thuộc nav thì không có mục active và indicator ẩn", () => {
