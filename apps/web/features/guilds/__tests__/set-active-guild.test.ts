@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -57,5 +59,14 @@ describe("setActiveGuild", () => {
       message: "Hết phiên",
       statusCode: 401,
     });
+  });
+
+  it("không phải Server Action: ghi cookie rồi reload bằng action thì cắt ngang luồng render", () => {
+    const source = readFileSync(
+      join(__dirname, "../api/set-active-guild.ts"),
+      "utf8"
+    );
+
+    expect(source).not.toMatch(/^\s*["']use server["']/m);
   });
 });

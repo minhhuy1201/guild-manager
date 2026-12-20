@@ -3,7 +3,7 @@ import type { SwitchGuildInput } from "@guild/shared/schemas";
 import { ROUTES } from "@/config/routes";
 import { ApiError } from "@/lib/api-client";
 
-/** Shown when the answer carries no message, e.g. the proxy sent a login page instead. */
+/** Shown when a failed answer carries no message, e.g. a 5xx error page instead of JSON. */
 const SWITCH_FAILED_MESSAGE = "Không đổi được bang, vui lòng thử lại.";
 
 /**
