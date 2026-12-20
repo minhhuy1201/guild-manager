@@ -37,6 +37,7 @@ import {
 } from '../../common';
 import { verifyResponse } from '../../config';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { isUniqueViolation } from '../../infrastructure/prisma/is-unique-violation';
 import {
   BattleSessionsService,
   type ScheduledSession,
@@ -61,7 +62,6 @@ const RECENT_MATCH_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Prisma error code for a unique constraint violation. */
-const UNIQUE_VIOLATION = 'P2002';
 
 /** Loads the battle day beside a POV: the codec builds the match label from it. */
 const WITH_DAY = {
@@ -568,18 +568,4 @@ function searchTextOf(choice: PovMatchChoice): string {
  */
 function normalise(text: string): string {
   return text.normalize('NFC').trim().toLocaleLowerCase('vi');
-}
-
-/**
- * Whether this error is a Prisma unique constraint violation.
- * @param error - The caught error
- * @returns true for P2002
- */
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === UNIQUE_VIOLATION
-  );
 }

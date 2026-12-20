@@ -13,6 +13,7 @@ import {
 import type { GuildDirectory } from '../../common';
 import { verifyResponse } from '../../config';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { isUniqueViolation } from '../../infrastructure/prisma/is-unique-violation';
 import { DiscordServerClient } from './discord-server.client';
 import {
   toClassRoles,
@@ -33,7 +34,6 @@ const CLASS_ROLE_IS_GUILD_ROLE =
   'Role này đang là role của một bang. Role lưu phái phải khác role bang.';
 
 /** Prisma error code for a unique constraint violation. */
-const UNIQUE_VIOLATION = 'P2002';
 
 /**
  * The one owner of the Guild rows and of the Discord configuration hanging off them: each Guild's
@@ -251,18 +251,4 @@ export class GuildsService implements GuildDirectory {
       throw error;
     }
   }
-}
-
-/**
- * Whether this error is a Prisma unique constraint violation.
- * @param error - The caught error
- * @returns true for P2002
- */
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === UNIQUE_VIOLATION
-  );
 }

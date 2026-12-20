@@ -33,6 +33,7 @@ import {
   PrismaService,
   type PrismaTransactionClient,
 } from '../../infrastructure/prisma/prisma.service';
+import { isUniqueViolation } from '../../infrastructure/prisma/is-unique-violation';
 import { AuditService } from '../audit/audit.public';
 import { isSessionLocked } from '../battle-sessions/battle-sessions.public';
 import { GuildsService } from '../guilds/guilds.public';
@@ -62,7 +63,6 @@ export interface NewRegistrant {
 const RECORD_NOT_FOUND = 'P2025';
 
 /** Prisma error code for a unique constraint violation (here, a primary key collision). */
-const UNIQUE_VIOLATION = 'P2002';
 
 /** Column name as it appears in both Prisma conflict shapes, and inside `Character_discordId_key`. */
 const DISCORD_ID_COLUMN = 'discordId';
@@ -921,19 +921,5 @@ function isRecordNotFound(error: unknown): boolean {
     error !== null &&
     'code' in error &&
     error.code === RECORD_NOT_FOUND
-  );
-}
-
-/**
- * Whether this error is a Prisma unique constraint violation.
- * @param error - The caught error
- * @returns true for P2002
- */
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === UNIQUE_VIOLATION
   );
 }
