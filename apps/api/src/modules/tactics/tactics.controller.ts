@@ -14,13 +14,19 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Capability } from '@guild/shared/enums';
 import type {
+  GuildId,
   TacticDetail,
   TacticInsigniaEntry,
   TacticSummary,
   TacticTokenPreset,
 } from '@guild/shared/schemas';
 
-import { CapabilityGuard, JwtAuthGuard, RequireCapability } from '../../common';
+import {
+  CapabilityGuard,
+  CurrentGuild,
+  JwtAuthGuard,
+  RequireCapability,
+} from '../../common';
 import {
   CreateTacticDto,
   CreateTokenPresetDto,
@@ -43,28 +49,33 @@ export class TacticsController {
   constructor(private readonly tactics: TacticsService) {}
 
   /**
-   * Every tactic, newest edit first, without the scene.
+   * Every tactic of the active Guild, newest edit first, without the scene.
+   * @param guildId - The active Guild
    * @returns Tactic summaries
    */
   @Get()
   @ApiOperation({ summary: 'Danh sách chiến thuật' })
-  list(): Promise<TacticSummary[]> {
-    return this.tactics.list();
+  list(@CurrentGuild() guildId: GuildId): Promise<TacticSummary[]> {
+    return this.tactics.list(guildId);
   }
 
   /**
    * The seven Insignia, each under its current name.
    * Declared before `:id` so the literal path is not swallowed by the parameter route.
+   * @param guildId - The active Guild
    * @returns Insignia in display order
    */
   @Get('insignia')
   @ApiOperation({ summary: 'Danh sách Quân hiệu kèm tên hiện tại' })
-  listInsignia(): Promise<TacticInsigniaEntry[]> {
-    return this.tactics.listInsignia();
+  listInsignia(
+    @CurrentGuild() guildId: GuildId,
+  ): Promise<TacticInsigniaEntry[]> {
+    return this.tactics.listInsignia(guildId);
   }
 
   /**
-   * Give an Insignia the guild's own name; a name equal to the default restores it.
+   * Give an Insignia the active Guild's own name; a name equal to the default restores it.
+   * @param guildId - The active Guild
    * @param params - key: which Insignia
    * @param body - label: the new name
    * @returns The Insignia as it now stands
@@ -74,14 +85,16 @@ export class TacticsController {
   @RequireCapability(Capability.TACTICS)
   @ApiOperation({ summary: 'Đổi tên Quân hiệu' })
   renameInsignia(
+    @CurrentGuild() guildId: GuildId,
     @Param() params: InsigniaKeyParamDto,
     @Body() body: RenameInsigniaDto,
   ): Promise<TacticInsigniaEntry> {
-    return this.tactics.renameInsignia(params.key, body.label);
+    return this.tactics.renameInsignia(guildId, params.key, body.label);
   }
 
   /**
    * Restore an Insignia's default name. Succeeds when it already wears it.
+   * @param guildId - The active Guild
    * @param params - key: which Insignia
    */
   @Delete('insignia/:key')
@@ -89,23 +102,28 @@ export class TacticsController {
   @RequireCapability(Capability.TACTICS)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Khôi phục tên mặc định của Quân hiệu' })
-  resetInsignia(@Param() params: InsigniaKeyParamDto): Promise<void> {
-    return this.tactics.resetInsignia(params.key);
+  resetInsignia(
+    @CurrentGuild() guildId: GuildId,
+    @Param() params: InsigniaKeyParamDto,
+  ): Promise<void> {
+    return this.tactics.resetInsignia(guildId, params.key);
   }
 
   /**
-   * The token palette's saved presets.
+   * The active Guild's saved token palette presets.
    * Declared before `:id` so the literal path is not swallowed by the parameter route.
+   * @param guildId - The active Guild
    * @returns Presets in display order
    */
   @Get('token-presets')
   @ApiOperation({ summary: 'Danh sách quân cờ tự đặt' })
-  listPresets(): Promise<TacticTokenPreset[]> {
-    return this.tactics.listPresets();
+  listPresets(@CurrentGuild() guildId: GuildId): Promise<TacticTokenPreset[]> {
+    return this.tactics.listPresets(guildId);
   }
 
   /**
-   * Add a preset to the palette.
+   * Add a preset to the active Guild's palette.
+   * @param guildId - The active Guild
    * @param body - label and icon key
    * @returns The preset just created
    */
@@ -113,12 +131,16 @@ export class TacticsController {
   @UseGuards(CapabilityGuard)
   @RequireCapability(Capability.TACTICS)
   @ApiOperation({ summary: 'Thêm quân cờ' })
-  createPreset(@Body() body: CreateTokenPresetDto): Promise<TacticTokenPreset> {
-    return this.tactics.createPreset(body);
+  createPreset(
+    @CurrentGuild() guildId: GuildId,
+    @Body() body: CreateTokenPresetDto,
+  ): Promise<TacticTokenPreset> {
+    return this.tactics.createPreset(guildId, body);
   }
 
   /**
    * Delete a preset. Tactics already drawn keep the tokens they captured.
+   * @param guildId - The active Guild
    * @param id - Preset id
    */
   @Delete('token-presets/:id')
@@ -126,23 +148,31 @@ export class TacticsController {
   @RequireCapability(Capability.TACTICS)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Xoá quân cờ' })
-  removePreset(@Param('id') id: string): Promise<void> {
-    return this.tactics.removePreset(id);
+  removePreset(
+    @CurrentGuild() guildId: GuildId,
+    @Param('id') id: string,
+  ): Promise<void> {
+    return this.tactics.removePreset(guildId, id);
   }
 
   /**
    * One tactic with its whole scene.
+   * @param guildId - The active Guild
    * @param id - Tactic id
    * @returns The tactic
    */
   @Get(':id')
   @ApiOperation({ summary: 'Một chiến thuật kèm toàn bộ bản vẽ' })
-  get(@Param('id') id: string): Promise<TacticDetail> {
-    return this.tactics.get(id);
+  get(
+    @CurrentGuild() guildId: GuildId,
+    @Param('id') id: string,
+  ): Promise<TacticDetail> {
+    return this.tactics.get(guildId, id);
   }
 
   /**
-   * Create a tactic holding one empty stage.
+   * Create a tactic holding one empty stage, in the active Guild.
+   * @param guildId - The active Guild
    * @param body - name, and an optional description
    * @returns The tactic just created
    */
@@ -150,12 +180,16 @@ export class TacticsController {
   @UseGuards(CapabilityGuard)
   @RequireCapability(Capability.TACTICS)
   @ApiOperation({ summary: 'Tạo chiến thuật' })
-  create(@Body() body: CreateTacticDto): Promise<TacticDetail> {
-    return this.tactics.create(body);
+  create(
+    @CurrentGuild() guildId: GuildId,
+    @Body() body: CreateTacticDto,
+  ): Promise<TacticDetail> {
+    return this.tactics.create(guildId, body);
   }
 
   /**
    * Rename a tactic, or rewrite its description or its notes.
+   * @param guildId - The active Guild
    * @param id - Tactic id
    * @param body - The fields to change
    * @returns The updated summary
@@ -165,14 +199,16 @@ export class TacticsController {
   @RequireCapability(Capability.TACTICS)
   @ApiOperation({ summary: 'Đổi tên, mô tả hoặc ghi chú chiến thuật' })
   update(
+    @CurrentGuild() guildId: GuildId,
     @Param('id') id: string,
     @Body() body: UpdateTacticDto,
   ): Promise<TacticSummary> {
-    return this.tactics.update(id, body);
+    return this.tactics.update(guildId, id, body);
   }
 
   /**
    * Overwrite the whole scene.
+   * @param guildId - The active Guild
    * @param id - Tactic id
    * @param body - scene: the whole document
    * @returns The tactic with the scene just written
@@ -182,14 +218,16 @@ export class TacticsController {
   @RequireCapability(Capability.TACTICS)
   @ApiOperation({ summary: 'Lưu toàn bộ bản vẽ' })
   saveStages(
+    @CurrentGuild() guildId: GuildId,
     @Param('id') id: string,
     @Body() body: SaveTacticStagesDto,
   ): Promise<TacticDetail> {
-    return this.tactics.saveStages(id, body.scene);
+    return this.tactics.saveStages(guildId, id, body.scene);
   }
 
   /**
    * Delete a tactic.
+   * @param guildId - The active Guild
    * @param id - Tactic id
    */
   @Delete(':id')
@@ -197,7 +235,10 @@ export class TacticsController {
   @RequireCapability(Capability.TACTICS)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Xoá chiến thuật' })
-  remove(@Param('id') id: string): Promise<void> {
-    return this.tactics.remove(id);
+  remove(
+    @CurrentGuild() guildId: GuildId,
+    @Param('id') id: string,
+  ): Promise<void> {
+    return this.tactics.remove(guildId, id);
   }
 }

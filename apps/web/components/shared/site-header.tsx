@@ -1,8 +1,5 @@
 import Link from "next/link";
 
-import { Capability } from "@guild/shared/enums";
-import { can } from "@guild/shared/lib";
-
 import { GuildSeal } from "@/components/shared/guild-seal";
 import { HeaderLoginButton } from "@/components/shared/header-login-button";
 import { MainNav } from "@/components/shared/main-nav";
@@ -11,6 +8,7 @@ import { ThemeSwitch } from "@/components/shared/theme-switch";
 import { ROUTES } from "@/config/routes";
 import { UserMenu } from "@/features/auth";
 import { getActor, getMe } from "@/features/auth/server";
+import { GuildSwitcher } from "@/features/guilds";
 import { APP_SHELL_WIDTH } from "@/lib/layout";
 import { PAGE_NAV_TRANSITION } from "@/lib/page-transition";
 import { cn } from "@/lib/utils";
@@ -23,11 +21,20 @@ import { cn } from "@/lib/utils";
 const BRAND =
   "-m-1 flex min-w-0 items-center gap-3 rounded-lg p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
+/** The Federation's name: what a visitor, or a session `/auth/me` could not read, sees. */
+const FEDERATION_NAME = "Liên đoàn Mèo Mập";
+
+interface GuildNameProps {
+  /** Name of the Guild being shown */
+  name: string;
+}
+
 /**
  * The guild's seal and name, with the game's name as a small caption once there is room for it.
- * @returns The seal next to "Mèo Mập Giang Hồ"
+ * @param props.name - Name of the Guild being shown
+ * @returns The seal next to the Guild's name
  */
-function GuildName() {
+function GuildName({ name }: GuildNameProps) {
   return (
     <>
       <GuildSeal />
@@ -38,7 +45,7 @@ function GuildName() {
           which keeps the home link named. */}
       <span className="sr-only min-w-0 flex-col leading-tight lg:not-sr-only lg:flex">
         <span className="truncate font-heading text-lg font-semibold tracking-tight sm:text-xl">
-          Mèo Mập Giang Hồ
+          {name}
         </span>
         {/* `lang` so the browser picks a Chinese face for the glyphs rather than a Vietnamese one. */}
         <span
@@ -53,7 +60,8 @@ function GuildName() {
 }
 
 /**
- * The app's top header: the guild name "Mèo Mập Giang Hồ" and, once signed in, the main nav - in
+ * The app's top header: the name of the Guild being shown ("Liên đoàn Mèo Mập" to a visitor) and,
+ * once signed in, the main nav - in
  * the header from `sm` up, in the tab bar at the bottom of a phone's screen below it. A visitor gets
  * the guild's public page behind the mark and a way to sign in.
  * Reads the actor on the server to decide whether to show the nav at all, and which items it
@@ -67,6 +75,17 @@ export async function SiteHeader() {
   const actor = await getActor();
   const meResult = actor ? await getMe() : null;
   const me = meResult?.ok ? meResult.data : null;
+  const activeGuild = me?.activeGuild ?? null;
+  const brandName = activeGuild?.name ?? FEDERATION_NAME;
+  const renderAccount =(variant: "avatar" | "tab") =>
+    actor && (
+      <UserMenu
+        label={me?.character?.name ?? me?.discordUsername ?? null}
+        discordId={actor.discordId}
+        avatarHash={me?.discordAvatar ?? null}
+        variant={variant}
+      />
+    );
 
   return (
     <>
@@ -90,15 +109,26 @@ export async function SiteHeader() {
             APP_SHELL_WIDTH
           )}
         >
-          {/* The mark always leads to the guild's public page, signed in or not; the week's
+          {/* An Admin's mark opens the Guild picker, whose last entry leads to the public page;
+              for everyone else it is a link to that page, signed in or not. The week's
               attendance is one click away in the nav. */}
-          <Link
-            href={ROUTES.landing}
-            transitionTypes={PAGE_NAV_TRANSITION}
-            className={BRAND}
-          >
-            <GuildName />
-          </Link>
+          {activeGuild && me && me.guilds.length > 0 ? (
+            <GuildSwitcher
+              activeGuild={activeGuild}
+              guilds={me.guilds}
+              className={BRAND}
+            >
+              <GuildName name={brandName} />
+            </GuildSwitcher>
+          ) : (
+            <Link
+              href={ROUTES.landing}
+              transitionTypes={PAGE_NAV_TRANSITION}
+              className={BRAND}
+            >
+              <GuildName name={brandName} />
+            </Link>
+          )}
           <ThemeSwitch />
           {/* Signed out there is nothing to navigate between, only a way in. */}
           {!actor && (
@@ -109,12 +139,8 @@ export async function SiteHeader() {
           {actor && (
             <div className="ml-auto flex shrink-0 items-center gap-2.5">
               <MainNav actor={actor} />
-              <UserMenu
-                label={me?.character?.name ?? me?.discordUsername ?? null}
-                discordId={actor.discordId}
-                avatarHash={me?.discordAvatar ?? null}
-                canRaceCats={can(actor, Capability.CAT_RACE)}
-              />
+              {/* Below `sm` the account menu is the tab bar's "Tôi" slot. */}
+              <div className="max-sm:hidden">{renderAccount("avatar")}</div>
             </div>
           )}
         </div>
@@ -122,7 +148,9 @@ export async function SiteHeader() {
       {/* A sibling of the header, not a child: the header's backdrop blur would become the
           containing block of the bar's `position: fixed` and pin it to the header instead of the
           bottom of the screen. */}
-      {actor && <MobileTabBar actor={actor} />}
+      {actor && (
+        <MobileTabBar actor={actor} account={renderAccount("tab")} />
+      )}
     </>
   );
 }

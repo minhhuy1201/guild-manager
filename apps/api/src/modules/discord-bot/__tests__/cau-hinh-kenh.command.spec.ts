@@ -5,6 +5,10 @@ import { cauHinhKenhCommand } from '../commands/cau-hinh-kenh.command';
 import type { CommandDeps } from '../commands/command.types';
 import { MESSAGE_FLAG } from '../discord.constants';
 import { DiscordApiError } from '../discord-rest';
+import { channelsOver, FULL_CONFIG } from './guild-discord.fixture';
+
+/** The caller's Guild: the channel is saved for it. */
+const GUILD = 'lon-ton';
 
 const BARE_INTERACTION = {
   type: 2 as const,
@@ -40,7 +44,13 @@ const INTERACTION = withPurpose('ADMIN_ALERT');
 function actor(role: GuildRole): unknown {
   return {
     actor: { sub: '111', role, type: TOKEN_TYPE.access },
-    character: { id: 'meo-beo-k7ma3x', name: 'Mèo Béo', discordId: '111' },
+    guildId: GUILD,
+    character: {
+      guildId: GUILD,
+      id: 'meo-beo-k7ma3x',
+      name: 'Mèo Béo',
+      discordId: '111',
+    },
   };
 }
 
@@ -51,19 +61,20 @@ function actor(role: GuildRole): unknown {
  * @returns Stubbed deps plus the `set` mock, for assertions
  */
 function makeDeps(resolved: unknown, postMessage: jest.Mock) {
-  const set = jest.fn().mockResolvedValue(undefined);
+  const { channels, setChannel: set } = channelsOver(FULL_CONFIG);
 
   const deps = {
+    audit: { record: jest.fn().mockResolvedValue(undefined) },
     actors: { resolve: jest.fn().mockResolvedValue(resolved) },
     rest: { postMessage },
-    channels: { set },
+    channels,
   } as never as CommandDeps;
 
   return { deps, set };
 }
 
 describe('/cau-hinh-kenh', () => {
-  it('lưu đúng channel đang gõ lệnh', async () => {
+  it('lưu đúng channel đang gõ lệnh, cho bang của người gõ', async () => {
     const postMessage = jest.fn().mockResolvedValue(undefined);
     const { deps, set } = makeDeps(actor(GuildRole.ADMIN), postMessage);
 
@@ -71,19 +82,22 @@ describe('/cau-hinh-kenh', () => {
 
     expect(postMessage).toHaveBeenCalledTimes(1);
     expect(postMessage).toHaveBeenCalledWith('424242', expect.anything());
-    expect(set).toHaveBeenCalledWith('ADMIN_ALERT', '424242');
+    expect(set).toHaveBeenCalledWith(GUILD, 'ADMIN_ALERT', '424242');
     expect(reply.data.flags).toBe(MESSAGE_FLAG.ephemeral);
   });
 
-  // The old default pointed at the reminder channel, which no longer exists.
-  it('muc-dich là option bắt buộc, ba lựa chọn', () => {
+  it('muc-dich là option bắt buộc, đủ bảy mục đích với nhãn tiếng Việt', () => {
     const [option] = cauHinhKenhCommand.definition.options ?? [];
 
     expect(option.required).toBe(true);
-    expect(option.choices?.map((choice) => choice.value)).toEqual([
-      'ADMIN_ALERT',
-      'GENERAL_NOTI',
-      'POV',
+    expect(option.choices).toEqual([
+      { name: 'Bang chiến', value: 'BANG_CHIEN' },
+      { name: 'Báo bận', value: 'BAO_BAN' },
+      { name: 'Nghịch Thuỷ Hàn', value: 'NGHICH_THUY_HAN' },
+      { name: 'Khám acc', value: 'KHAM_ACC' },
+      { name: 'Thông báo chung', value: 'GENERAL_NOTI' },
+      { name: 'Cảnh báo admin', value: 'ADMIN_ALERT' },
+      { name: 'POV', value: 'POV' },
     ]);
   });
 
@@ -158,43 +172,40 @@ describe('/cau-hinh-kenh', () => {
       deps,
     );
 
-    expect(set).toHaveBeenCalledWith('ADMIN_ALERT', '424242');
-    const [, message] = postMessage.mock.calls[0] as [
-      string,
-      { content: string },
-    ];
-    expect(message.content).toContain('báo lỗi cho admin');
+    expect(set).toHaveBeenCalledWith(GUILD, 'ADMIN_ALERT', '424242');
+    expect(postMessage).toHaveBeenCalledWith('424242', {
+      content:
+        '✅ Channel này đã được đặt làm kênh "Cảnh báo admin" của Mèo Mập Giang Hồ: nơi bot báo lỗi và danh sách người không nhận được tin nhắc điểm danh.',
+    });
     expect(reply.data.content).toBe(
-      'Đã lưu. Từ giờ bot sẽ báo lỗi và danh sách người không nhận được tin nhắc điểm danh trong channel này.',
+      'Đã lưu kênh "Cảnh báo admin" cho Mèo Mập Giang Hồ. Từ giờ đây là nơi bot báo lỗi và danh sách người không nhận được tin nhắc điểm danh.',
     );
   });
 
-  it('muc-dich = GENERAL_NOTI: đặt kênh thông báo chung, tin xác nhận đúng câu', async () => {
-    const postMessage = jest.fn().mockResolvedValue(undefined);
-    const { deps, set } = makeDeps(actor(GuildRole.ADMIN), postMessage);
+  it.each([
+    'BANG_CHIEN',
+    'BAO_BAN',
+    'NGHICH_THUY_HAN',
+    'KHAM_ACC',
+    'GENERAL_NOTI',
+    'POV',
+  ])(
+    'muc-dich = %s: lưu cho bang, câu xác nhận nêu tên kênh và tên bang',
+    async (purpose) => {
+      const postMessage = jest.fn().mockResolvedValue(undefined);
+      const { deps, set } = makeDeps(actor(GuildRole.ADMIN), postMessage);
 
-    await cauHinhKenhCommand.execute(withPurpose('GENERAL_NOTI'), deps);
+      const reply = await cauHinhKenhCommand.execute(
+        withPurpose(purpose),
+        deps,
+      );
 
-    expect(set).toHaveBeenCalledWith('GENERAL_NOTI', '424242');
-    expect(postMessage).toHaveBeenCalledWith('424242', {
-      content: '✅ Channel này đã được đặt làm nơi bot gửi thông báo chung.',
-    });
-  });
-
-  it('muc-dich = POV: đặt kênh POV, tin xác nhận đúng câu', async () => {
-    const postMessage = jest.fn().mockResolvedValue(undefined);
-    const { deps, set } = makeDeps(actor(GuildRole.ADMIN), postMessage);
-
-    const reply = await cauHinhKenhCommand.execute(withPurpose('POV'), deps);
-
-    expect(set).toHaveBeenCalledWith('POV', '424242');
-    expect(postMessage).toHaveBeenCalledWith('424242', {
-      content: '✅ Channel này đã được đặt làm nơi bot đăng POV mới nộp.',
-    });
-    expect(reply.data.content).toBe(
-      'Đã lưu. Từ giờ bot sẽ đăng POV mới nộp trong channel này.',
-    );
-  });
+      expect(set).toHaveBeenCalledWith(GUILD, purpose, '424242');
+      expect(reply.data.content).toMatch(
+        /^Đã lưu kênh ".+" cho Mèo Mập Giang Hồ\. Từ giờ đây là nơi .+\.$/,
+      );
+    },
+  );
 
   it('giá trị lạ: ném lỗi nhắc discord:register', async () => {
     const postMessage = jest.fn();

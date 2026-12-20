@@ -9,6 +9,7 @@ import { Capability, PovRemovalReason } from '@guild/shared/enums';
 import type { GuildClass } from '@guild/shared/enums';
 import { can, formatPovMatchLabel, youtubeEmbedUrl } from '@guild/shared/lib';
 import type {
+  GuildId,
   PovClosedLabel,
   PovDayDetail,
   PovDaysPage,
@@ -36,6 +37,7 @@ import {
 } from '../../common';
 import { verifyResponse } from '../../config';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { isUniqueViolation } from '../../infrastructure/prisma/is-unique-violation';
 import {
   BattleSessionsService,
   type ScheduledSession,
@@ -58,9 +60,6 @@ const RECENT_MATCH_DAYS = 14;
 
 /** Milliseconds in a day. */
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Prisma error code for a unique constraint violation. */
-const UNIQUE_VIOLATION = 'P2002';
 
 /** Loads the battle day beside a POV: the codec builds the match label from it. */
 const WITH_DAY = {
@@ -98,19 +97,24 @@ export class PovService {
   /**
    * Submit a POV for a started match. The submitter's earlier visible POV for that match, if any,
    * becomes REPLACED in the same transaction.
+   * @param guildId - The active Guild; a battle day of another Guild reads as missing
    * @param member - The submitter
    * @param input - Match and link, already validated by `povSubmitSchema`
    * @returns The new POV
    * @throws ForbiddenException when the submitter no longer has a member row
-   * @throws NotFoundException when the battle day does not exist
+   * @throws NotFoundException when the battle day does not exist in the active Guild
    * @throws BadRequestException when the match is outside the day or has not started
    * @throws ConflictException when a second submission for the same match commits first
    */
-  async submit(member: CurrentMember, input: PovSubmit): Promise<PovRow> {
+  async submit(
+    guildId: GuildId,
+    member: CurrentMember,
+    input: PovSubmit,
+  ): Promise<PovRow> {
     const now = this.clock.now();
     const [character, session] = await Promise.all([
       this.characters.findById(member.memberId),
-      this.battleSessions.findById(input.sessionId),
+      this.battleSessions.findById(guildId, input.sessionId),
     ]);
 
     if (!character) throw new ForbiddenException(NOT_A_MEMBER);
@@ -123,6 +127,7 @@ export class PovService {
     }
 
     const team = await this.teamBuilder.teamOf(
+      guildId,
       session.id,
       input.matchIndex,
       character.id,
@@ -167,14 +172,21 @@ export class PovService {
 
   /**
    * The matches the `/pov` picker offers: started within the last two weeks, newest first.
+   * @param guildId - The Guild whose battle days are offered
    * @param query - What the member has typed so far; empty matches everything
    * @returns At most 25 matches
    */
-  async recentMatches(query: string): Promise<PovMatchChoice[]> {
+  async recentMatches(
+    guildId: GuildId,
+    query: string,
+  ): Promise<PovMatchChoice[]> {
     const since = new Date(
       this.clock.now().getTime() - RECENT_MATCH_DAYS * DAY_MS,
     );
-    const sessions = await this.battleSessions.readStartedSessions(since);
+    const sessions = await this.battleSessions.readStartedSessions(
+      guildId,
+      since,
+    );
     const needle = normalise(query);
 
     const choices = sessions
@@ -189,20 +201,22 @@ export class PovService {
    * One page of the started battle days, newest first, each with how many visible POVs the caller
    * may see. Only the page's days are counted. `hasPov` keeps the days with a POV the caller may
    * see, so a member's count and filter agree.
+   * @param guildId - The active Guild
    * @param member - The caller
    * @param query - The page, its size and the filters
    * @returns The page of days with their total
    * @throws ForbiddenException unless the caller holds the POV Capability
    */
   async listDays(
+    guildId: GuildId,
     member: CurrentMember,
     query: PovDaysQuery,
   ): Promise<PovDaysPage> {
     assertCanViewPov(member);
 
-    const onlyIds = query.hasPov ? await this.sessionIdsWithPov() : null;
+    const onlyIds = query.hasPov ? await this.sessionIdsWithPov(guildId) : null;
     const { items: sessions, total } =
-      await this.battleSessions.readStartedPage({
+      await this.battleSessions.readStartedPage(guildId, {
         ...pageArgs(query),
         opponent: query.q || null,
         isGuildWar: toIsGuildWar(query.kind),
@@ -223,6 +237,7 @@ export class PovService {
 
   /**
    * One started battle day's POVs, grouped by match, every POV with its label.
+   * @param guildId - The active Guild; a battle day of another Guild reads as missing
    * @param member - The caller
    * @param sessionId - The battle day
    * @returns The day with its POVs, without links
@@ -231,12 +246,13 @@ export class PovService {
    * @throws BadRequestException when the day has not started
    */
   async listDay(
+    guildId: GuildId,
     member: CurrentMember,
     sessionId: string,
   ): Promise<PovDayDetail> {
     assertCanViewPov(member);
 
-    const session = await this.battleSessions.findById(sessionId);
+    const session = await this.battleSessions.findById(guildId, sessionId);
 
     if (!session) throw new NotFoundException(SESSION_NOT_FOUND);
 
@@ -258,15 +274,20 @@ export class PovService {
    * Open a POV. Someone with the POV Capability gets the link whatever its state; the submitter
    * gets it for their own visible POV; anyone else is told they have no access, and nothing about the
    * POV. Every opening that returns the link logs one POV view, so the log has no gaps.
+   * @param guildId - The active Guild; a POV of another Guild's battle day reads as missing
    * @param member - The caller
    * @param povId - The POV
    * @returns The link and player URL, or why there is none
-   * @throws NotFoundException when the POV does not exist
+   * @throws NotFoundException when the POV does not exist in the active Guild
    * @throws ForbiddenException when the caller no longer has a member row
    */
-  async open(member: CurrentMember, povId: string): Promise<PovOpenResult> {
-    const pov = await this.prisma.pov.findUnique({
-      where: { id: povId },
+  async open(
+    guildId: GuildId,
+    member: CurrentMember,
+    povId: string,
+  ): Promise<PovOpenResult> {
+    const pov = await this.prisma.pov.findFirst({
+      where: inGuild(guildId, povId),
       include: WITH_DAY,
     });
 
@@ -300,12 +321,15 @@ export class PovService {
   /**
    * One page of the caller's own POVs across every battle day, newest first. A hidden POV
    * stays in the list with its label, so its submitter can still delete it; replaced and deleted
-   * ones do not.
+   * ones do not. Only the active Guild's battle days count: a POV submitted before the member
+   * changed Guild stays with the Guild it was submitted in.
+   * @param guildId - The active Guild
    * @param member - The caller
    * @param query - The page, its size and the kind of battle day
    * @returns The page of the caller's current POVs, without links, with their total
    */
   async listMine(
+    guildId: GuildId,
     member: CurrentMember,
     query: PovMineQuery,
   ): Promise<PovMinePage> {
@@ -313,7 +337,8 @@ export class PovService {
     const where = {
       submitterId: member.memberId,
       removedAt: null,
-      ...(isGuildWar === null ? {} : { battleSession: { isGuildWar } }),
+      battleSession:
+        isGuildWar === null ? { guildId } : { guildId, isGuildWar },
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.pov.findMany({
@@ -333,13 +358,21 @@ export class PovService {
   /**
    * Delete the caller's own POV (soft: the row and its view log stay). Hidden POVs may be deleted
    * too. Submitting again afterwards creates a new POV.
+   * @param guildId - The active Guild; a POV of another Guild's battle day reads as missing
    * @param member - The caller
    * @param povId - The POV
-   * @throws NotFoundException when the POV does not exist or is already replaced or deleted
+   * @throws NotFoundException when the POV does not exist in the active Guild or is already
+   *   replaced or deleted
    * @throws ForbiddenException unless the caller submitted the POV
    */
-  async remove(member: CurrentMember, povId: string): Promise<void> {
-    const pov = await this.prisma.pov.findUnique({ where: { id: povId } });
+  async remove(
+    guildId: GuildId,
+    member: CurrentMember,
+    povId: string,
+  ): Promise<void> {
+    const pov = await this.prisma.pov.findFirst({
+      where: inGuild(guildId, povId),
+    });
 
     if (!pov || pov.removedAt) throw new NotFoundException(POV_NOT_FOUND);
     if (pov.submitterId !== member.memberId) {
@@ -360,22 +393,24 @@ export class PovService {
 
   /**
    * Hide a POV from members, or show it again. Needs the POV Capability. Showing it again clears who hid it.
+   * @param guildId - The active Guild; a POV of another Guild's battle day reads as missing
    * @param member - The caller
    * @param povId - The POV
    * @param hidden - true to hide, false to show again
    * @returns The POV as the caller now sees it
    * @throws ForbiddenException unless the caller holds the POV Capability
-   * @throws NotFoundException when the POV does not exist
+   * @throws NotFoundException when the POV does not exist in the active Guild
    */
   async setHidden(
+    guildId: GuildId,
     member: CurrentMember,
     povId: string,
     hidden: boolean,
   ): Promise<PovRow> {
     assertCanViewPov(member);
 
-    const pov = await this.prisma.pov.findUnique({
-      where: { id: povId },
+    const pov = await this.prisma.pov.findFirst({
+      where: inGuild(guildId, povId),
       include: WITH_DAY,
     });
 
@@ -413,13 +448,14 @@ export class PovService {
   }
 
   /**
-   * The days with at least one current POV, hidden ones included.
+   * The Guild's days with at least one current POV, hidden ones included.
+   * @param guildId - The Guild whose days are read
    * @returns The battle day ids
    */
-  private async sessionIdsWithPov(): Promise<string[]> {
+  private async sessionIdsWithPov(guildId: GuildId): Promise<string[]> {
     const days = await this.prisma.pov.groupBy({
       by: ['battleSessionId'],
-      where: { removedAt: null },
+      where: { removedAt: null, battleSession: { guildId } },
     });
 
     return days.map((day) => day.battleSessionId);
@@ -455,6 +491,17 @@ export class PovService {
 
     return { status: 'REPLACED', currentPovId: current?.id ?? null };
   }
+}
+
+/**
+ * Where-clause for one POV read by id: a POV has no Guild column and belongs to its battle day's
+ * Guild, so a POV of another Guild matches nothing.
+ * @param guildId - The active Guild
+ * @param povId - The POV
+ * @returns The Prisma filter
+ */
+function inGuild(guildId: GuildId, povId: string) {
+  return { id: povId, battleSession: { guildId } };
 }
 
 /**
@@ -519,18 +566,4 @@ function searchTextOf(choice: PovMatchChoice): string {
  */
 function normalise(text: string): string {
   return text.normalize('NFC').trim().toLocaleLowerCase('vi');
-}
-
-/**
- * Whether this error is a Prisma unique constraint violation.
- * @param error - The caught error
- * @returns true for P2002
- */
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === UNIQUE_VIOLATION
-  );
 }

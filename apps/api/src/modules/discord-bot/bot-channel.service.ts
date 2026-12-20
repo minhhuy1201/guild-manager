@@ -1,52 +1,70 @@
 import { Injectable } from '@nestjs/common';
+import type { BotChannelPurpose } from '@guild/shared/enums';
+import type { GuildDiscordConfig, GuildId } from '@guild/shared/schemas';
 
-import { PrismaService } from '../../infrastructure/prisma/prisma.service';
-
-/**
- * What the bot posts in a channel. A union rather than a Prisma enum - see the model's comment in
- * schema.prisma: the value never crosses the network.
- */
-export type BotChannelPurpose = 'ADMIN_ALERT' | 'GENERAL_NOTI' | 'POV';
+import { GuildsService } from '../guilds/guilds.public';
+import { requireChannel } from './discord-config';
 
 /**
- * Reads and writes the channels the bot posts to, by purpose.
- *
- * Talks to Prisma straight from the service rather than through a repository: two calls on one
- * table is not the "complex or repeated queries" that earns one.
+ * The bot's view of a Guild's Discord configuration: which channel a message goes to and which role
+ * it pings. Reads and writes through `GuildsService`, the configuration's one owner.
  */
 @Injectable()
 export class BotChannelService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly guilds: GuildsService) {}
 
   /**
-   * The channel configured for a purpose.
-   *
-   * `null` is a normal state, not a failure: an admin may simply not have run `/cau-hinh-kenh` yet.
-   * Unlike a missing env variable this cannot be checked at boot, so the caller decides what to do
-   * about it.
-   *
+   * The channel a Guild picked for a purpose, when missing is a normal state the caller handles
+   * itself (the admin alert, the POV post).
+   * @param guildId - The Guild
    * @param purpose - What the channel is for
-   * @returns The Discord channel id, or null when nothing is configured
+   * @returns The Discord channel id, null when nothing is picked, and the Guild's name
    */
-  async get(purpose: BotChannelPurpose): Promise<string | null> {
-    const row = await this.prisma.botChannel.findUnique({
-      where: { purpose },
-    });
+  async find(
+    guildId: GuildId,
+    purpose: BotChannelPurpose,
+  ): Promise<{ channelId: string | null; guildName: string }> {
+    const config = await this.guilds.discordConfig(guildId);
 
-    return row?.channelId ?? null;
+    return { channelId: config.channels[purpose], guildName: config.guildName };
   }
 
   /**
-   * Point a purpose at a channel, replacing whatever was there.
+   * The channel a Guild picked for a purpose, for a message that cannot go out without it.
+   * @param guildId - The Guild
+   * @param purpose - What the channel is for
+   * @returns The Discord channel id
+   * @throws ConflictException naming the Guild and the channel when none is picked
+   */
+  async channelFor(
+    guildId: GuildId,
+    purpose: BotChannelPurpose,
+  ): Promise<string> {
+    return requireChannel(await this.guilds.discordConfig(guildId), purpose);
+  }
+
+  /**
+   * A Guild's whole configuration, for a message that needs several channels or the role: one read
+   * instead of one per value. Pass it to `requireChannel` and `requireRole`.
+   * @param guildId - The Guild
+   * @returns Its configuration
+   */
+  config(guildId: GuildId): Promise<GuildDiscordConfig> {
+    return this.guilds.discordConfig(guildId);
+  }
+
+  /**
+   * Point a purpose of a Guild at a channel, replacing whatever was there.
+   * @param guildId - The Guild
    * @param purpose - What the channel is for
    * @param channelId - Discord channel id
    * @returns A promise resolving once the row is written
    */
-  async set(purpose: BotChannelPurpose, channelId: string): Promise<void> {
-    await this.prisma.botChannel.upsert({
-      where: { purpose },
-      create: { purpose, channelId },
-      update: { channelId },
-    });
+  set(
+    guildId: GuildId,
+    purpose: BotChannelPurpose,
+    channelId: string,
+  ): Promise<void> {
+    return this.guilds.setChannel(guildId, purpose, channelId);
   }
 }

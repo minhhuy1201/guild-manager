@@ -1,11 +1,20 @@
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
-import type { BattleSession, MatchFormation } from '@guild/shared/schemas';
+import type {
+  BattleSession,
+  GuildDiscordConfig,
+  MatchFormation,
+} from '@guild/shared/schemas';
 
 import { DiscordApiError } from '../discord-rest';
 import { Clock } from '../../../common';
 import { AdminAlertService } from '../admin-alert.service';
+import { BotChannelService } from '../bot-channel.service';
+import { guildDiscordConfig } from './guild-discord.fixture';
 import { DmSenderService } from '../dm-sender.service';
 import { TeamNoticeService } from '../team-notice.service';
+
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
 
 /** A 20:30 scrim over two matches whose attendance is already closed by the announcement. */
 function session(overrides: Partial<BattleSession> = {}): BattleSession {
@@ -76,6 +85,7 @@ interface BuildOptions {
   matches?: MatchFormation[];
   teamNames?: Record<string, string>;
   presentIds?: string[];
+  discord?: GuildDiscordConfig;
 }
 
 /**
@@ -106,20 +116,28 @@ function build(options: BuildOptions = {}) {
       })),
     ),
   };
-  const characters = { listRows: jest.fn().mockResolvedValue(MEMBERS) };
+  const characters = { listRowsInGuild: jest.fn().mockResolvedValue(MEMBERS) };
   const rest = {
     openDm: jest.fn((userId: string) => Promise.resolve(`dm-${userId}`)),
     postMessage: jest.fn().mockResolvedValue(undefined),
     postMessageWithFiles: jest.fn().mockResolvedValue(undefined),
   };
-  const config = { get: jest.fn().mockReturnValue(CHANNEL_ID) };
+  const guilds = {
+    discordConfig: jest
+      .fn()
+      .mockResolvedValue(
+        options.discord ??
+          guildDiscordConfig({ BANG_CHIEN: CHANNEL_ID, ADMIN_ALERT: '999' }),
+      ),
+  };
+  const channels = new BotChannelService(guilds as never);
   const clock = new SteppingClock();
-  // The real alert service over a stubbed channel, so "nothing to report" is seen as no post at all.
+  // The real alert service over the Guild's channels, so "nothing to report" is seen as no post at
+  // all.
   const alertPost = jest.fn().mockResolvedValue(undefined);
-  const alerts = new AdminAlertService(
-    { get: jest.fn().mockResolvedValue('999') } as never,
-    { postMessage: alertPost } as never,
-  );
+  const alerts = new AdminAlertService(channels, {
+    postMessage: alertPost,
+  } as never);
 
   const service = new TeamNoticeService(
     battleSessions as never,
@@ -128,10 +146,18 @@ function build(options: BuildOptions = {}) {
     characters as never,
     new DmSenderService(rest as never, clock),
     alerts,
-    config as never,
+    channels,
   );
 
-  return { service, battleSessions, rest, clock, alertPost };
+  return {
+    service,
+    battleSessions,
+    teamBuilder,
+    characters,
+    rest,
+    clock,
+    alertPost,
+  };
 }
 
 /** The text of every message sent, in send order, with the DM channel it went to. */
@@ -148,7 +174,7 @@ describe('TeamNoticeService.notifyMembers — lưu ý thêm', () => {
   it('mọi DM mang cùng lưu ý ngay dưới tiêu đề, cả hai trận', async () => {
     const { service, rest } = build();
 
-    await service.notifyMembers('session-1', undefined, [], 'Mang giáp');
+    await service.notifyMembers(GUILD, 'session-1', undefined, [], 'Mang giáp');
 
     const contents = sent(rest).map(({ content }) => content.split('\n'));
 
@@ -160,6 +186,7 @@ describe('TeamNoticeService.notifyMembers — lưu ý thêm', () => {
     const { service, rest } = build();
 
     await service.notifyMembers(
+      GUILD,
       'session-1',
       [{ characterId: 'kirito', matchIndex: 1 }],
       [],
@@ -174,7 +201,7 @@ describe('TeamNoticeService.notifyMembers — lưu ý thêm', () => {
   it('không có lưu ý thì DM không có dòng quote', async () => {
     const { service, rest } = build();
 
-    await service.notifyMembers('session-1');
+    await service.notifyMembers(GUILD, 'session-1');
 
     for (const { content } of sent(rest)) {
       expect(content.split('\n').some((line) => line.startsWith('>'))).toBe(
@@ -185,10 +212,43 @@ describe('TeamNoticeService.notifyMembers — lưu ý thêm', () => {
 });
 
 describe('TeamNoticeService.notifyMembers', () => {
+  it('chỉ duyệt thành viên và tên đội của bang đang xét', async () => {
+    const { service, teamBuilder, characters } = build();
+
+    await service.notifyMembers(GUILD, 'session-1');
+
+    expect(teamBuilder.getSavedFormation).toHaveBeenCalledWith(
+      GUILD,
+      'session-1',
+    );
+    expect(characters.listRowsInGuild).toHaveBeenCalledWith(GUILD);
+  });
+
+  it('người trong ô mà không thuộc bang thì không được nhắn', async () => {
+    const { service, rest } = build({
+      matches: [
+        {
+          slots: {
+            'team-1-pos-1': 'kirito',
+            'team-1-pos-2': 'nguoi-bang-khac',
+          },
+          notes: {},
+        },
+      ],
+      presentIds: ['kirito', 'nguoi-bang-khac'],
+    });
+
+    await service.notifyMembers(GUILD, 'session-1');
+
+    expect(rest.openDm.mock.calls.map(([userId]) => userId)).toEqual([
+      'd-kirito',
+    ]);
+  });
+
   it('không tìm thấy ngày thì từ chối, không nhắn ai', async () => {
     const { service, rest } = build({ found: null });
 
-    await expect(service.notifyMembers('không-có')).rejects.toThrow(
+    await expect(service.notifyMembers(GUILD, 'không-có')).rejects.toThrow(
       NotFoundException,
     );
     expect(rest.openDm).not.toHaveBeenCalled();
@@ -199,8 +259,17 @@ describe('TeamNoticeService.notifyMembers', () => {
       found: session({ isAttendanceClosed: false }),
     });
 
-    await expect(service.notifyMembers('session-1')).rejects.toThrow(
+    await expect(service.notifyMembers(GUILD, 'session-1')).rejects.toThrow(
       BadRequestException,
+    );
+    expect(rest.openDm).not.toHaveBeenCalled();
+  });
+
+  it('bang chưa chọn kênh bang chiến thì từ chối nêu tên bang và kênh, không nhắn ai', async () => {
+    const { service, rest } = build({ discord: guildDiscordConfig({}) });
+
+    await expect(service.notifyMembers(GUILD, 'session-1')).rejects.toThrow(
+      'Mèo Mập Giang Hồ chưa chọn kênh "Bang chiến"',
     );
     expect(rest.openDm).not.toHaveBeenCalled();
   });
@@ -208,7 +277,7 @@ describe('TeamNoticeService.notifyMembers', () => {
   it('mỗi người có điểm danh Có và có Discord ID nhận một DM cho mỗi trận họ có tên', async () => {
     const { service, rest } = build();
 
-    await service.notifyMembers('session-1');
+    await service.notifyMembers(GUILD, 'session-1');
 
     expect(rest.openDm.mock.calls.map(([id]) => id)).toEqual([
       'd-kirito',
@@ -225,7 +294,7 @@ describe('TeamNoticeService.notifyMembers', () => {
   it('DM nói đúng trận và đúng team, kèm link channel bang chiến vì chưa có ảnh', async () => {
     const { service, rest } = build();
 
-    await service.notifyMembers('session-1');
+    await service.notifyMembers(GUILD, 'session-1');
 
     const [firstMatch, , secondMatch] = sent(rest);
 
@@ -242,7 +311,7 @@ describe('TeamNoticeService.notifyMembers', () => {
   it('người đã xếp mà không có điểm danh Có vào nhóm notPresent, không nhắn', async () => {
     const { service, rest } = build();
 
-    const report = await service.notifyMembers('session-1');
+    const report = await service.notifyMembers(GUILD, 'session-1');
 
     expect(report.notPresent).toEqual([
       { characterId: 'sinon', name: 'Sinon', matchIndex: 1 },
@@ -253,7 +322,7 @@ describe('TeamNoticeService.notifyMembers', () => {
   it('người chưa có Discord ID vào nhóm missingDiscordId, không nhắn', async () => {
     const { service, rest } = build();
 
-    const report = await service.notifyMembers('session-1');
+    const report = await service.notifyMembers(GUILD, 'session-1');
 
     expect(report.missingDiscordId).toEqual([
       { characterId: 'klein', name: 'Klein', matchIndex: 1 },
@@ -264,7 +333,7 @@ describe('TeamNoticeService.notifyMembers', () => {
   it('báo cáo đếm đủ: đã nhắn và tổng', async () => {
     const { service } = build();
 
-    const report = await service.notifyMembers('session-1');
+    const report = await service.notifyMembers(GUILD, 'session-1');
 
     expect(report).toEqual({
       sentCount: 3,
@@ -281,7 +350,7 @@ describe('TeamNoticeService.notifyMembers', () => {
   it('ngày chưa xếp ai thì không nhắn và báo cáo rỗng', async () => {
     const { service, rest } = build({ matches: [] });
 
-    const report = await service.notifyMembers('session-1');
+    const report = await service.notifyMembers(GUILD, 'session-1');
 
     expect(report.totalCount).toBe(0);
     expect(rest.openDm).not.toHaveBeenCalled();
@@ -292,7 +361,7 @@ describe('TeamNoticeService.notifyMembers', () => {
       matches: [{ slots: { 'team-99-pos-1': 'kirito' }, notes: {} }],
     });
 
-    const report = await service.notifyMembers('session-1');
+    const report = await service.notifyMembers(GUILD, 'session-1');
 
     expect(report.totalCount).toBe(0);
     expect(rest.openDm).not.toHaveBeenCalled();
@@ -355,7 +424,7 @@ describe('TeamNoticeService.notifyMembers - ảnh team', () => {
   it('người ở team có ảnh nhận DM qua upload kèm đúng ảnh của cặp (trận, team) của họ', async () => {
     const { service, rest } = build();
 
-    await service.notifyMembers('session-1', undefined, [
+    await service.notifyMembers(GUILD, 'session-1', undefined, [
       { matchIndex: 1, team: 1, image: IMAGE },
       { matchIndex: 2, team: 2, image: OTHER_IMAGE },
     ]);
@@ -384,7 +453,7 @@ describe('TeamNoticeService.notifyMembers - ảnh team', () => {
   it('DM có ảnh không có dòng link channel', async () => {
     const { service, rest } = build();
 
-    await service.notifyMembers('session-1', undefined, [
+    await service.notifyMembers(GUILD, 'session-1', undefined, [
       { matchIndex: 1, team: 1, image: IMAGE },
     ]);
 
@@ -400,7 +469,7 @@ describe('TeamNoticeService.notifyMembers - ảnh team', () => {
   it('team thiếu ảnh nhận text có link channel, team có ảnh vẫn nhận upload', async () => {
     const { service, rest } = build();
 
-    await service.notifyMembers('session-1', undefined, [
+    await service.notifyMembers(GUILD, 'session-1', undefined, [
       { matchIndex: 1, team: 1, image: IMAGE },
     ]);
 
@@ -415,7 +484,7 @@ describe('TeamNoticeService.notifyMembers - ảnh team', () => {
   it('ảnh của cặp không có người nhận bị bỏ qua', async () => {
     const { service, rest } = build();
 
-    const report = await service.notifyMembers('session-1', undefined, [
+    const report = await service.notifyMembers(GUILD, 'session-1', undefined, [
       { matchIndex: 1, team: 7, image: IMAGE },
     ]);
 
@@ -430,7 +499,7 @@ describe('TeamNoticeService.notifyMembers - ảnh team', () => {
     );
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
-    const report = await service.notifyMembers('session-1', undefined, [
+    const report = await service.notifyMembers(GUILD, 'session-1', undefined, [
       { matchIndex: 1, team: 1, image: IMAGE },
     ]);
 
@@ -446,6 +515,7 @@ describe('TeamNoticeService.notifyMembers - ảnh team', () => {
     const { service, rest } = build();
 
     const report = await service.notifyMembers(
+      GUILD,
       'session-1',
       [{ characterId: 'kirito', matchIndex: 2 }],
       [{ matchIndex: 2, team: 2, image: OTHER_IMAGE }],
@@ -468,6 +538,7 @@ describe('TeamNoticeService.notifyMembers - ảnh team', () => {
     rest.postMessageWithFiles.mockRejectedValueOnce(rateLimited(0.1));
 
     const pending = service.notifyMembers(
+      GUILD,
       'session-1',
       [{ characterId: 'kirito', matchIndex: 2 }],
       [{ matchIndex: 2, team: 2, image: OTHER_IMAGE }],
@@ -498,7 +569,7 @@ describe('TeamNoticeService.notifyMembers - lỗi từ Discord', () => {
 
   /** Run a send to its end, moving fake time forward through any wait. */
   async function run(service: ReturnType<typeof build>['service']) {
-    const pending = service.notifyMembers('session-1');
+    const pending = service.notifyMembers(GUILD, 'session-1');
 
     await jest.runAllTimersAsync();
 
@@ -522,7 +593,7 @@ describe('TeamNoticeService.notifyMembers - lỗi từ Discord', () => {
     const { service, rest } = build();
     failFor(rest, 'd-asuna', rateLimited(0.5));
 
-    const pending = service.notifyMembers('session-1');
+    const pending = service.notifyMembers(GUILD, 'session-1');
     await jest.advanceTimersByTimeAsync(499);
 
     expect(
@@ -643,7 +714,7 @@ describe('TeamNoticeService.notifyMembers - nhắn lại theo danh sách', () =>
   it('chỉ nhắn đúng những cặp người và trận được chỉ định', async () => {
     const { service, rest } = build();
 
-    const report = await service.notifyMembers('session-1', [
+    const report = await service.notifyMembers(GUILD, 'session-1', [
       { characterId: 'kirito', matchIndex: 2 },
     ]);
 
@@ -656,7 +727,7 @@ describe('TeamNoticeService.notifyMembers - nhắn lại theo danh sách', () =>
   it('người được chỉ định vẫn phải qua điều kiện: chưa điểm danh Có thì không nhắn', async () => {
     const { service, rest } = build();
 
-    const report = await service.notifyMembers('session-1', [
+    const report = await service.notifyMembers(GUILD, 'session-1', [
       { characterId: 'sinon', matchIndex: 1 },
     ]);
 
@@ -667,7 +738,7 @@ describe('TeamNoticeService.notifyMembers - nhắn lại theo danh sách', () =>
   it('cặp không có trong đội hình thì bỏ qua', async () => {
     const { service, rest } = build();
 
-    const report = await service.notifyMembers('session-1', [
+    const report = await service.notifyMembers(GUILD, 'session-1', [
       { characterId: 'asuna', matchIndex: 2 },
     ]);
 
@@ -678,7 +749,7 @@ describe('TeamNoticeService.notifyMembers - nhắn lại theo danh sách', () =>
   it('danh sách rỗng thì không nhắn ai', async () => {
     const { service, rest } = build();
 
-    const report = await service.notifyMembers('session-1', []);
+    const report = await service.notifyMembers(GUILD, 'session-1', []);
 
     expect(rest.openDm).not.toHaveBeenCalled();
     expect(report.totalCount).toBe(0);
@@ -689,7 +760,7 @@ describe('TeamNoticeService.notifyMembers - cảnh báo kênh admin', () => {
   it('lần gửi đầu có người không nhận được thì đăng một tin vào kênh admin', async () => {
     const { service, alertPost } = build();
 
-    await service.notifyMembers('session-1');
+    await service.notifyMembers(GUILD, 'session-1');
 
     expect(alertPost).toHaveBeenCalledTimes(1);
     const [channelId, payload] = alertPost.mock.calls[0] as [
@@ -705,7 +776,7 @@ describe('TeamNoticeService.notifyMembers - cảnh báo kênh admin', () => {
       matches: [{ slots: { 'team-1-pos-1': 'kirito' }, notes: {} }],
     });
 
-    await service.notifyMembers('session-1');
+    await service.notifyMembers(GUILD, 'session-1');
 
     expect(alertPost).not.toHaveBeenCalled();
   });
@@ -713,7 +784,7 @@ describe('TeamNoticeService.notifyMembers - cảnh báo kênh admin', () => {
   it('nhắn lại theo danh sách thì không đăng thêm cảnh báo', async () => {
     const { service, alertPost } = build();
 
-    await service.notifyMembers('session-1', [
+    await service.notifyMembers(GUILD, 'session-1', [
       { characterId: 'klein', matchIndex: 1 },
     ]);
 
@@ -751,7 +822,7 @@ describe('TeamNoticeService.notifyMembers - hết thời gian', () => {
     const built = build();
     slowDms(built, 150);
 
-    const report = await built.service.notifyMembers('session-1');
+    const report = await built.service.notifyMembers(GUILD, 'session-1');
 
     expect(report.sentCount).toBe(2);
     expect(report.unsent).toEqual([
@@ -764,7 +835,7 @@ describe('TeamNoticeService.notifyMembers - hết thời gian', () => {
     const built = build();
     slowDms(built, 150);
 
-    await built.service.notifyMembers('session-1');
+    await built.service.notifyMembers(GUILD, 'session-1');
 
     expect(warn).toHaveBeenCalledTimes(1);
   });
@@ -773,7 +844,7 @@ describe('TeamNoticeService.notifyMembers - hết thời gian', () => {
     const built = build();
     slowDms(built, 1);
 
-    const report = await built.service.notifyMembers('session-1');
+    const report = await built.service.notifyMembers(GUILD, 'session-1');
 
     expect(report.unsent).toEqual([]);
     expect(report.sentCount).toBe(3);

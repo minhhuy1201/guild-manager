@@ -5,6 +5,9 @@ import { accessOf, guardsOf } from '../../../__tests__/guards-of';
 import { TeamBuilderController } from '../team-builder.controller';
 import { TeamBuilderService } from '../team-builder.service';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 describe('TeamBuilderController', () => {
   it('khoá toàn bộ endpoint theo Capability xếp team ở cấp controller', () => {
     expect(guardsOf(TeamBuilderController)).toEqual([
@@ -37,7 +40,7 @@ describe('TeamBuilderController.getWeeks', () => {
   });
 
   it('không dọn dữ liệu trên đường GET', async () => {
-    await controller.getWeeks();
+    await controller.getWeeks(GUILD);
 
     expect(teamBuilder.purgeExpiredFormations).not.toHaveBeenCalled();
   });
@@ -52,7 +55,7 @@ describe('TeamBuilderController.getWeeks', () => {
     ];
     teamBuilder.getWeeks.mockResolvedValue(weeks);
 
-    await expect(controller.getWeeks()).resolves.toEqual(weeks);
+    await expect(controller.getWeeks(GUILD)).resolves.toEqual(weeks);
   });
 });
 
@@ -85,7 +88,7 @@ describe('TeamBuilderController — cài đặt đội', () => {
   });
 
   it('trả về bundle tên + màu + biểu tượng service đưa ra', async () => {
-    await expect(controller.getTeamSettings()).resolves.toEqual({
+    await expect(controller.getTeamSettings(GUILD)).resolves.toEqual({
       names: { '1': 'Thủ nhà' },
       colors: {},
       icons: {},
@@ -101,9 +104,9 @@ describe('TeamBuilderController — cài đặt đội', () => {
       version: 4,
     };
 
-    await controller.saveTeamSettings(body);
+    await controller.saveTeamSettings(GUILD, body);
 
-    expect(teamBuilder.saveTeamSettings).toHaveBeenCalledWith(body);
+    expect(teamBuilder.saveTeamSettings).toHaveBeenCalledWith(GUILD, body);
   });
 
   it('lưu đội hình bằng cả body, version đi cùng matches', async () => {
@@ -113,8 +116,8 @@ describe('TeamBuilderController — cài đặt đội', () => {
     } as unknown as TeamBuilderService);
     const body = { matches: [{ slots: {}, notes: {} }], version: 3 };
 
-    await withFormation.saveFormation('s1', body);
+    await withFormation.saveFormation(GUILD, 's1', body);
 
-    expect(saveFormation).toHaveBeenCalledWith('s1', body);
+    expect(saveFormation).toHaveBeenCalledWith(GUILD, 's1', body);
   });
 });

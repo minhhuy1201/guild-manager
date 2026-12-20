@@ -16,6 +16,9 @@ import { isAttendanceClosed } from '../../battle-sessions/battle-sessions.public
 import { AttendanceService } from '../attendance.service';
 import { vn } from '../../../__tests__/vn-date';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 // Wednesday — the Saturday Guild War is still open, the Tuesday session is past 10:00 and locked.
 const WEDNESDAY = vn('2026-07-22T12:00');
 const CHARACTER_ID = 'char-1';
@@ -130,7 +133,7 @@ describe('AttendanceService', () => {
     readCoverageByIds: jest.Mock;
   };
   let characters: {
-    listRows: jest.Mock;
+    listRowsInGuild: jest.Mock;
     exists: jest.Mock;
     findByDiscordId: jest.Mock;
     findById: jest.Mock;
@@ -153,22 +156,26 @@ describe('AttendanceService', () => {
     now: Date,
     closedByHand: Record<string, Date> = {},
   ): void => {
-    battleSessions.findById.mockImplementation((id: string) => {
-      const found = SESSIONS.find((item) => item.id === id);
+    battleSessions.findById.mockImplementation(
+      (guildId: string, id: string) => {
+        const found = SESSIONS.find((item) => item.id === id);
+        // A day of another Guild reads as missing, as the real query does.
+        if (guildId !== GUILD) return Promise.resolve(null);
 
-      return Promise.resolve(
-        found
-          ? {
-              ...found,
-              isAttendanceClosed: isAttendanceClosed(
-                new Date(found.deadline),
-                closedByHand[found.id] ?? null,
-                now,
-              ),
-            }
-          : null,
-      );
-    });
+        return Promise.resolve(
+          found
+            ? {
+                ...found,
+                isAttendanceClosed: isAttendanceClosed(
+                  new Date(found.deadline),
+                  closedByHand[found.id] ?? null,
+                  now,
+                ),
+              }
+            : null,
+        );
+      },
+    );
   };
 
   beforeEach(() => {
@@ -221,7 +228,7 @@ describe('AttendanceService', () => {
     autoAttend = { windowsForSessions: jest.fn().mockResolvedValue([]) };
 
     characters = {
-      listRows: jest.fn().mockResolvedValue([]),
+      listRowsInGuild: jest.fn().mockResolvedValue([]),
       exists: jest.fn().mockResolvedValue(true),
       findByDiscordId: jest
         .fn()
@@ -240,6 +247,7 @@ describe('AttendanceService', () => {
   describe('mark', () => {
     it('ghi nhận điểm danh khi còn hạn', async () => {
       const record = await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -260,6 +268,7 @@ describe('AttendanceService', () => {
 
     it('cho đổi Có ⇄ Không khi còn hạn (upsert theo cặp nhân vật + trận)', async () => {
       await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -268,6 +277,7 @@ describe('AttendanceService', () => {
         MEMBER,
       );
       const changed = await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -291,6 +301,7 @@ describe('AttendanceService', () => {
 
     it('trả lời "Không" thì gỡ luôn khỏi đội hình của ngày đó', async () => {
       await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -311,6 +322,7 @@ describe('AttendanceService', () => {
 
     it('chỉ đọc ngày đánh một lần cho cả việc kiểm tra lẫn việc gỡ đội hình', async () => {
       await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -324,6 +336,7 @@ describe('AttendanceService', () => {
 
     it('trả lời "Có" thì không đụng vào đội hình', async () => {
       await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -335,11 +348,47 @@ describe('AttendanceService', () => {
       expect(teamBuilder.releaseCharacterFromSession).not.toHaveBeenCalled();
     });
 
+    it('từ chối nhân vật của bang khác như không tồn tại', async () => {
+      characters.exists.mockImplementation((guildId: string) =>
+        Promise.resolve(guildId !== GUILD),
+      );
+
+      await expect(
+        service.mark(
+          GUILD,
+          {
+            characterId: CHARACTER_ID,
+            sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
+            isPresent: true,
+          },
+          ADMIN,
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(characters.exists).toHaveBeenCalledWith(GUILD, CHARACTER_ID);
+      expect(prisma.attendanceRecord.upsert).not.toHaveBeenCalled();
+    });
+
+    it('từ chối ngày đánh của bang khác như không tồn tại, kể cả quản trị viên', async () => {
+      await expect(
+        service.mark(
+          'lon-ton',
+          {
+            characterId: CHARACTER_ID,
+            sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
+            isPresent: true,
+          },
+          ADMIN,
+        ),
+      ).rejects.toThrow('Không tìm thấy ngày đánh.');
+      expect(prisma.attendanceRecord.upsert).not.toHaveBeenCalled();
+    });
+
     it('từ chối khi không có nhân vật', async () => {
       characters.exists.mockResolvedValue(false);
 
       await expect(
         service.mark(
+          GUILD,
           {
             characterId: 'khong-ton-tai',
             sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -353,6 +402,7 @@ describe('AttendanceService', () => {
     it('từ chối khi trận không còn tồn tại', async () => {
       await expect(
         service.mark(
+          GUILD,
           {
             characterId: CHARACTER_ID,
             sessionId: 'session-da-xoa',
@@ -366,6 +416,7 @@ describe('AttendanceService', () => {
     it('khóa trận đã quá hạn — Thứ 4 thì trận Thứ 3 không sửa được nữa', async () => {
       await expect(
         service.mark(
+          GUILD,
           {
             characterId: CHARACTER_ID,
             sessionId: SESSION_IDS['Thứ 3 · 20:30'],
@@ -388,6 +439,7 @@ describe('AttendanceService', () => {
 
       await expect(
         service.mark(
+          GUILD,
           { characterId: CHARACTER_ID, sessionId, isPresent: true },
           MEMBER,
         ),
@@ -405,6 +457,7 @@ describe('AttendanceService', () => {
       });
 
       const record = await service.mark(
+        GUILD,
         { characterId: CHARACTER_ID, sessionId, isPresent: true },
         ADMIN,
       );
@@ -414,6 +467,7 @@ describe('AttendanceService', () => {
 
     it('quản trị viên điểm danh hộ được', async () => {
       const record = await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -428,6 +482,7 @@ describe('AttendanceService', () => {
 
     it('quản trị viên sửa được cả trận đã quá hạn', async () => {
       const record = await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 3 · 20:30'],
@@ -446,6 +501,7 @@ describe('AttendanceService', () => {
 
       await expect(
         makeService(justPastDeadline).mark(
+          GUILD,
           {
             characterId: CHARACTER_ID,
             sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -465,6 +521,7 @@ describe('AttendanceService', () => {
 
       await expect(
         service.mark(
+          GUILD,
           {
             characterId: CHARACTER_ID,
             sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -481,6 +538,7 @@ describe('AttendanceService', () => {
       });
 
       const record = await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -504,6 +562,7 @@ describe('AttendanceService', () => {
       });
 
       const record = await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 3 · 20:30'],
@@ -519,6 +578,7 @@ describe('AttendanceService', () => {
   describe('ghi "Không" và gỡ khỏi đội hình', () => {
     it('cả hai nằm trong một transaction', async () => {
       await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -545,6 +605,7 @@ describe('AttendanceService', () => {
 
       await expect(
         service.mark(
+          GUILD,
           {
             characterId: CHARACTER_ID,
             sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -562,6 +623,7 @@ describe('AttendanceService', () => {
 
     it('lưu lý do khi trả lời "Không"', async () => {
       const record = await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SATURDAY,
@@ -576,6 +638,7 @@ describe('AttendanceService', () => {
 
     it('bỏ lý do khi trả lời "Có", dù body có gửi', async () => {
       const record = await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SATURDAY,
@@ -590,6 +653,7 @@ describe('AttendanceService', () => {
 
     it('lý do rỗng và không gửi lý do đều thành null', async () => {
       const empty = await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SATURDAY,
@@ -599,6 +663,7 @@ describe('AttendanceService', () => {
         MEMBER,
       );
       const missing = await service.mark(
+        GUILD,
         { characterId: CHARACTER_ID, sessionId: SATURDAY, isPresent: false },
         MEMBER,
       );
@@ -609,6 +674,7 @@ describe('AttendanceService', () => {
 
     it('ghi lý do vào cả nhánh tạo mới lẫn nhánh cập nhật của upsert', async () => {
       await service.mark(
+        GUILD,
         {
           characterId: CHARACTER_ID,
           sessionId: SATURDAY,
@@ -631,15 +697,16 @@ describe('AttendanceService', () => {
 
   describe('getCharacters', () => {
     it('trả cả bang, đã lược danh tính Discord', async () => {
-      characters.listRows.mockResolvedValue([
+      characters.listRowsInGuild.mockResolvedValue([
         { ...OWN_ROW, discordId: '123456789012345678', role: GuildRole.MEMBER },
         { id: OTHER_CHARACTER_ID, name: 'Mèo', guildClass: GuildClass.TO_VAN },
       ]);
 
-      await expect(service.getCharacters()).resolves.toEqual([
+      await expect(service.getCharacters(GUILD)).resolves.toEqual([
         OWN_ROW,
         { id: OTHER_CHARACTER_ID, name: 'Mèo', guildClass: GuildClass.TO_VAN },
       ]);
+      expect(characters.listRowsInGuild).toHaveBeenCalledWith(GUILD);
     });
   });
 
@@ -647,6 +714,7 @@ describe('AttendanceService', () => {
     it('bang chúng điểm danh hộ người khác thì bị chặn', async () => {
       await expect(
         service.mark(
+          GUILD,
           {
             characterId: OTHER_CHARACTER_ID,
             sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -662,6 +730,7 @@ describe('AttendanceService', () => {
       characters.findByDiscordId.mockResolvedValue(null);
 
       await service.mark(
+        GUILD,
         {
           characterId: OTHER_CHARACTER_ID,
           sessionId: SESSION_IDS['Thứ 7 · Bang Chiến'],
@@ -702,7 +771,7 @@ describe('AttendanceService', () => {
         answer('session-sat', 'd', false),
       ]);
 
-      await expect(service.getSummary()).resolves.toEqual([
+      await expect(service.getSummary(GUILD)).resolves.toEqual([
         { sessionId: 'session-tue', coCount: 0, khongCount: 0 },
         { sessionId: 'session-sat', coCount: 3, khongCount: 1 },
       ]);
@@ -711,24 +780,25 @@ describe('AttendanceService', () => {
     it('đếm lần nghỉ phủ trận vào khongCount', async () => {
       leaves.windowsForSessions.mockResolvedValue([WEEK_LEAVE]);
 
-      await expect(service.getSummary()).resolves.toEqual([
+      await expect(service.getSummary(GUILD)).resolves.toEqual([
         { sessionId: 'session-tue', coCount: 0, khongCount: 1 },
         { sessionId: 'session-sat', coCount: 0, khongCount: 1 },
       ]);
     });
 
     it('đọc đúng tuần được truyền, không phải tuần đang mở', async () => {
-      await service.getSummary('2026-08-31T00:00:00.000Z');
+      await service.getSummary(GUILD, '2026-08-31T00:00:00.000Z');
 
       expect(battleSessions.listByWeek).toHaveBeenCalledWith(
+        GUILD,
         '2026-08-31T00:00:00.000Z',
       );
     });
 
     it('không truyền gì thì vẫn là tuần đang mở', async () => {
-      await service.getSummary();
+      await service.getSummary(GUILD);
 
-      expect(battleSessions.listByWeek).toHaveBeenCalledWith(undefined);
+      expect(battleSessions.listByWeek).toHaveBeenCalledWith(GUILD, undefined);
     });
   });
 
@@ -736,7 +806,7 @@ describe('AttendanceService', () => {
     it('trả phần tử source "leave" cho ô chưa trả lời trong khoảng nghỉ', async () => {
       leaves.windowsForSessions.mockResolvedValue([WEEK_LEAVE]);
 
-      const records = await service.getRecords();
+      const records = await service.getRecords(GUILD);
 
       expect(records).toHaveLength(2);
       expect(records).toEqual(
@@ -764,7 +834,7 @@ describe('AttendanceService', () => {
         },
       ]);
 
-      const records = await service.getRecords();
+      const records = await service.getRecords(GUILD);
       const sat = records.find((r) => r.sessionId === 'session-sat');
 
       expect(sat).toMatchObject({ isPresent: true, source: 'answer' });
@@ -784,7 +854,7 @@ describe('AttendanceService', () => {
         },
       ]);
 
-      const records = await service.getRecords();
+      const records = await service.getRecords(GUILD);
 
       expect(records.find((r) => r.sessionId === 'session-sat')).toMatchObject({
         isPresent: true,
@@ -797,7 +867,7 @@ describe('AttendanceService', () => {
     it('trả phần tử source "auto" là "Có" cho ô chưa trả lời', async () => {
       autoAttend.windowsForSessions.mockResolvedValue([WEEK_AUTO_ATTEND]);
 
-      const records = await service.getRecords();
+      const records = await service.getRecords(GUILD);
 
       expect(records).toHaveLength(2);
       expect(records).toEqual(
@@ -825,7 +895,7 @@ describe('AttendanceService', () => {
         },
       ]);
 
-      const records = await service.getRecords();
+      const records = await service.getRecords(GUILD);
 
       expect(records.find((r) => r.sessionId === 'session-sat')).toMatchObject({
         isPresent: false,
@@ -837,7 +907,7 @@ describe('AttendanceService', () => {
       leaves.windowsForSessions.mockResolvedValue([WEEK_LEAVE]);
       autoAttend.windowsForSessions.mockResolvedValue([WEEK_AUTO_ATTEND]);
 
-      const records = await service.getRecords();
+      const records = await service.getRecords(GUILD);
 
       expect(records.map((r) => r.source)).toEqual(['leave', 'leave']);
     });
@@ -845,7 +915,7 @@ describe('AttendanceService', () => {
     it('đếm ô tự động vào coCount', async () => {
       autoAttend.windowsForSessions.mockResolvedValue([WEEK_AUTO_ATTEND]);
 
-      await expect(service.getSummary()).resolves.toEqual([
+      await expect(service.getSummary(GUILD)).resolves.toEqual([
         { sessionId: 'session-tue', coCount: 1, khongCount: 0 },
         { sessionId: 'session-sat', coCount: 1, khongCount: 0 },
       ]);
@@ -856,11 +926,14 @@ describe('AttendanceService', () => {
     it('chỉ đọc record của các trận trong tuần đang mở', async () => {
       prisma.attendanceRecord.findMany.mockResolvedValue([]);
 
-      await service.getRecords();
+      await service.getRecords(GUILD);
 
       expect(prisma.attendanceRecord.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { sessionId: { in: ['session-tue', 'session-sat'] } },
+          where: {
+            sessionId: { in: ['session-tue', 'session-sat'] },
+            session: { guildId: GUILD },
+          },
         }),
       );
     });
@@ -868,7 +941,7 @@ describe('AttendanceService', () => {
     it('không lọc theo nhân vật — ai cũng đọc được lượt của cả bang', async () => {
       prisma.attendanceRecord.findMany.mockResolvedValue([]);
 
-      await service.getRecords();
+      await service.getRecords(GUILD);
 
       const [args] = prisma.attendanceRecord.findMany.mock.calls[0] as [
         { where: { characterId?: string } },
@@ -879,9 +952,10 @@ describe('AttendanceService', () => {
     it('đọc đúng tuần được truyền, không phải tuần đang mở', async () => {
       prisma.attendanceRecord.findMany.mockResolvedValue([]);
 
-      await service.getRecords('2026-08-31T00:00:00.000Z');
+      await service.getRecords(GUILD, '2026-08-31T00:00:00.000Z');
 
       expect(battleSessions.listByWeek).toHaveBeenCalledWith(
+        GUILD,
         '2026-08-31T00:00:00.000Z',
       );
     });
@@ -889,9 +963,9 @@ describe('AttendanceService', () => {
     it('không truyền gì thì vẫn là tuần đang mở', async () => {
       prisma.attendanceRecord.findMany.mockResolvedValue([]);
 
-      await service.getRecords();
+      await service.getRecords(GUILD);
 
-      expect(battleSessions.listByWeek).toHaveBeenCalledWith(undefined);
+      expect(battleSessions.listByWeek).toHaveBeenCalledWith(GUILD, undefined);
     });
 
     it('dựng record qua codec — markedAt ra ISO string', async () => {
@@ -905,7 +979,7 @@ describe('AttendanceService', () => {
         },
       ]);
 
-      await expect(service.getRecords()).resolves.toEqual([
+      await expect(service.getRecords(GUILD)).resolves.toEqual([
         {
           characterId: CHARACTER_ID,
           sessionId: 'session-sat',

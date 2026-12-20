@@ -8,6 +8,7 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { AppModule } from './app.module';
 import {
   AllExceptionsFilter,
+  AuditSink,
   Clock,
   LoggingInterceptor,
   TransformInterceptor,
@@ -45,7 +46,9 @@ async function bootstrap(): Promise<void> {
 
   app.setGlobalPrefix(API_PREFIX);
   app.useGlobalPipes(new ZodValidationPipe());
-  app.useGlobalFilters(new AllExceptionsFilter(app.get(Clock)));
+  app.useGlobalFilters(
+    new AllExceptionsFilter(app.get(Clock), app.get(AuditSink)),
+  );
   app.useGlobalInterceptors(
     new LoggingInterceptor(),
     new TransformInterceptor(app.get(Reflector)),

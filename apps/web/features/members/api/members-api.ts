@@ -1,6 +1,7 @@
 "use server";
 
 import type {
+  ClassSync,
   CreateCharacterInput,
   GuildMember,
   UpdateCharacterInput,
@@ -17,6 +18,18 @@ import { apiFetch } from "@/lib/api-client";
 export async function fetchMembers(): Promise<ActionResult<GuildMember[]>> {
   return toActionResult(async () =>
     apiFetch<GuildMember[]>("/characters", { headers: await authHeader() })
+  );
+}
+
+/**
+ * Whether a member's class is synced from Discord (the class roles are set up).
+ * @returns The flag; the failure as a value
+ */
+export async function fetchClassSync(): Promise<ActionResult<ClassSync>> {
+  return toActionResult(async () =>
+    apiFetch<ClassSync>("/characters/class-sync", {
+      headers: await authHeader(),
+    })
   );
 }
 

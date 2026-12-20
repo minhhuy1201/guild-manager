@@ -17,15 +17,13 @@ import { ACTIONS_COLUMN, DISCORD_COLUMN } from "../lib/columns";
 import type { MemberAccess } from "../lib/member-access";
 import { ViewOnlyMark } from "./view-only-mark";
 
-/** Why a row shows a lock where its buttons would be. */
-const VIEW_ONLY_REASON = "Chỉ ADMIN sửa được hàng của Quản lý và ADMIN";
-
-/** Badge variant per role: the administrator stands out, everyone else stays quiet. */
+/** Badge variant per role: the administrator and the Guild Leader stand out, everyone else stays quiet. */
 const ROLE_BADGE_VARIANT: Record<
   GuildRole,
   React.ComponentProps<typeof Badge>["variant"]
 > = {
   [GuildRole.ADMIN]: "default",
+  [GuildRole.GUILD_LEADER]: "default",
   [GuildRole.MANAGER]: "secondary",
   [GuildRole.MEMBER]: "outline",
 };
@@ -33,8 +31,6 @@ const ROLE_BADGE_VARIANT: Record<
 interface MemberRowProps {
   /** Member of this row */
   member: GuildMember;
-  /** Whether deleting this member would leave the guild with no admin */
-  isLastAdmin: boolean;
   /** What the viewer may do to this row */
   access: MemberAccess;
   /** Called on Edit */
@@ -46,7 +42,6 @@ interface MemberRowProps {
 /**
  * One member row in the management table. Read-only: every change goes through the member form.
  * @param props.member - Member of this row
- * @param props.isLastAdmin - Whether deleting this member would leave the guild with no admin
  * @param props.access - What the viewer may do to this row
  * @param props.onEdit - Called on Edit
  * @param props.onDelete - Called on Delete
@@ -54,7 +49,6 @@ interface MemberRowProps {
  */
 export function MemberRow({
   member,
-  isLastAdmin,
   access,
   onEdit,
   onDelete,
@@ -95,18 +89,13 @@ export function MemberRow({
             />
             {access.canDelete && (
               <DeleteAction
-                label={
-                  isLastAdmin
-                    ? `Không thể xoá ${member.name}: đây là ADMIN cuối cùng`
-                    : `Xoá ${member.name}`
-                }
-                disabled={isLastAdmin}
+                label={`Xoá ${member.name}`}
                 onClick={() => onDelete(member)}
               />
             )}
           </RowActions>
         ) : (
-          <ViewOnlyMark reason={VIEW_ONLY_REASON} />
+          <ViewOnlyMark reason={access.viewOnlyReason} />
         )}
       </TableCell>
     </TableRow>

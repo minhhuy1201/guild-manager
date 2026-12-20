@@ -78,20 +78,20 @@ by default, and each writes to whatever database it names.
 | `DISCORD_REDIRECT_URI` | `https://<api-domain>/api/auth/discord/callback`, declared character for character under OAuth2 → Redirects in the Developer Portal |
 | `DISCORD_ADMIN_IDS` | The guild admin's Discord ID. **Forget this and nobody can sign in**, because no `Character` has a `discordId` yet |
 | `DISCORD_PUBLIC_KEY` | Public key of the production Discord Application (General Information), 64 hex characters. **Set it before the first deploy that ships the bot**: it is required, so a missing value kills the API at boot — and because the web app has no other backend, the whole site goes down with it |
-| `DISCORD_GUILD_ROLE_ID` | Discord ID of the guild role `/thong-bao` mentions (Server Settings → Roles → Copy Role ID). **Set it before merging the PR that ships the command**: it is required, so a missing value kills the API at boot, and the web app has no other backend |
-| `DISCORD_BANG_CHIEN_CHANNEL_ID` | Channel `#⚔️│bang-chiến` (Developer Mode → right-click the channel → Copy Channel ID). **Set it before merging the PR that ships `/chao-mung`**: it is required, so a missing value kills the API at boot, and the web app has no other backend |
-| `DISCORD_NGHICH_THUY_HAN_CHANNEL_ID` | Channel `#🌊│nghich-thuy-han`. Same rule: set it before merging, a missing value kills the API at boot |
-| `DISCORD_KHAM_ACC_CHANNEL_ID` | Channel `#khám-acc`. Same rule: set it before merging, a missing value kills the API at boot |
-| `DISCORD_BAO_BAN_CHANNEL_ID` | Channel `#🤒│báo-bận`, linked from the formation announcement. Same rule: set it before merging, a missing value kills the API at boot |
+| `DISCORD_GUILD_ID` | Id of the Federation's Discord server (Developer Mode → right-click the server → Copy Server ID), the same value as in `apps/api/.env.production`. The "Bang hội" settings tab lists this server's roles and channels. **Set it before merging the PR that ships the Federation's Discord configuration**: it is required, so a missing value kills the API at boot, and the web app has no other backend |
 | `DISCORD_BOT_TOKEN` | Bot token of **this environment's** Discord Application (Bot → Reset Token) — mark Sensitive. The reminder job sends its DMs with it. **Set it before merging the PR that ships the reminder**: required, so a missing value kills the API at boot |
 | `CRON_SECRET` | Secret guarding `GET /api/cron/attendance-reminder`, at least 32 characters (`openssl rand -hex 32`) — mark Sensitive. Vercel attaches it to the scheduled call by itself once the variable exists. **Set it before merging the PR that ships the reminder**: required, so a missing value kills the API at boot |
 | `WEB_ORIGIN` | The web app's real origin (`https://…`) — CORS matches this value exactly |
 | `WEB_PREVIEW_PROJECT` | The web app's Vercel project name (`mmgh-nth`) — makes CORS also accept that project's preview domains. Optional; omit it and only `WEB_ORIGIN` is allowed |
 
-`DISCORD_GUILD_ID` is deliberately **not** set here. Only
-`pnpm --filter api discord:register` reads it, that script is run by hand from a developer's
-machine, and the runtime never touches it — the same reasoning that keeps `DIRECT_DATABASE_URL`
-out of the env schema. It belongs in `apps/api/.env.production` instead, and the script is aimed at
+Each Guild's Discord role and its seven channels are **not** environment variables: right after the
+deploy, an Admin picks them in `/thiet-lap`, tab "Bang hội" (the migration moved the channels
+configured before the Federation to Giang Hồ; the role and the four channels that used to live in
+`DISCORD_GUILD_ROLE_ID` and `DISCORD_*_CHANNEL_ID` start empty). Those five old variables are no
+longer read; `docs/plans/federation/rollout.md` says when to delete them from Vercel.
+
+`DISCORD_GUILD_ID` also lives in `apps/api/.env.production`, because
+`pnpm --filter api discord:register` is run by hand from a developer's machine and is aimed at
 that file the same way the Prisma commands are:
 
 ```
@@ -115,8 +115,6 @@ so the web container can reach the API container.
 |---|---|
 | `AUTH_SECRET` | Exactly the API's value |
 | `NEXT_PUBLIC_API_URL` | `https://<api-domain>/api` — note the `/api` suffix, which is `API_PREFIX` |
-| `NEXT_PUBLIC_DISCORD_GUILD_ROLE_ID` | Exactly the API's `DISCORD_GUILD_ROLE_ID` — `next build` fails without it |
-| `NEXT_PUBLIC_DISCORD_BAO_BAN_CHANNEL_ID` | Exactly the API's `DISCORD_BAO_BAN_CHANNEL_ID` — `next build` fails without it |
 
 > **Never mark a `NEXT_PUBLIC_*` variable as "Sensitive" on Vercel.** A sensitive value is withheld
 > from the build, and Next.js then inlines the literal string `[SENSITIVE]` in its place. The bundle
@@ -574,7 +572,7 @@ rule does not appear there, so during any migration between the two, both endpoi
 | Restrict deletions, block force pushes | `main` cannot be deleted or rewritten |
 | Require a pull request | No direct push. 0 approvals required — a solo repository cannot self-approve, and a rule that always needs a bypass teaches the habit of bypassing |
 | Require conversation resolution | Every review thread answered before merge |
-| Require status checks (9) | The seven from CI, plus `Dependency review` and `Trivy scan`. Branches must be up to date with `main` first |
+| Require status checks (10) | The eight from CI (including `Guild isolation test`, the real-PostgreSQL suite, which joins the required checks with this change), plus `Dependency review` and `Trivy scan`. Branches must be up to date with `main` first |
 | **Require code scanning results** | `CodeQL` and `Trivy`, security alerts at `all`, other alerts at `errors`. This is the rule branch protection had no equivalent for |
 | Require signed commits | SSH signing; GitHub signs its own squash/rebase commits |
 | Require linear history | Merge commits are refused, so `squash` and `rebase` are the only methods offered |
@@ -745,7 +743,7 @@ gate.
 one Security tab holds everything rather than dependency findings living somewhere else. The part
 that does not overlap is `misconfig` and `secret` over files no other tool here opens.
 
-A Dependabot PR is an ordinary PR: `main` is protected, so the same nine required checks must pass
+A Dependabot PR is an ordinary PR: `main` is protected, so the same ten required checks must pass
 before it can be merged. Nothing reaches production without going through the pipeline in section 4.
 
 **Why there is a root `package.json`.** Security updates do not read the `directories` list in
@@ -804,6 +802,24 @@ run by hand against the database.
   posted. The member is not told to submit again, and the saved POV is not posted later.
 - **Optional:** restrict `/pov` to the POV channel under Server Settings > Integrations > Manage (Discord
   command permissions per channel). Without it `/pov` works in any channel.
+
+### The Federation's Discord bot
+
+The bot acts per Guild ([spec](specs/federation.md)): a command runs in the Guild of whoever typed
+it, and the cron walks every Guild.
+
+- **After the deploy**, run `pnpm --filter api discord:register` (with
+  `DISCORD_ENV_FILE=.env.production`, as above). It adds the optional `bang` option (Mèo Mập Giang Hồ
+  or Mèo Mập Lon Ton) to `/thong-bao`, `/nhac-diem-danh`, `/khao-sat-luu-phai` (both subcommands),
+  `/cau-hinh-kenh`, `/diem-danh-ho` and `/chao-mung`. Until then Discord shows the old shapes and an Admin cannot
+  pick a Guild. The choices are a fixed list in `discord-bot/guild-option.ts`: a third Guild needs a
+  line there and another `discord:register`.
+- `bang` only takes effect for an Admin; for everyone else the bot ignores it and uses their own Guild.
+- The reminder cron reminds each Guild's members about that Guild's battle days and posts its failures
+  and unreachable members to that Guild's own `ADMIN_ALERT` channel. **Before merging**, type
+  `/cau-hinh-kenh muc-dich:Cảnh báo admin bang:<Guild>` in each Guild's admin channel; a Guild without
+  one logs a warning and nothing else.
+- The cron response body is now one outcome per Guild id, not a single outcome.
 
 ### Health check
 

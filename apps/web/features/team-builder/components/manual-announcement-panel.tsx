@@ -1,14 +1,16 @@
 "use client";
 
 import { Copy, Download } from "lucide-react";
+import type { FormationAnnouncementLinks } from "@guild/shared/lib";
 
 import { toastError, toastSuccess } from "@/components/shared/toast";
 import { Button } from "@/components/ui/button";
-import { ANNOUNCEMENT_LINKS } from "@/config/discord";
+import { useAnnouncementLinks } from "../hooks/use-announcement-links";
 import type { PreviewSession } from "../lib/discord-preview";
 import {
   manualAnnouncementContent,
   manualImageName,
+  resolveManualLinks,
 } from "../lib/manual-announcement";
 import type { FailedAnnouncement } from "../hooks/use-formation-announce";
 
@@ -38,14 +40,17 @@ export function ManualAnnouncementPanel({
   session,
   note,
 }: ManualAnnouncementPanelProps) {
+  const linksQuery = useAnnouncementLinks();
+  const resolved = linksQuery.data ? resolveManualLinks(linksQuery.data) : null;
+
   /** Put the announcement text on the clipboard, saying in a toast whether it worked. */
-  async function copy(): Promise<void> {
+  async function copy(links: FormationAnnouncementLinks): Promise<void> {
     const noteOrNull = note.trim() === "" ? null : note.trim();
     const content = manualAnnouncementContent(
       session,
       noteOrNull,
       new Date(),
-      ANNOUNCEMENT_LINKS
+      links
     );
 
     try {
@@ -82,8 +87,20 @@ export function ManualAnnouncementPanel({
         channel bang chiến. Đăng tay thì ngày này chưa khoá điểm danh và không
         nhắn riêng ai.
       </p>
+      {resolved?.kind === "missing" ? (
+        <p className="text-destructive">
+          {`Bang chưa chọn ${resolved.missing.join(" và ")} nên chưa tạo được nội dung để copy. Đương Gia hoặc ADMIN chọn trong Thiết lập, tab "Bang hội".`}
+        </p>
+      ) : null}
+      {linksQuery.isError ? (
+        <p className="text-destructive">{linksQuery.error.message}</p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={copy}>
+        <Button
+          variant="outline"
+          disabled={resolved?.kind !== "ready"}
+          onClick={() => resolved?.kind === "ready" && copy(resolved.links)}
+        >
           <Copy />
           Sao chép nội dung
         </Button>

@@ -3,6 +3,7 @@
 import type {
   AnnouncementResult,
   FormationWeek,
+  GuildAnnouncementLinks,
   MatchFormation,
   NotifyMembersInput,
   SaveTeamSettingsInput,
@@ -189,5 +190,19 @@ export async function notifyTeamMembers(
         headers: await authHeader(),
       }
     )
+  );
+}
+
+/**
+ * Get the role and "Báo bận" channel the manual announcement mentions.
+ * @returns The active Guild's two ids, null where not picked; a failure value (`ok: false`) when signed out or the backend rejects it
+ */
+export async function fetchAnnouncementLinks(): Promise<
+  ActionResult<GuildAnnouncementLinks>
+> {
+  return toActionResult(async () =>
+    apiFetch<GuildAnnouncementLinks>("/team-builder/announcement-links", {
+      headers: await authHeader(),
+    })
   );
 }

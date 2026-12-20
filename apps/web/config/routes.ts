@@ -10,8 +10,10 @@ export const ROUTES = {
   settings: "/thiet-lap",
   catRace: "/dua-meo",
   pov: "/pov",
+  auditLog: "/nhat-ky",
   login: "/dang-nhap",
   loginCallback: "/dang-nhap/discord",
+  loginRegistration: "/dang-nhap/hoan-tat",
 } as const;
 
 /**

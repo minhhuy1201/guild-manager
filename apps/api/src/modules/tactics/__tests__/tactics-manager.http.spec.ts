@@ -4,7 +4,12 @@ import { Test } from '@nestjs/testing';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { Capability, GrantableCommand, GuildRole } from '@guild/shared/enums';
 
-import { ActorLookup, JwtAuthGuard, TOKEN_TYPE } from '../../../common';
+import {
+  ActorLookup,
+  GuildDirectory,
+  JwtAuthGuard,
+  TOKEN_TYPE,
+} from '../../../common';
 import { TacticsController } from '../tactics.controller';
 import { TacticsService } from '../tactics.service';
 
@@ -26,7 +31,7 @@ describe('tactics write as a Manager over HTTP', () => {
    * @param capabilities - Capabilities stored for the caller
    */
   function stored(role: GuildRole, capabilities: Capability[] = []) {
-    return { role, capabilities, grantedCommands: [] };
+    return { role, homeGuildId: 'giang-ho', capabilities, grantedCommands: [] };
   }
   const service = {
     create: jest.fn().mockResolvedValue({ id: 't1' }),
@@ -43,6 +48,10 @@ describe('tactics write as a Manager over HTTP', () => {
         JwtAuthGuard,
         { provide: TacticsService, useValue: service },
         { provide: ActorLookup, useValue: { current: lookup } },
+        {
+          provide: GuildDirectory,
+          useValue: { ids: () => Promise.resolve(['giang-ho']) },
+        },
       ],
     }).compile();
 
@@ -188,9 +197,13 @@ describe('tactics write as a Manager over HTTP', () => {
           label: 'Do thám',
         }),
       ).toBe(200);
-      expect(service.renameInsignia).toHaveBeenCalledWith('scout', 'Do thám');
+      expect(service.renameInsignia).toHaveBeenCalledWith(
+        'giang-ho',
+        'scout',
+        'Do thám',
+      );
       expect(await insigniaAs(GuildRole.MANAGER, 'DELETE', 'scout')).toBe(204);
-      expect(service.resetInsignia).toHaveBeenCalledWith('scout');
+      expect(service.resetInsignia).toHaveBeenCalledWith('giang-ho', 'scout');
     });
 
     it('answers a Member 403 on both', async () => {

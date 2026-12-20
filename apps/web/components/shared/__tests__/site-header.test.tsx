@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Capability, GuildRole } from "@guild/shared/enums";
 
@@ -23,6 +29,11 @@ vi.mock("@/features/auth/api/session", () => ({
 }));
 vi.mock("@/features/auth/api/me", () => ({ fetchMe: () => fetchMe() }));
 
+// The picker's mutation needs a QueryClientProvider; the header tests only read what it renders.
+vi.mock("@/features/guilds/hooks/use-switch-guild", () => ({
+  useSwitchGuild: () => ({ switchGuild: vi.fn(), isSwitching: false }),
+}));
+
 // Link's `transitionTypes` never reaches the DOM, so the stub exposes it for the tests to read.
 vi.mock("next/link", () => ({
   default: ({
@@ -41,14 +52,20 @@ vi.mock("next/link", () => ({
 import { SiteHeader } from "../site-header";
 
 afterEach(cleanup);
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
 // jsdom has no ResizeObserver, which the nav uses to re-measure its sliding bar.
 vi.stubGlobal(
   "ResizeObserver",
   class {
     observe() {}
+    unobserve() {}
     disconnect() {}
   }
 );
+
+const GIANG_HO = { id: "giang-ho", name: "Mèo Mập Giang Hồ", isLinked: true };
+const LON_TON = { id: "lon-ton", name: "Mèo Mập Lon Ton", isLinked: true };
 
 /** `/auth/me` for a Member: the header reads it for every signed-in user. */
 const MEMBER_ME = {
@@ -58,6 +75,9 @@ const MEMBER_ME = {
     capabilities: [],
     grantedCommands: [],
     character: null,
+    homeGuild: GIANG_HO,
+    activeGuild: GIANG_HO,
+    guilds: [],
   },
 };
 
@@ -70,14 +90,14 @@ async function renderHeader() {
 }
 
 describe("SiteHeader - khách chưa đăng nhập", () => {
-  it("bấm được tên bang để về trang giới thiệu", async () => {
+  it("bấm được tên Liên đoàn để về trang giới thiệu", async () => {
     getSession.mockResolvedValue(null);
 
     await renderHeader();
 
     expect(
       screen
-        .getByRole("link", { name: /Mèo Mập Giang Hồ/ })
+        .getByRole("link", { name: /Liên đoàn Mèo Mập/ })
         .getAttribute("href")
     ).toBe(ROUTES.landing);
   });
@@ -119,6 +139,8 @@ describe("SiteHeader - theme", () => {
     await renderHeader();
 
     const brand = screen.getByRole("link", { name: /Mèo Mập Giang Hồ/ });
+    // A Member's brand is a plain link: no dropdown.
+    expect(screen.queryByRole("button", { name: /Chọn bang/ })).toBeNull();
     const toggle = screen.getByRole("switch", { name: "Chế độ tối" });
     expect(brand.nextElementSibling).toBe(toggle);
   });
@@ -140,6 +162,57 @@ describe("SiteHeader - đã đăng nhập", () => {
         .getAttribute("href")
     ).toBe(ROUTES.landing);
     expect(screen.queryByRole("button", { name: "Đăng nhập" })).toBeNull();
+  });
+});
+
+describe("SiteHeader - chọn bang", () => {
+  it("Member của Lon Ton thấy tên bang mình, không có dropdown", async () => {
+    getSession.mockResolvedValue({ discordId: "1", role: GuildRole.MEMBER });
+    fetchMe.mockResolvedValue({
+      ...MEMBER_ME,
+      data: { ...MEMBER_ME.data, homeGuild: LON_TON, activeGuild: LON_TON },
+    });
+
+    await renderHeader();
+
+    expect(
+      screen.getByRole("link", { name: /Mèo Mập Lon Ton/ }).getAttribute("href")
+    ).toBe(ROUTES.landing);
+    expect(screen.queryByRole("button", { name: /Chọn bang/ })).toBeNull();
+  });
+
+  it("Admin thấy dropdown mang tên bang đang chọn, liệt kê hai bang và Trang chủ", async () => {
+    getSession.mockResolvedValue({ discordId: "1", role: GuildRole.ADMIN });
+    fetchMe.mockResolvedValue({
+      ok: true,
+      data: {
+        ...MEMBER_ME.data,
+        role: GuildRole.ADMIN,
+        homeGuild: GIANG_HO,
+        activeGuild: LON_TON,
+        guilds: [GIANG_HO, LON_TON],
+      },
+    });
+
+    await renderHeader();
+    const trigger = screen.getByRole("button", {
+      name: "Chọn bang, đang quản lý Mèo Mập Lon Ton",
+    });
+    await act(async () => {
+      fireEvent.click(trigger);
+    });
+
+    expect(
+      screen
+        .getAllByRole("menuitemradio")
+        .map((item) => [item.textContent, item.getAttribute("aria-checked")])
+    ).toEqual([
+      ["Mèo Mập Giang Hồ", "false"],
+      ["Mèo Mập Lon Ton", "true"],
+    ]);
+    expect(
+      screen.getByRole("menuitem", { name: "Trang chủ" }).getAttribute("href")
+    ).toBe(ROUTES.landing);
   });
 });
 
@@ -166,7 +239,7 @@ describe("SiteHeader - chuyển trang", () => {
 
     expect(
       screen
-        .getByRole("link", { name: /Mèo Mập Giang Hồ/ })
+        .getByRole("link", { name: /Liên đoàn Mèo Mập/ })
         .getAttribute("data-transition-types")
     ).toBe("page-nav");
   });
@@ -217,40 +290,56 @@ describe("SiteHeader - nav theo Capability", () => {
     );
   }
 
-  it("Manager chưa có Grant nào thấy nav y hệt Member", async () => {
+  /**
+   * The entries of the header's "Quản lý" menu, opened for the read. Empty when the menu is hidden.
+   * @returns The entry names
+   */
+  async function manageNames(): Promise<string[]> {
+    const nav = screen.getAllByRole("navigation", { name: "Điều hướng chính" })[0];
+    const trigger = nav.querySelector("button");
+    if (!trigger) return [];
+
+    await act(async () => {
+      fireEvent.click(trigger);
+    });
+
+    return screen.getAllByRole("menuitem").map((item) => item.textContent ?? "");
+  }
+
+  it("Manager chưa có Grant nào thấy nav y hệt Member, không có menu Quản lý", async () => {
     signInAsManager();
 
     await renderHeader();
 
-    expect(navLinkNames()).toEqual(["Điểm danh", "Lịch sử điểm danh", "Chiến thuật", "POV"]);
+    expect(navLinkNames()).toEqual(["Điểm danh", "Chiến thuật", "POV"]);
+    expect(await manageNames()).toEqual([]);
   });
 
-  it("Manager có Xếp team thấy mục Xếp team nhưng không có Thiết lập", async () => {
+  it("Manager có Xếp team thấy mục Xếp team trong menu, không có Thiết lập", async () => {
     signInAsManager(Capability.TEAM_BUILDER);
 
     await renderHeader();
 
-    expect(navLinkNames()).toContain("Xếp team");
-    expect(navLinkNames()).not.toContain("Thiết lập");
+    expect(await manageNames()).toEqual(["Xếp team"]);
   });
 
   it.each([Capability.SCHEDULE, Capability.MEMBERS, Capability.ATTENDANCE])(
-    "Manager có %s thì thấy Thiết lập",
+    "Manager có %s thì menu có Thiết lập",
     async (capability) => {
       signInAsManager(capability);
 
       await renderHeader();
 
-      expect(navLinkNames()).toContain("Thiết lập");
+      expect(await manageNames()).toContain("Thiết lập");
     }
   );
 
-  it("Capability không thuộc Thiết lập không mở Thiết lập", async () => {
+  it("Capability Đua mèo mở mục Đua mèo trong menu, không mở Thiết lập", async () => {
     signInAsManager(Capability.CAT_RACE, Capability.TACTICS);
 
     await renderHeader();
 
-    expect(navLinkNames()).not.toContain("Thiết lập");
+    expect(await manageNames()).toEqual(["Đua mèo"]);
   });
 
   it("khi /auth/me lỗi, Manager không có mục nào thêm", async () => {
@@ -259,7 +348,7 @@ describe("SiteHeader - nav theo Capability", () => {
 
     await renderHeader();
 
-    expect(navLinkNames()).toEqual(["Điểm danh", "Lịch sử điểm danh", "Chiến thuật", "POV"]);
+    expect(navLinkNames()).toEqual(["Điểm danh", "Chiến thuật", "POV"]);
   });
 
   it("token Admin cũ mà /auth/me báo giờ là Member thì không thấy mục quản trị nào", async () => {
@@ -276,7 +365,7 @@ describe("SiteHeader - nav theo Capability", () => {
 
     await renderHeader();
 
-    expect(navLinkNames()).toEqual(["Điểm danh", "Lịch sử điểm danh", "Chiến thuật", "POV"]);
+    expect(navLinkNames()).toEqual(["Điểm danh", "Chiến thuật", "POV"]);
   });
 
   it("token Admin mà /auth/me lỗi thì nav chỉ còn như Member", async () => {
@@ -285,7 +374,7 @@ describe("SiteHeader - nav theo Capability", () => {
 
     await renderHeader();
 
-    expect(navLinkNames()).toEqual(["Điểm danh", "Lịch sử điểm danh", "Chiến thuật", "POV"]);
+    expect(navLinkNames()).toEqual(["Điểm danh", "Chiến thuật", "POV"]);
   });
 
   it("token Member cũ mà /auth/me báo giờ là Quản lý có Xếp team thì thấy mục này ngay", async () => {
@@ -302,6 +391,6 @@ describe("SiteHeader - nav theo Capability", () => {
 
     await renderHeader();
 
-    expect(navLinkNames()).toContain("Xếp team");
+    expect(await manageNames()).toContain("Xếp team");
   });
 });

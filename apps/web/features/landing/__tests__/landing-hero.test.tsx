@@ -18,14 +18,14 @@ describe("LandingHero", () => {
     render(<LandingHero isSignedIn={false} />);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "Mèo Mập Giang Hồ" })
+      screen.getByRole("heading", { level: 1, name: "Liên đoàn Mèo Mập" })
     ).toBeTruthy();
   });
 
-  it("hero có nút điểm danh", () => {
+  it("hero có đúng một nút", () => {
     render(<LandingHero isSignedIn />);
 
-    expect(screen.getByRole("button", { name: "Điểm danh ngay" })).toBeTruthy();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 });
 

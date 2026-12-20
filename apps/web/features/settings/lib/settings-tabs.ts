@@ -1,10 +1,18 @@
+import { GuildRole } from "@guild/shared/enums";
 import { can, type Actor } from "@guild/shared/lib";
 
 import {
+  GUILD_LEADER_ONLY,
   SETTINGS_TAB,
-  SETTINGS_TAB_CAPABILITY,
+  SETTINGS_TAB_ACCESS,
   type SettingsTab,
 } from "@/config/settings-capabilities";
+
+/** Roles that open the tab no Grant opens. */
+const GUILD_LEADER_ROLES: readonly GuildRole[] = [
+  GuildRole.ADMIN,
+  GuildRole.GUILD_LEADER,
+];
 
 /**
  * The tabs the viewer may open.
@@ -12,9 +20,13 @@ import {
  * @returns The granted tabs in display order, empty when none
  */
 export function grantedTabs(actor: Actor): SettingsTab[] {
-  return Object.values(SETTINGS_TAB).filter((tab) =>
-    can(actor, SETTINGS_TAB_CAPABILITY[tab])
-  );
+  return Object.values(SETTINGS_TAB).filter((tab) => {
+    const access = SETTINGS_TAB_ACCESS[tab];
+
+    return access === GUILD_LEADER_ONLY
+      ? GUILD_LEADER_ROLES.includes(actor.role)
+      : can(actor, access);
+  });
 }
 
 /**

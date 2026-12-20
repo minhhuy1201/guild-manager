@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { BattleSession } from '@guild/shared/schemas';
 
 import { FixedClock } from '../../../common';
@@ -7,6 +8,9 @@ import { reminderFailureText } from '../reminder-alert';
 import { AdminAlertService } from '../admin-alert.service';
 import { DmSenderService } from '../dm-sender.service';
 import { ReminderService } from '../reminder.service';
+
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
 
 /** 09:00 Vietnam time on Friday 04/09/2026 - the morning of the Bang Chiến's 12:00 deadline. */
 const NOW = new Date('2026-09-04T02:00:00.000Z');
@@ -21,7 +25,7 @@ const AFTERNOON = new Date('2026-09-04T07:00:00.000Z');
  */
 function session(overrides: Partial<BattleSession> = {}): BattleSession {
   return {
-    id: 'gw-2026-09-05',
+    id: 'gw-giang-ho-2026-09-05',
     label: 'Thứ 7 · 20:00 · Bang Chiến',
     dateTime: '2026-09-05T13:00:00.000Z',
     // 12:00 Vietnam time on Friday 04/09 - from 12:00 onwards the nudge belongs to that morning.
@@ -53,6 +57,8 @@ interface Options {
   /** Discord's refusal when opening a DM, by Discord ID; anyone absent receives theirs. */
   dmErrors?: Record<string, Error>;
   sendAllError?: Error;
+  /** The Guilds the cron walks; defaults to Giang Hồ alone. */
+  guildIds?: string[];
 }
 
 /** One DM handed to the sender. */
@@ -99,22 +105,30 @@ function makeService(options: Options = {}) {
 
   if (options.sendAllError) sendAll.mockRejectedValue(options.sendAllError);
 
+  const listRowsInGuild = jest
+    .fn()
+    .mockResolvedValue(
+      options.members ?? [{ id: 'meo-beo', name: 'Mèo Béo', discordId: '111' }],
+    );
+  const sweep = jest.fn().mockResolvedValue(0);
   const service = new ReminderService(
     { listByWeek } as never,
     { getRecords, getRecordsForSessions } as never,
-    {
-      listRows: jest
-        .fn()
-        .mockResolvedValue(
-          options.members ?? [
-            { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
-          ],
-        ),
-    } as never,
-    new AdminAlertService({ get } as never, { postMessage } as never),
+    { listRowsInGuild } as never,
+    new AdminAlertService(
+      {
+        find: async (guildId: string, purpose: string) => ({
+          channelId: (await get(guildId, purpose)) as string | null,
+          guildName: 'Mèo Mập Giang Hồ',
+        }),
+      } as never,
+      { postMessage } as never,
+    ),
     dmSender,
     clock,
     { get: () => 'https://mmgh-nth.vercel.app' } as never,
+    { ids: () => Promise.resolve(options.guildIds ?? ['giang-ho']) } as never,
+    { sweep } as never,
   );
 
   return {
@@ -122,9 +136,11 @@ function makeService(options: Options = {}) {
     postMessage,
     sendAll,
     listByWeek,
+    listRowsInGuild,
     getRecords,
     getRecordsForSessions,
     get,
+    sweep,
   };
 }
 
@@ -153,7 +169,7 @@ describe('ReminderService.run', () => {
   it('gửi một DM cho người thiếu, không đăng vào channel nào', async () => {
     const { service, postMessage, sendAll } = makeService();
 
-    await expect(service.run('today')).resolves.toEqual({
+    await expect(service.run(GUILD, 'today')).resolves.toEqual({
       status: 'sent',
       sessionCount: 1,
       missingCount: 1,
@@ -176,14 +192,14 @@ describe('ReminderService.run', () => {
       records: [
         {
           characterId: 'meo-beo',
-          sessionId: 'gw-2026-09-05',
+          sessionId: 'gw-giang-ho-2026-09-05',
           isPresent: false,
           source: 'leave',
         },
       ],
     });
 
-    await expect(service.run('today')).resolves.toMatchObject({
+    await expect(service.run(GUILD, 'today')).resolves.toMatchObject({
       status: 'sent',
       missingCount: 1,
     });
@@ -200,14 +216,14 @@ describe('ReminderService.run', () => {
       records: [
         {
           characterId: 'meo-beo',
-          sessionId: 'gw-2026-09-05',
+          sessionId: 'gw-giang-ho-2026-09-05',
           isPresent: true,
           source: 'auto',
         },
       ],
     });
 
-    await expect(service.run('today')).resolves.toMatchObject({
+    await expect(service.run(GUILD, 'today')).resolves.toMatchObject({
       status: 'sent',
       missingCount: 1,
     });
@@ -220,7 +236,7 @@ describe('ReminderService.run', () => {
       sessions: [session({ deadline: '2026-09-10T10:00:00.000Z' })],
     });
 
-    await expect(service.run('today')).resolves.toEqual({
+    await expect(service.run(GUILD, 'today')).resolves.toEqual({
       status: 'nothing-due',
     });
     expect(sendAll).not.toHaveBeenCalled();
@@ -243,7 +259,7 @@ describe('ReminderService.run', () => {
       ],
     });
 
-    await expect(service.run('today')).resolves.toMatchObject({
+    await expect(service.run(GUILD, 'today')).resolves.toMatchObject({
       status: 'sent',
       sessionCount: 1,
     });
@@ -256,7 +272,7 @@ describe('ReminderService.run', () => {
   it('chỉ còn trận đã quá hạn thì không gửi gì', async () => {
     const { service, sendAll } = makeService({ now: AFTERNOON });
 
-    await expect(service.run('today')).resolves.toEqual({
+    await expect(service.run(GUILD, 'today')).resolves.toEqual({
       status: 'nothing-due',
     });
     expect(sendAll).not.toHaveBeenCalled();
@@ -264,10 +280,12 @@ describe('ReminderService.run', () => {
 
   it('không gửi gì khi mọi người đã trả lời', async () => {
     const { service, sendAll } = makeService({
-      records: [{ characterId: 'meo-beo', sessionId: 'gw-2026-09-05' }],
+      records: [
+        { characterId: 'meo-beo', sessionId: 'gw-giang-ho-2026-09-05' },
+      ],
     });
 
-    await expect(service.run('today')).resolves.toEqual({
+    await expect(service.run(GUILD, 'today')).resolves.toEqual({
       status: 'nothing-due',
     });
     expect(sendAll).not.toHaveBeenCalled();
@@ -279,13 +297,13 @@ describe('ReminderService.run', () => {
       records: [
         {
           characterId: 'meo-beo',
-          sessionId: 'gw-2026-09-05',
+          sessionId: 'gw-giang-ho-2026-09-05',
           isPresent: false,
         },
       ],
     });
 
-    await expect(service.run('today')).resolves.toEqual({
+    await expect(service.run(GUILD, 'today')).resolves.toEqual({
       status: 'nothing-due',
     });
     expect(sendAll).not.toHaveBeenCalled();
@@ -300,7 +318,7 @@ describe('ReminderService.run', () => {
       records: [{ characterId: 'meo-beo', sessionId: 's1' }],
     });
 
-    await expect(service.run('today')).resolves.toMatchObject({
+    await expect(service.run(GUILD, 'today')).resolves.toMatchObject({
       status: 'sent',
       sessionCount: 1,
     });
@@ -317,13 +335,24 @@ describe('ReminderService.run', () => {
         { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
         { id: 'cho-gay', name: 'Chó Gầy', discordId: '222' },
       ],
-      records: [{ characterId: 'meo-beo', sessionId: 'gw-2026-09-05' }],
+      records: [
+        { characterId: 'meo-beo', sessionId: 'gw-giang-ho-2026-09-05' },
+      ],
     });
 
-    await expect(service.run('today')).resolves.toMatchObject({
+    await expect(service.run(GUILD, 'today')).resolves.toMatchObject({
       status: 'sent',
       missingCount: 1,
     });
+  });
+
+  it('chỉ nhắc thành viên của bang được hỏi về ngày đánh của bang đó', async () => {
+    const { service, listByWeek, listRowsInGuild } = makeService({});
+
+    await service.run('lon-ton', 'today');
+
+    expect(listByWeek).toHaveBeenCalledWith('lon-ton');
+    expect(listRowsInGuild).toHaveBeenCalledWith('lon-ton');
   });
 
   it('một lượt nhắc chỉ suy ra tuần một lần', async () => {
@@ -341,12 +370,15 @@ describe('ReminderService.run', () => {
         ],
       });
 
-    await service.run('today');
+    await service.run(GUILD, 'today');
 
     expect(listByWeek).toHaveBeenCalledTimes(1);
     expect(getRecords).not.toHaveBeenCalled();
     // The whole week, not just the due days: narrowing what is read is a separate change.
-    expect(getRecordsForSessions).toHaveBeenCalledWith(['gw-2026-09-05', 's1']);
+    expect(getRecordsForSessions).toHaveBeenCalledWith(GUILD, [
+      'gw-giang-ho-2026-09-05',
+      's1',
+    ]);
   });
 
   it('một người thiếu nhiều ngày nhận đúng một DM chứa mọi ngày thiếu của họ', async () => {
@@ -363,7 +395,7 @@ describe('ReminderService.run', () => {
       records: [{ characterId: 'cun', sessionId: 's1' }],
     });
 
-    await expect(service.run('today')).resolves.toMatchObject({
+    await expect(service.run(GUILD, 'today')).resolves.toMatchObject({
       sessionCount: 2,
       missingCount: 2,
       deliveredCount: 2,
@@ -387,7 +419,7 @@ describe('ReminderService.run', () => {
       ],
     });
 
-    await service.run('today');
+    await service.run(GUILD, 'today');
 
     const payload = JSON.stringify(recipientsOf(sendAll)[0].payload);
     expect(payload).not.toContain('Cún');
@@ -409,7 +441,7 @@ describe('ReminderService.run', () => {
       dmErrors: { '222': BLOCKED, '444': SERVER_ERROR },
     });
 
-    await expect(service.run('today')).resolves.toEqual({
+    await expect(service.run(GUILD, 'today')).resolves.toEqual({
       status: 'sent',
       sessionCount: 1,
       missingCount: 5,
@@ -436,7 +468,7 @@ describe('ReminderService.run', () => {
       members: [{ id: 'c', name: 'Chim Sẻ', discordId: null }],
     });
 
-    await expect(service.run('today')).resolves.toMatchObject({
+    await expect(service.run(GUILD, 'today')).resolves.toMatchObject({
       missingCount: 1,
       deliveredCount: 0,
       unlinked: ['Chim Sẻ'],
@@ -467,7 +499,7 @@ describe('ReminderService.run - phạm vi cả tuần', () => {
   it('nhắc cả trận chưa tới ngày nhắc, nhưng vẫn bỏ trận đã quá hạn', async () => {
     const { service, sendAll } = makeService({ sessions });
 
-    await expect(service.run('week')).resolves.toMatchObject({
+    await expect(service.run(GUILD, 'week')).resolves.toMatchObject({
       status: 'sent',
       sessionCount: 2,
       missingCount: 1,
@@ -481,7 +513,7 @@ describe('ReminderService.run - phạm vi cả tuần', () => {
   it('cùng dữ liệu đó, phạm vi hôm nay chỉ nhắc trận tới ngày nhắc', async () => {
     const { service } = makeService({ sessions });
 
-    await expect(service.run('today')).resolves.toMatchObject({
+    await expect(service.run(GUILD, 'today')).resolves.toMatchObject({
       status: 'sent',
       sessionCount: 1,
     });
@@ -490,7 +522,7 @@ describe('ReminderService.run - phạm vi cả tuần', () => {
   it('mọi trận trong tuần đã quá hạn thì không gửi gì', async () => {
     const { service, sendAll } = makeService({ sessions: [sessions[2]] });
 
-    await expect(service.run('week')).resolves.toEqual({
+    await expect(service.run(GUILD, 'week')).resolves.toEqual({
       status: 'nothing-due',
     });
     expect(sendAll).not.toHaveBeenCalled();
@@ -498,11 +530,29 @@ describe('ReminderService.run - phạm vi cả tuần', () => {
 });
 
 describe('ReminderService.runScheduled', () => {
+  it('cùng lần chạy xoá nhật ký quá hạn theo giờ của Clock', async () => {
+    const { service, sweep } = makeService();
+
+    await service.runScheduled();
+
+    expect(sweep).toHaveBeenCalledWith(NOW);
+  });
+
+  it('xoá nhật ký thất bại không làm hỏng lượt nhắc', async () => {
+    const { service, sweep } = makeService();
+    sweep.mockRejectedValue(new Error('db down'));
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    await expect(service.runScheduled()).resolves.toMatchObject({
+      'giang-ho': { status: 'sent' },
+    });
+  });
+
   it('gửi trót lọt: không đăng gì vào kênh admin', async () => {
     const { service, postMessage } = makeService();
 
     await expect(service.runScheduled()).resolves.toMatchObject({
-      status: 'sent',
+      'giang-ho': { status: 'sent' },
     });
     expect(postMessage).not.toHaveBeenCalled();
   });
@@ -511,7 +561,7 @@ describe('ReminderService.runScheduled', () => {
     const { service, postMessage } = makeService({ sessions: [] });
 
     await expect(service.runScheduled()).resolves.toEqual({
-      status: 'nothing-due',
+      'giang-ho': { status: 'nothing-due' },
     });
     expect(postMessage).not.toHaveBeenCalled();
   });
@@ -527,8 +577,7 @@ describe('ReminderService.runScheduled', () => {
     });
 
     await expect(service.runScheduled()).resolves.toMatchObject({
-      status: 'sent',
-      deliveredCount: 0,
+      'giang-ho': { status: 'sent', deliveredCount: 0 },
     });
     expect(postMessage).toHaveBeenCalledTimes(1);
     const [channelId, payload] = postMessage.mock.calls[0] as [
@@ -548,7 +597,7 @@ describe('ReminderService.runScheduled', () => {
     });
 
     await expect(service.runScheduled()).resolves.toMatchObject({
-      status: 'sent',
+      'giang-ho': { status: 'sent' },
     });
     expect(postMessage).not.toHaveBeenCalled();
   });
@@ -598,7 +647,42 @@ describe('ReminderService.runScheduled', () => {
     });
 
     await expect(service.runScheduled()).resolves.toMatchObject({
-      status: 'sent',
+      'giang-ho': { status: 'sent' },
     });
+  });
+
+  it('chạy từng bang với bang của nó, alert về kênh admin của bang đó', async () => {
+    const adminChannelGet = jest.fn((guildId: string) =>
+      Promise.resolve(`admin-${guildId}`),
+    );
+    const { service, listByWeek, postMessage } = makeService({
+      guildIds: ['giang-ho', 'lon-ton'],
+      adminChannelGet,
+      dmErrors: { '111': BLOCKED },
+    });
+
+    const outcomes = await service.runScheduled();
+
+    expect(Object.keys(outcomes)).toEqual(['giang-ho', 'lon-ton']);
+    expect(listByWeek.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      'giang-ho',
+      'lon-ton',
+    ]);
+    expect(postMessage.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      'admin-giang-ho',
+      'admin-lon-ton',
+    ]);
+  });
+
+  it('một bang ném: bang sau vẫn chạy, lỗi gốc của bang đầu được ném lại', async () => {
+    const boom = new Error('boom');
+    const { service, listByWeek, postMessage } = makeService({
+      guildIds: ['giang-ho', 'lon-ton'],
+    });
+    listByWeek.mockRejectedValueOnce(boom);
+
+    await expect(service.runScheduled()).rejects.toBe(boom);
+    expect(listByWeek).toHaveBeenCalledTimes(2);
+    expect(postMessage).toHaveBeenCalledTimes(1);
   });
 });

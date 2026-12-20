@@ -1,6 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { PovSubmit, PovSubmitOutcome } from '@guild/shared/schemas';
+import { BotChannelPurpose } from '@guild/shared/enums';
+import type {
+  GuildId,
+  PovSubmit,
+  PovSubmitOutcome,
+} from '@guild/shared/schemas';
 
 import type { CurrentMember } from '../../common';
 import type { Env } from '../../config';
@@ -31,27 +36,35 @@ export class PovAnnouncerService {
 
   /**
    * Save a POV, then announce it.
+   * @param guildId - The Guild acting, which the battle day must belong to
    * @param member - The submitter
    * @param input - Match and link, already validated
    * @returns The saved POV, and whether and why the message did not go out
    * @throws Whatever `PovService.submit` throws; nothing is posted then
    */
   async submitAndPost(
+    guildId: GuildId,
     member: CurrentMember,
     input: PovSubmit,
   ): Promise<PovSubmitOutcome> {
-    const pov = await this.povs.submit(member, input);
+    const pov = await this.povs.submit(guildId, member, input);
 
     // The POV is saved: everything from here on, the channel lookup included, may fail without
     // losing it.
     let channelId: string | null = null;
 
     try {
-      channelId = await this.channels.get('POV');
+      ({ channelId } = await this.channels.find(
+        guildId,
+        BotChannelPurpose.POV,
+      ));
       if (!channelId) return { posted: false, pov, reason: 'NO_CHANNEL' };
 
       // Found after the save, which already proved the day exists.
-      const session = await this.battleSessions.findById(input.sessionId);
+      const session = await this.battleSessions.findById(
+        guildId,
+        input.sessionId,
+      );
       if (!session) throw new Error(`Battle day ${input.sessionId} vanished`);
 
       await this.rest.postMessage(

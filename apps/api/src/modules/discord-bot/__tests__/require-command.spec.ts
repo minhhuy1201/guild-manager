@@ -1,4 +1,10 @@
-import { Capability, GrantableCommand, GuildRole } from '@guild/shared/enums';
+import {
+  AuditResult,
+  AuditSource,
+  Capability,
+  GrantableCommand,
+  GuildRole,
+} from '@guild/shared/enums';
 
 import { TOKEN_TYPE } from '../../../common';
 import { NOT_LINKED } from '../attendance-board';
@@ -23,8 +29,12 @@ const COMMAND = GrantableCommand.THONG_BAO;
  * @param resolved - What `ActorResolver.resolve` returns; null means the Discord ID has no access
  * @returns Deps holding only the resolver, which is all `requireCommand` reads
  */
-function makeDeps(resolved: unknown): CommandDeps {
+function makeDeps(
+  resolved: unknown,
+  record: jest.Mock = jest.fn().mockResolvedValue(undefined),
+): CommandDeps {
   return {
+    audit: { record },
     actors: { resolve: jest.fn().mockResolvedValue(resolved) },
   } as unknown as CommandDeps;
 }
@@ -59,6 +69,43 @@ describe('requireCommand', () => {
     );
 
     expect(check).toEqual({ ok: true, caller: resolved });
+  });
+
+  it('chuyển option bang cho resolver, kể cả khi nó nằm trong subcommand', async () => {
+    const deps = makeDeps(caller(GuildRole.ADMIN));
+    const withSubcommand = {
+      ...INTERACTION,
+      data: {
+        name: 'khao-sat-luu-phai',
+        options: [
+          {
+            type: 1 as const,
+            name: 'nhac',
+            options: [{ name: 'bang', value: 'lon-ton' }],
+          },
+        ],
+      },
+    };
+
+    await requireCommand(INTERACTION, deps, COMMAND);
+    await requireCommand(
+      {
+        ...INTERACTION,
+        data: {
+          name: 'thong-bao',
+          options: [{ name: 'bang', value: 'giang-ho' }],
+        },
+      },
+      deps,
+      COMMAND,
+    );
+    await requireCommand(withSubcommand, deps, COMMAND);
+
+    expect(
+      (deps.actors.resolve as jest.Mock).mock.calls.map(
+        (call: unknown[]) => call[1],
+      ),
+    ).toEqual([null, 'giang-ho', 'lon-ton']);
   });
 
   it('từ chối bằng NOT_LINKED khi Discord ID chưa gắn nhân vật', async () => {
@@ -129,5 +176,58 @@ describe('requireCommand', () => {
     expect(manager.reply).toEqual(member.reply);
     expect(manager.reply.data.content).toBe(NOT_GRANTED);
     expect(manager.reply.data.flags).toBe(MESSAGE_FLAG.ephemeral);
+  });
+
+  describe('nhật ký', () => {
+    it('ghi lệnh của người được phép: nguồn Discord, tên lệnh, option và bang', async () => {
+      const record = jest.fn().mockResolvedValue(undefined);
+      const deps = makeDeps(
+        { ...caller(GuildRole.ADMIN), guildId: 'lon-ton' },
+        record,
+      );
+      const options = [{ name: 'bang', value: 'lon-ton' }];
+
+      await requireCommand(
+        { ...INTERACTION, data: { name: 'thong-bao', options } },
+        deps,
+        COMMAND,
+      );
+
+      const [entry] = record.mock.calls[0] as [unknown];
+      expect(entry).toMatchObject({
+        source: AuditSource.DISCORD,
+        action: '/thong-bao',
+        guildId: 'lon-ton',
+        payload: options,
+        result: AuditResult.SUCCESS,
+        actor: {
+          discordId: '111',
+          role: GuildRole.ADMIN,
+          memberId: 'char-abc123',
+        },
+      });
+    });
+
+    it('ghi DENIED khi người gọi không được cấp lệnh', async () => {
+      const record = jest.fn().mockResolvedValue(undefined);
+
+      await requireCommand(
+        INTERACTION,
+        makeDeps(caller(GuildRole.MEMBER), record),
+        COMMAND,
+      );
+
+      expect((record.mock.calls[0] as [unknown])[0]).toMatchObject({
+        result: AuditResult.DENIED,
+      });
+    });
+
+    it('không ghi gì khi Discord ID chưa gắn nhân vật', async () => {
+      const record = jest.fn();
+
+      await requireCommand(INTERACTION, makeDeps(null, record), COMMAND);
+
+      expect(record).not.toHaveBeenCalled();
+    });
   });
 });

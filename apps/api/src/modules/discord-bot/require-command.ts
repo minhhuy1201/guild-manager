@@ -1,8 +1,10 @@
-import type { GrantableCommand } from '@guild/shared/enums';
+import { AuditResult, type GrantableCommand } from '@guild/shared/enums';
 import { canRunCommand } from '@guild/shared/lib';
 
 import { NOT_LINKED } from './attendance-board';
+import { botEntry } from './bot-audit';
 import type { CommandDeps, CommandReply } from './commands/command.types';
+import { requestedGuild } from './guild-option';
 import { callerDiscordId } from './interaction.schema';
 import type { ApplicationCommandInteraction } from './interaction.schema';
 import { ephemeralText } from './reply';
@@ -41,13 +43,28 @@ export async function requireCommand(
   deps: CommandDeps,
   command: GrantableCommand,
 ): Promise<AdminCheck> {
-  const resolved = await deps.actors.resolve(callerDiscordId(interaction));
+  const discordId = callerDiscordId(interaction);
+  const resolved = await deps.actors.resolve(
+    discordId,
+    requestedGuild(interaction),
+  );
 
   if (!resolved) return { ok: false, reply: ephemeralText(NOT_LINKED) };
 
-  if (!canRunCommand(resolved.actor, command)) {
-    return { ok: false, reply: ephemeralText(NOT_GRANTED) };
-  }
+  // One place for every admin command, so a new one is logged without anyone remembering to. The
+  // entry says the caller was allowed to run it: what the command then does is its own business.
+  const isAllowed = canRunCommand(resolved.actor, command);
+  await deps.audit.record(
+    botEntry(
+      resolved,
+      discordId,
+      `/${interaction.data.name}`,
+      isAllowed ? AuditResult.SUCCESS : AuditResult.DENIED,
+      interaction.data.options,
+    ),
+  );
+
+  if (!isAllowed) return { ok: false, reply: ephemeralText(NOT_GRANTED) };
 
   return { ok: true, caller: resolved };
 }

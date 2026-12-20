@@ -9,6 +9,9 @@ import type {
   AutocompleteInteraction,
 } from '../interaction.schema';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 const RESOLVED = {
   actor: {
     sub: '111',
@@ -17,7 +20,8 @@ const RESOLVED = {
     capabilities: [Capability.POV],
     grantedCommands: [],
   },
-  character: { id: 'meo-beo-k7ma3x' },
+  character: { guildId: GUILD, id: 'meo-beo-k7ma3x' },
+  guildId: GUILD,
 };
 
 /**
@@ -79,14 +83,14 @@ describe('/pov autocomplete', () => {
   });
 
   it('lọc theo chữ đang gõ và mã hoá sessionId với matchIndex vào value', async () => {
-    const { deps, recentMatches } = makeDeps({});
+    const { deps, recentMatches } = makeDeps({ resolved: RESOLVED });
     recentMatches.mockResolvedValue([
       { sessionId: 'gw-2026-12-13', matchIndex: 2, label: 'GW 13/12 · trận 2' },
     ]);
 
     const reply = await povCommand.autocomplete!(typing('13/12'), deps);
 
-    expect(recentMatches).toHaveBeenCalledWith('13/12');
+    expect(recentMatches).toHaveBeenCalledWith(GUILD, '13/12');
     expect(reply).toEqual({
       type: 8,
       data: {
@@ -95,16 +99,25 @@ describe('/pov autocomplete', () => {
     });
   });
 
+  it('người bot không biết thì không có gợi ý nào, không đọc lịch', async () => {
+    const { deps, recentMatches } = makeDeps({ resolved: null });
+
+    const reply = await povCommand.autocomplete!(typing('13'), deps);
+
+    expect(recentMatches).not.toHaveBeenCalled();
+    expect(reply).toEqual({ type: 8, data: { choices: [] } });
+  });
+
   it('truyền chuỗi rỗng khi chưa gõ gì', async () => {
-    const { deps, recentMatches } = makeDeps({});
+    const { deps, recentMatches } = makeDeps({ resolved: RESOLVED });
 
     await povCommand.autocomplete!(typing(''), deps);
 
-    expect(recentMatches).toHaveBeenCalledWith('');
+    expect(recentMatches).toHaveBeenCalledWith(GUILD, '');
   });
 
   it('trả đúng những gì service đưa, tối đa 25 là việc của service', async () => {
-    const { deps, recentMatches } = makeDeps({});
+    const { deps, recentMatches } = makeDeps({ resolved: RESOLVED });
     recentMatches.mockResolvedValue(
       Array.from({ length: 25 }, (_, index) => ({
         sessionId: `s${index}`,
@@ -129,6 +142,7 @@ describe('/pov execute', () => {
     const reply = await povCommand.execute(invoke('gw-2026-12-13:2'), deps);
 
     expect(submitAndPost).toHaveBeenCalledWith(
+      GUILD,
       {
         memberId: 'meo-beo-k7ma3x',
         role: GuildRole.MANAGER,

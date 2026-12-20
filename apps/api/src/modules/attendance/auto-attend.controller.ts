@@ -2,7 +2,12 @@ import { Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AutoAttendStatus } from '@guild/shared/schemas';
 
-import { CurrentUser, JwtAuthGuard, type RequestActor } from '../../common';
+import {
+  AuditSelfService,
+  CurrentUser,
+  JwtAuthGuard,
+  type RequestActor,
+} from '../../common';
 import { SetAutoAttendDto } from './dto/set-auto-attend.dto';
 import { AutoAttendService } from './auto-attend.service';
 
@@ -32,6 +37,7 @@ export class AutoAttendController {
    * @returns The status after the change
    */
   @Put('me')
+  @AuditSelfService()
   @ApiOperation({ summary: 'Bật hoặc tắt tự động điểm danh của tôi' })
   set(
     @Body() body: SetAutoAttendDto,

@@ -2,6 +2,7 @@ import { GrantableCommand } from '@guild/shared/enums';
 import { assertNever } from '../../../common';
 import type { ReminderScope } from '../../battle-sessions/battle-sessions.public';
 import { COMMAND_OPTION_TYPE } from '../discord.constants';
+import { guildOptionDefinition } from '../guild-option';
 import {
   type ApplicationCommandInteraction,
   commandOptionValue,
@@ -88,6 +89,7 @@ export const nhacDiemDanhCommand: SlashCommand<CommandResult> = {
         required: false,
         choices: [...SCOPE_CHOICES],
       },
+      guildOptionDefinition,
     ],
   },
 
@@ -101,11 +103,12 @@ export const nhacDiemDanhCommand: SlashCommand<CommandResult> = {
     if (!check.ok) return check.reply;
 
     const scope = scopeOf(interaction);
+    const { guildId } = check.caller;
 
     // Sending one DM per member takes longer than Discord's 3 seconds, so acknowledge now; the
     // router runs the follow-up and edits the original response with its result.
     return deferredEphemeral(async (): Promise<MessagePayload> => {
-      const outcome = await deps.reminders.run(scope);
+      const outcome = await deps.reminders.run(guildId, scope);
 
       switch (outcome.status) {
         case 'nothing-due':

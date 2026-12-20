@@ -4,93 +4,119 @@ import type { Actor } from "@guild/shared/lib";
 
 import { ROUTES } from "@/config/routes";
 
-import { navItemsFor } from "../nav-items";
+import {
+  isNavItemActive,
+  manageItemsFor,
+  NAV_ITEMS,
+  navItemsFor,
+} from "../nav-items";
+
+const OPEN = [ROUTES.attendance, ROUTES.tactics, ROUTES.pov];
 
 /**
- * The routes of the entries a viewer is shown.
- * @param role - Role of the viewer
- * @returns The hrefs, in display order
+ * A Manager holding the given Capabilities.
+ * @param capabilities - Grants of the Manager
+ * @returns The actor
  */
-function hrefsFor(role: GuildRole): string[] {
-  return navItemsFor({ role }).map((item) => item.href);
+function manager(...capabilities: Capability[]): Actor {
+  return { role: GuildRole.MANAGER, capabilities };
 }
 
 /**
- * The routes shown to a Manager holding the given Capabilities.
- * @param capabilities - Grants of the Manager
+ * The management pages a viewer is offered.
+ * @param actor - The viewer
  * @returns The hrefs, in display order
  */
-function hrefsForManager(...capabilities: Capability[]): string[] {
-  const actor: Actor = { role: GuildRole.MANAGER, capabilities };
-
-  return navItemsFor(actor).map((item) => item.href);
+function manageHrefs(actor: Actor): string[] {
+  return manageItemsFor(actor).map((item) => item.href);
 }
 
 describe("navItemsFor", () => {
-  it("bang chúng chỉ thấy các mục mở cho mọi người", () => {
-    expect(hrefsFor(GuildRole.MEMBER)).toEqual([
-      ROUTES.attendance,
-      ROUTES.attendanceHistory,
-      ROUTES.tactics,
-      ROUTES.pov,
-    ]);
+  it("ba mục chính mở cho mọi vai, Lịch sử không còn là mục riêng", () => {
+    for (const role of Object.values(GuildRole)) {
+      expect(navItemsFor({ role }).map((item) => item.href)).toEqual(OPEN);
+    }
   });
 
-  it("quản trị viên thấy mọi mục", () => {
-    expect(hrefsFor(GuildRole.ADMIN)).toEqual([
-      ROUTES.attendance,
-      ROUTES.attendanceHistory,
-      ROUTES.teamBuilder,
-      ROUTES.tactics,
-      ROUTES.pov,
-      ROUTES.settings,
-    ]);
+  it("Manager có Grant cũng chỉ thấy ba mục chính", () => {
+    expect(
+      navItemsFor(manager(...Object.values(Capability))).map((i) => i.href)
+    ).toEqual(OPEN);
   });
 });
 
-describe("navItemsFor - Manager", () => {
-  const OPEN = [
-    ROUTES.attendance,
-    ROUTES.attendanceHistory,
-    ROUTES.tactics,
-    ROUTES.pov,
-  ];
+describe("manageItemsFor", () => {
+  it("Member và Manager chưa có Grant không có mục nào, nên menu ẩn hẳn", () => {
+    expect(manageHrefs({ role: GuildRole.MEMBER })).toEqual([]);
+    expect(manageHrefs(manager())).toEqual([]);
+  });
 
-  it("chưa có Grant nào thì thấy y hệt Member", () => {
-    expect(hrefsForManager()).toEqual(hrefsFor(GuildRole.MEMBER));
+  it("Admin thấy đủ bốn trang theo thứ tự, Nhật ký cuối", () => {
+    expect(manageHrefs({ role: GuildRole.ADMIN })).toEqual([
+      ROUTES.teamBuilder,
+      ROUTES.catRace,
+      ROUTES.settings,
+      ROUTES.auditLog,
+    ]);
+  });
+
+  it("Nhật ký chỉ dành cho Admin và Đương Gia, Manager có đủ Grant cũng không thấy", () => {
+    expect(manageHrefs({ role: GuildRole.GUILD_LEADER })).toContain(ROUTES.auditLog);
+    expect(manageHrefs(manager(...Object.values(Capability)))).not.toContain(
+      ROUTES.auditLog
+    );
+    expect(manageHrefs({ role: GuildRole.MEMBER })).not.toContain(ROUTES.auditLog);
+  });
+
+  it("Đương Gia thấy đủ như Admin, kể cả Thiết lập", () => {
+    expect(manageHrefs({ role: GuildRole.GUILD_LEADER })).toEqual(
+      manageHrefs({ role: GuildRole.ADMIN })
+    );
   });
 
   it("mỗi mục chỉ hiện với Capability tương ứng", () => {
-    expect(hrefsForManager(Capability.TEAM_BUILDER)).toEqual([
-      ROUTES.attendance,
-      ROUTES.attendanceHistory,
+    expect(manageHrefs(manager(Capability.TEAM_BUILDER))).toEqual([
       ROUTES.teamBuilder,
-      ROUTES.tactics,
-      ROUTES.pov,
     ]);
-    expect(hrefsForManager(Capability.SCHEDULE)).toEqual([
-      ...OPEN,
-      ROUTES.settings,
-    ]);
+    expect(manageHrefs(manager(Capability.CAT_RACE))).toEqual([ROUTES.catRace]);
+    expect(manageHrefs(manager(Capability.SCHEDULE))).toEqual([ROUTES.settings]);
   });
 
   it.each([Capability.SCHEDULE, Capability.MEMBERS, Capability.ATTENDANCE])(
     "%s một mình đủ để hiện Thiết lập",
     (capability) => {
-      expect(hrefsForManager(capability)).toContain(ROUTES.settings);
+      expect(manageHrefs(manager(capability))).toContain(ROUTES.settings);
     }
   );
 
-  it.each([Capability.CAT_RACE, Capability.TACTICS])(
-    "%s không có mục nav riêng và không mở Thiết lập",
-    (capability) => {
-      expect(hrefsForManager(capability)).toEqual(OPEN);
-    }
-  );
+  it("Tactics không mở trang quản lý nào", () => {
+    expect(manageHrefs(manager(Capability.TACTICS))).toEqual([]);
+  });
 
-  it("được cấp hết thì thấy như Admin", () => {
-    expect(hrefsForManager(...Object.values(Capability))).toEqual(
-      hrefsFor(GuildRole.ADMIN)
+  it("Xếp team chỉ dành cho màn rộng", () => {
+    const desktopOnly = manageItemsFor({ role: GuildRole.ADMIN })
+      .filter((item) => item.desktopOnly)
+      .map((item) => item.href);
+
+    expect(desktopOnly).toEqual([ROUTES.teamBuilder]);
+  });
+});
+
+describe("isNavItemActive", () => {
+  const [attendance] = NAV_ITEMS;
+
+  it("Điểm danh vẫn là trang hiện tại khi đang ở tab Lịch sử", () => {
+    expect(isNavItemActive(attendance, ROUTES.attendance)).toBe(true);
+    expect(isNavItemActive(attendance, ROUTES.attendanceHistory)).toBe(true);
+    expect(isNavItemActive(attendance, ROUTES.pov)).toBe(false);
+  });
+
+  it("trang con của một mục vẫn tính là mục đó, tiền tố trùng chữ thì không", () => {
+    const [catRace] = manageItemsFor({ role: GuildRole.ADMIN }).filter(
+      (item) => item.href === ROUTES.catRace
     );
+
+    expect(isNavItemActive(catRace, `${ROUTES.catRace}/abc`)).toBe(true);
+    expect(isNavItemActive(catRace, `${ROUTES.catRace}-khac`)).toBe(false);
   });
 });

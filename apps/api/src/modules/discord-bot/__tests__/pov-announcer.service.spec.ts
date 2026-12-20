@@ -6,6 +6,9 @@ import { DiscordApiError } from '../discord-rest';
 import { POV_GUILD_WAR_COLOR } from '../discord.constants';
 import { PovAnnouncerService } from '../pov-announcer.service';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 const MEMBER = { memberId: 'm1', role: GuildRole.MEMBER, capabilities: [] };
 const INPUT = { sessionId: 's1', matchIndex: 2, url: 'https://youtu.be/x' };
 const POV: PovRow = {
@@ -31,7 +34,11 @@ function build(channelId: string | null = 'chan') {
       isGuildWar: true,
     }),
   };
-  const channels = { get: jest.fn().mockResolvedValue(channelId) };
+  const channels = {
+    find: jest
+      .fn()
+      .mockResolvedValue({ channelId, guildName: 'Mèo Mập Giang Hồ' }),
+  };
   const rest = { postMessage: jest.fn().mockResolvedValue(undefined) };
   const config = { get: () => 'https://web.test' };
   const service = new PovAnnouncerService(
@@ -49,11 +56,11 @@ describe('PovAnnouncerService', () => {
   it('saves, then posts to the POV channel', async () => {
     const { service, povs, channels, rest } = build();
 
-    const outcome = await service.submitAndPost(MEMBER, INPUT);
+    const outcome = await service.submitAndPost(GUILD, MEMBER, INPUT);
 
     expect(outcome).toEqual({ posted: true, pov: POV });
-    expect(povs.submit).toHaveBeenCalledWith(MEMBER, INPUT);
-    expect(channels.get).toHaveBeenCalledWith('POV');
+    expect(povs.submit).toHaveBeenCalledWith(GUILD, MEMBER, INPUT);
+    expect(channels.find).toHaveBeenCalledWith(GUILD, 'POV');
     const [channel, message] = rest.postMessage.mock.calls[0] as [
       string,
       { embeds: { title: string; color: number }[] },
@@ -67,7 +74,7 @@ describe('PovAnnouncerService', () => {
   it('keeps the POV and reports NO_CHANNEL when none is configured', async () => {
     const { service, rest } = build(null);
 
-    await expect(service.submitAndPost(MEMBER, INPUT)).resolves.toEqual({
+    await expect(service.submitAndPost(GUILD, MEMBER, INPUT)).resolves.toEqual({
       posted: false,
       pov: POV,
       reason: 'NO_CHANNEL',
@@ -79,7 +86,7 @@ describe('PovAnnouncerService', () => {
     const { service, rest } = build();
     rest.postMessage.mockRejectedValue(new DiscordApiError(403, 'chan', '{}'));
 
-    await expect(service.submitAndPost(MEMBER, INPUT)).resolves.toEqual({
+    await expect(service.submitAndPost(GUILD, MEMBER, INPUT)).resolves.toEqual({
       posted: false,
       pov: POV,
       reason: 'DISCORD_FAILED',
@@ -88,9 +95,9 @@ describe('PovAnnouncerService', () => {
 
   it('keeps the POV and reports DISCORD_FAILED when the channel lookup throws', async () => {
     const { service, channels, rest } = build();
-    channels.get.mockRejectedValue(new Error('db down'));
+    channels.find.mockRejectedValue(new Error('db down'));
 
-    await expect(service.submitAndPost(MEMBER, INPUT)).resolves.toEqual({
+    await expect(service.submitAndPost(GUILD, MEMBER, INPUT)).resolves.toEqual({
       posted: false,
       pov: POV,
       reason: 'DISCORD_FAILED',
@@ -102,10 +109,10 @@ describe('PovAnnouncerService', () => {
     const { service, povs, channels, rest } = build();
     povs.submit.mockRejectedValue(new ForbiddenException('x'));
 
-    await expect(service.submitAndPost(MEMBER, INPUT)).rejects.toThrow(
+    await expect(service.submitAndPost(GUILD, MEMBER, INPUT)).rejects.toThrow(
       ForbiddenException,
     );
-    expect(channels.get).not.toHaveBeenCalled();
+    expect(channels.find).not.toHaveBeenCalled();
     expect(rest.postMessage).not.toHaveBeenCalled();
   });
 });

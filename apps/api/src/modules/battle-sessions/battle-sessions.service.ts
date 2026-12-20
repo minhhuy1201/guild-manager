@@ -16,6 +16,7 @@ import {
 import type {
   BattleSession,
   CreateBattleSessionInput,
+  GuildId,
   UpdateBattleSessionInput,
   Week,
 } from '@guild/shared/schemas';
@@ -49,6 +50,9 @@ const DEADLINE_ALREADY_PASSED =
   'Hạn điểm danh của ngày này đã qua nên mở lại cũng không nhận thêm câu trả lời. ' +
   'Sửa hộ thành viên trong bảng điểm danh.';
 
+/** Shown for a battle day that does not exist in the active Guild. */
+const SESSION_NOT_FOUND = 'Không tìm thấy ngày đánh.';
+
 /** Shown when an admin edits or deletes a battle whose battle time has passed. */
 const BATTLE_ALREADY_FOUGHT =
   'Trận này đã đánh xong nên không sửa hay xoá được.';
@@ -65,12 +69,13 @@ const SESSION_INCLUDE = {
 /**
  * The shared filter + ordering clause for every "sessions of a week" query, so the returned order
  * cannot differ between read paths.
+ * @param guildId - The Guild whose schedule is read
  * @param weekStart - Monday marker of the week to read
  * @returns The `where` and `orderBy` for `battleSession.findMany`
  */
-const weekSessionQuery = (weekStart: WeekAnchor) =>
+const weekSessionQuery = (guildId: GuildId, weekStart: WeekAnchor) =>
   ({
-    where: { weekStart },
+    where: { guildId, weekStart },
     orderBy: { dateTime: 'asc' },
   }) as const;
 
@@ -166,6 +171,10 @@ function vnMidnight(day: string, offsetDays: number): Date {
  * Owns the schedule's lifecycle: generates the Guild War for the open and next week, and serves
  * scrim CRUD to admins. Other modules (attendance, team builder) read the schedule through this
  * service rather than querying the table.
+ *
+ * Every Guild has its own schedule. Each method touching rows takes the Guild first, and a day of
+ * another Guild reads as missing (404), never as forbidden, so its existence does not leak. The week
+ * rules take no Guild: both Guilds share them.
  */
 @Injectable()
 export class BattleSessionsService {
@@ -208,20 +217,24 @@ export class BattleSessionsService {
    * Sessions of one week, ordered by battle time.
    * The open and next week are guaranteed to have their Guild War; past weeks return only what is
    * stored.
+   * @param guildId - The Guild whose schedule is read
    * @param weekStart - ISO marker of the week to view. Omitted = the open week; a mid-week marker resolves to that week's Monday
    * @returns Sessions ordered by battle time
-   * @throws RangeError when `weekStart` is not a valid instant — the HTTP boundary blocks it in the DTO, so this only happens on in-process calls
+   * @throws RangeError when `weekStart` is not a valid instant - the HTTP boundary blocks it in the DTO, so this only happens on in-process calls
    */
-  async listByWeek(weekStart?: string): Promise<BattleSession[]> {
+  async listByWeek(
+    guildId: GuildId,
+    weekStart?: string,
+  ): Promise<BattleSession[]> {
     const now = this.clock.now();
     const target = parseWeekStart(weekStart, now);
 
     const rows = await this.prisma.battleSession.findMany({
-      ...weekSessionQuery(target),
+      ...weekSessionQuery(guildId, target),
       include: SESSION_INCLUDE,
     });
 
-    const fresh = await this.reconcileGuildWar(target, now, rows);
+    const fresh = await this.reconcileGuildWar(guildId, target, now, rows);
 
     return fresh.map((row) => toBattleSession(row, now));
   }
@@ -229,46 +242,53 @@ export class BattleSessionsService {
   /**
    * Ensure the week holds every system-generated session (currently the Guild War).
    * A week outside the schedulable range is a no-op, so callers may call unconditionally.
+   * @param guildId - The Guild whose week is materialised
    * @param week - Monday marker of the week to materialise
    * @returns A promise resolving once the week is ready to read
    */
-  async ensureWeekMaterialized(week: WeekAnchor): Promise<void> {
+  async ensureWeekMaterialized(
+    guildId: GuildId,
+    week: WeekAnchor,
+  ): Promise<void> {
     if (!this.isEditableWeek(week, this.clock.now())) return;
 
     const stored = await this.prisma.battleSession.findUnique({
-      where: { id: guildWarSessionId(week) },
+      where: { id: guildWarSessionId(guildId, week) },
       select: { deadline: true, matchCount: true },
     });
 
     if (this.isGuildWarCurrent(stored, week)) return;
 
-    await this.ensureGuildWar(week);
+    await this.ensureGuildWar(guildId, week);
   }
 
   /**
    * Bring the week's Guild War row in line with the rules the system owns, writing only when it is
    * actually missing or stale. Reads the week again after a write: `SESSION_INCLUDE` carries counts
    * only the database can produce.
+   * @param guildId - The Guild whose week was read
    * @param week - Monday 00:00 marker of the week
    * @param now - Current moment
    * @param rows - Sessions of the week as just read
    * @returns The rows to build the response from
    */
   private async reconcileGuildWar(
+    guildId: GuildId,
     week: WeekAnchor,
     now: Date,
     rows: SessionRow[],
   ): Promise<SessionRow[]> {
     if (!this.isEditableWeek(week, now)) return rows;
 
-    const stored = rows.find((row) => row.id === guildWarSessionId(week));
+    const id = guildWarSessionId(guildId, week);
+    const stored = rows.find((row) => row.id === id);
 
     if (this.isGuildWarCurrent(stored ?? null, week)) return rows;
 
-    await this.ensureGuildWar(week);
+    await this.ensureGuildWar(guildId, week);
 
     return this.prisma.battleSession.findMany({
-      ...weekSessionQuery(week),
+      ...weekSessionQuery(guildId, week),
       include: SESSION_INCLUDE,
     });
   }
@@ -297,13 +317,17 @@ export class BattleSessionsService {
 
   /**
    * Sessions of one week, ordered by battle time, labels built.
-   * Does not generate sessions — call `ensureWeekMaterialized` first if needed.
+   * Does not generate sessions - call `ensureWeekMaterialized` first if needed.
+   * @param guildId - The Guild whose schedule is read
    * @param week - Monday marker of the week to read
    * @returns Sessions ordered by battle time
    */
-  async readWeekSessions(week: WeekAnchor): Promise<ScheduledSession[]> {
+  async readWeekSessions(
+    guildId: GuildId,
+    week: WeekAnchor,
+  ): Promise<ScheduledSession[]> {
     const rows = await this.prisma.battleSession.findMany({
-      ...weekSessionQuery(week),
+      ...weekSessionQuery(guildId, week),
       select: SCHEDULED_SELECT,
     });
 
@@ -312,13 +336,20 @@ export class BattleSessionsService {
 
   /**
    * Battle days whose battle time has come, newest first.
+   * @param guildId - The Guild whose schedule is read
    * @param since - Earliest battle time to include, null for every started day
    * @returns Sessions with labels built, latest battle first
    */
-  async readStartedSessions(since: Date | null): Promise<ScheduledSession[]> {
+  async readStartedSessions(
+    guildId: GuildId,
+    since: Date | null,
+  ): Promise<ScheduledSession[]> {
     const now = this.clock.now();
     const rows = await this.prisma.battleSession.findMany({
-      where: { dateTime: since ? { gte: since, lte: now } : { lte: now } },
+      where: {
+        guildId,
+        dateTime: since ? { gte: since, lte: now } : { lte: now },
+      },
       orderBy: { dateTime: 'desc' },
       select: SCHEDULED_SELECT,
     });
@@ -328,13 +359,18 @@ export class BattleSessionsService {
 
   /**
    * One page of the battle days whose battle time has come, newest first, with how many match.
+   * @param guildId - The Guild whose schedule is read
    * @param filter - The rows to skip and take, and the filters; a null filter does not narrow
    * @returns The page's sessions with labels built, and the total after filtering
    */
-  async readStartedPage(filter: StartedPageFilter): Promise<StartedPage> {
+  async readStartedPage(
+    guildId: GuildId,
+    filter: StartedPageFilter,
+  ): Promise<StartedPage> {
     if (filter.onlyIds?.length === 0) return { items: [], total: 0 };
 
     const where = {
+      guildId,
       dateTime: { lte: this.clock.now() },
       ...(filter.opponent === null
         ? {}
@@ -364,28 +400,35 @@ export class BattleSessionsService {
 
   /**
    * Sessions by id, carrying what the leave coverage rule needs.
-   * @param ids - Session ids; unknown ids are simply absent
+   * @param guildId - The Guild the sessions must belong to
+   * @param ids - Session ids; unknown ids and ids of another Guild are simply absent
    * @returns One row per found session
    */
-  async readCoverageByIds(ids: string[]): Promise<CoverageSessionRow[]> {
+  async readCoverageByIds(
+    guildId: GuildId,
+    ids: string[],
+  ): Promise<CoverageSessionRow[]> {
     return this.prisma.battleSession.findMany({
-      where: { id: { in: ids } },
+      where: { guildId, id: { in: ids } },
       select: COVERAGE_SELECT,
     });
   }
 
   /**
-   * Sessions whose battle falls on a Vietnam day in [startDate, endDate].
+   * Sessions of one Guild whose battle falls on a Vietnam day in [startDate, endDate].
+   * @param guildId - The Guild whose schedule is read
    * @param startDate - First day, `YYYY-MM-DD`
    * @param endDate - Last day, `YYYY-MM-DD`
    * @returns Matching sessions, earliest first
    */
   async readCoverageInRange(
+    guildId: GuildId,
     startDate: string,
     endDate: string,
   ): Promise<CoverageSessionRow[]> {
     return this.prisma.battleSession.findMany({
       where: {
+        guildId,
         dateTime: { gte: vnMidnight(startDate, 0), lt: vnMidnight(endDate, 1) },
       },
       orderBy: { dateTime: 'asc' },
@@ -396,12 +439,14 @@ export class BattleSessionsService {
   /**
    * Weeks that still hold schedule data, newest first.
    * Rows in the database are always Monday markers (every write path goes through `weekStartOf`),
-   * but they are rebuilt through `weekStartOf` anyway — it is the only valid constructor, and it is
+   * but they are rebuilt through `weekStartOf` anyway - it is the only valid constructor, and it is
    * the identity on an already-correct marker.
+   * @param guildId - The Guild whose schedule is read
    * @returns Monday markers, newest first
    */
-  async listWeekAnchors(): Promise<WeekAnchor[]> {
+  async listWeekAnchors(guildId: GuildId): Promise<WeekAnchor[]> {
     const rows = await this.prisma.battleSession.findMany({
+      where: { guildId },
       distinct: ['weekStart'],
       select: { weekStart: true },
       orderBy: { weekStart: 'desc' },
@@ -412,13 +457,14 @@ export class BattleSessionsService {
 
   /**
    * Read one session by id.
+   * @param guildId - The Guild the session must belong to
    * @param id - Id of the session
-   * @returns The session, or null when it does not exist
+   * @returns The session, or null when it does not exist in that Guild
    */
-  async findById(id: string): Promise<BattleSession | null> {
+  async findById(guildId: GuildId, id: string): Promise<BattleSession | null> {
     const now = this.clock.now();
     const row = await this.prisma.battleSession.findUnique({
-      where: { id },
+      where: { id, guildId },
       include: SESSION_INCLUDE,
     });
 
@@ -430,15 +476,16 @@ export class BattleSessionsService {
    *
    * Written only when the day is still open: re-announcing keeps the first moment, which is the one
    * that matches the roster the guild was first shown. `updateMany` rather than `update` for the
-   * same reason — the `attendanceClosedAt: null` filter makes "only if still open" the database's
+   * same reason - the `attendanceClosedAt: null` filter makes "only if still open" the database's
    * decision, not a read the caller races against.
    *
+   * @param guildId - The Guild the session must belong to; a day of another Guild is left alone
    * @param id - Id of the session to close
    * @returns A promise resolving once attendance is closed
    */
-  async closeAttendance(id: string): Promise<void> {
+  async closeAttendance(guildId: GuildId, id: string): Promise<void> {
     await this.prisma.battleSession.updateMany({
-      where: { id, attendanceClosedAt: null },
+      where: { id, guildId, attendanceClosedAt: null },
       data: { attendanceClosedAt: this.clock.now() },
     });
   }
@@ -453,20 +500,19 @@ export class BattleSessionsService {
    * the battle day, so every session of a past week fails the rule below already, and a second
    * guard saying the same thing in other words could only ever drift from it.
    *
+   * @param guildId - The active Guild
    * @param id - Id of the session to reopen
    * @returns The session, attendance open again
-   * @throws NotFoundException when the session no longer exists
+   * @throws NotFoundException when the session does not exist in the active Guild
    * @throws BadRequestException when its deadline has passed, which reopening cannot undo
    */
-  async reopenAttendance(id: string): Promise<BattleSession> {
+  async reopenAttendance(guildId: GuildId, id: string): Promise<BattleSession> {
     const now = this.clock.now();
     const current = await this.prisma.battleSession.findUnique({
-      where: { id },
+      where: { id, guildId },
       include: SESSION_INCLUDE,
     });
-    if (!current) {
-      throw new NotFoundException('Không tìm thấy ngày đánh.');
-    }
+    if (!current) throw new NotFoundException(SESSION_NOT_FOUND);
     if (current.attendanceClosedAt === null) {
       return toBattleSession(current, now);
     }
@@ -486,12 +532,16 @@ export class BattleSessionsService {
   }
 
   /**
-   * Create a scrim. Guild Wars cannot be created — the system generates those.
+   * Create a scrim in the active Guild. Guild Wars cannot be created - the system generates those.
+   * @param guildId - The active Guild, whose schedule gets the scrim
    * @param input - Battle time, deadline and opponent guild name
    * @returns The created session
    * @throws BadRequestException when the session falls outside the schedulable weeks or the deadline exceeds the 11:00 cap on the battle day
    */
-  async create(input: CreateBattleSessionInput): Promise<BattleSession> {
+  async create(
+    guildId: GuildId,
+    input: CreateBattleSessionInput,
+  ): Promise<BattleSession> {
     const now = this.clock.now();
     const dateTime = new Date(input.dateTime);
     const deadline = new Date(input.deadline);
@@ -502,6 +552,7 @@ export class BattleSessionsService {
 
     const created = await this.prisma.battleSession.create({
       data: {
+        guildId,
         dateTime,
         deadline,
         matchCount: input.matchCount,
@@ -521,24 +572,24 @@ export class BattleSessionsService {
    *
    * A Guild War's deadline is owned by the system: sending one is an error, and the stored value is
    * always recomputed from the week containing the session.
+   * @param guildId - The active Guild
    * @param id - Id of the session to edit
    * @param input - Fields to change
    * @returns The updated session
-   * @throws NotFoundException when the session no longer exists
+   * @throws NotFoundException when the session does not exist in the active Guild
    * @throws BadRequestException when the week is not schedulable, the battle was already fought, the deadline exceeds the cap, or an opponent/deadline is set on a Guild War
    */
   async update(
+    guildId: GuildId,
     id: string,
     input: UpdateBattleSessionInput,
   ): Promise<BattleSession> {
     const now = this.clock.now();
     const current = await this.prisma.battleSession.findUnique({
-      where: { id },
+      where: { id, guildId },
       include: SESSION_INCLUDE,
     });
-    if (!current) {
-      throw new NotFoundException('Không tìm thấy ngày đánh.');
-    }
+    if (!current) throw new NotFoundException(SESSION_NOT_FOUND);
 
     this.assertEditableWeek(weekStartOf(current.weekStart), now);
     this.assertNotFought(current.dateTime, now);
@@ -586,7 +637,7 @@ export class BattleSessionsService {
       : (input.matchCount ?? current.matchCount);
 
     // One transaction, not two statements: between them the day would claim one match while still
-    // holding two formations — the very state `saveFormation` refuses.
+    // holding two formations - the very state `saveFormation` refuses.
     const updated = await this.prisma.$transaction(async (tx) => {
       if (matchCount < current.matchCount) {
         await tx.formationMatch.deleteMany({
@@ -606,19 +657,18 @@ export class BattleSessionsService {
 
   /**
    * Delete a scrim. Its attendance and formations go with it (cascade).
+   * @param guildId - The active Guild
    * @param id - Id of the session to delete
    * @returns A promise resolving once it is deleted
-   * @throws NotFoundException when the session no longer exists
+   * @throws NotFoundException when the session does not exist in the active Guild
    * @throws BadRequestException when it is a Guild War, belongs to a past week or was already fought
    */
-  async remove(id: string): Promise<void> {
+  async remove(guildId: GuildId, id: string): Promise<void> {
     const now = this.clock.now();
     const current = await this.prisma.battleSession.findUnique({
-      where: { id },
+      where: { id, guildId },
     });
-    if (!current) {
-      throw new NotFoundException('Không tìm thấy ngày đánh.');
-    }
+    if (!current) throw new NotFoundException(SESSION_NOT_FOUND);
     if (current.isGuildWar) {
       throw new BadRequestException('Không thể xoá trận Bang Chiến.');
     }
@@ -630,25 +680,31 @@ export class BattleSessionsService {
   }
 
   /**
-   * Ensure the week has its Guild War. Idempotent thanks to the deterministic id.
+   * Ensure a Guild's week has its Guild War. Idempotent thanks to the deterministic id.
+   * @param guildId - The Guild playing the Guild War
    * @param weekStart - Monday 00:00 marker of the week
    * @returns A promise resolving once the session exists
    */
-  private async ensureGuildWar(weekStart: WeekAnchor): Promise<void> {
+  private async ensureGuildWar(
+    guildId: GuildId,
+    weekStart: WeekAnchor,
+  ): Promise<void> {
+    const id = guildWarSessionId(guildId, weekStart);
     const dateTime = guildWarDateTime(weekStart);
     const matchCount = guildWarMatchCount(weekStart);
 
     await this.prisma.battleSession.upsert({
-      where: { id: guildWarSessionId(weekStart) },
+      where: { id },
       create: {
-        id: guildWarSessionId(weekStart),
+        id,
+        guildId,
         weekStart,
         dateTime,
         deadline: guildWarDeadline(weekStart),
         matchCount,
         isGuildWar: true,
       },
-      // The battle time is left alone — an admin may have moved it. The deadline and the match
+      // The battle time is left alone - an admin may have moved it. The deadline and the match
       // count are the opposite: the system owns both, so a legacy row breaking either rule
       // corrects itself.
       update: { deadline: guildWarDeadline(weekStart), matchCount },

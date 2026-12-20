@@ -4,6 +4,7 @@ import { Capability } from "@guild/shared/enums";
 import { can, type Actor } from "@guild/shared/lib";
 
 import { PageHeader } from "@/components/shared/page-header";
+import { AttendanceTabs } from "./attendance-tabs";
 import { AttendanceGrid } from "./attendance-grid";
 import { LeaveSection } from "./leave-section";
 import { MemberAttendanceCard } from "./member-attendance-card";
@@ -32,6 +33,7 @@ export function AttendanceScreen({ actor }: AttendanceScreenProps) {
         title="Điểm danh"
         description="Chọn Có hoặc Không cho từng trận trong tuần, trước hạn chót của trận đó."
       />
+      <AttendanceTabs active="week" />
       <MemberAttendanceCard />
       <LeaveSection canManageOthers={canManageOthers} />
       <AttendanceGrid canManageOthers={canManageOthers} />

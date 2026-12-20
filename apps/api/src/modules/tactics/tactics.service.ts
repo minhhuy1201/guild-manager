@@ -14,6 +14,7 @@ import {
 import type {
   CreateTacticInput,
   CreateTokenPresetInput,
+  GuildId,
   TacticDetail,
   TacticInsigniaEntry,
   TacticScene,
@@ -53,11 +54,14 @@ export class TacticsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Every tactic, newest edit first. The scene is read only to count stages, never returned.
+   * Every tactic of a Guild, newest edit first. The scene is read only to count stages, never
+   * returned.
+   * @param guildId - The active Guild
    * @returns Tactic summaries
    */
-  async list(): Promise<TacticSummary[]> {
+  async list(guildId: GuildId): Promise<TacticSummary[]> {
     const rows = await this.prisma.tactic.findMany({
+      where: { guildId },
       orderBy: { updatedAt: 'desc' },
     });
 
@@ -66,22 +70,28 @@ export class TacticsService {
 
   /**
    * One tactic with its whole scene.
+   * @param guildId - The active Guild
    * @param id - Tactic id
    * @returns The tactic
-   * @throws NotFoundException when no tactic carries that id
+   * @throws NotFoundException when no tactic of that Guild carries that id
    */
-  async get(id: string): Promise<TacticDetail> {
-    return toDetail(await this.requireTactic(id));
+  async get(guildId: GuildId, id: string): Promise<TacticDetail> {
+    return toDetail(await this.requireTactic(guildId, id));
   }
 
   /**
    * Create a tactic holding a single empty stage.
+   * @param guildId - The Guild the tactic belongs to
    * @param input - name, and an optional description
    * @returns The tactic just created
    */
-  async create(input: CreateTacticInput): Promise<TacticDetail> {
+  async create(
+    guildId: GuildId,
+    input: CreateTacticInput,
+  ): Promise<TacticDetail> {
     const row = await this.prisma.tactic.create({
       data: {
+        guildId,
         name: input.name,
         description: input.description,
         stages: emptyScene(),
@@ -93,16 +103,21 @@ export class TacticsService {
 
   /**
    * Rename a tactic, or rewrite its description or its notes. The scene has its own endpoint.
+   * @param guildId - The active Guild
    * @param id - Tactic id
    * @param input - The fields to change; an absent field is left alone
    * @returns The updated summary
-   * @throws NotFoundException when no tactic carries that id
+   * @throws NotFoundException when no tactic of that Guild carries that id
    */
-  async update(id: string, input: UpdateTacticInput): Promise<TacticSummary> {
+  async update(
+    guildId: GuildId,
+    id: string,
+    input: UpdateTacticInput,
+  ): Promise<TacticSummary> {
     try {
       return toSummary(
         await this.prisma.tactic.update({
-          where: { id },
+          where: { id, guildId },
           data: {
             name: input.name,
             description: input.description,
@@ -121,16 +136,21 @@ export class TacticsService {
   /**
    * Overwrite the whole scene. No optimistic locking: last writer wins, exactly like
    * `PUT /team-builder/formations/:sessionId` (architecture.md section 8).
+   * @param guildId - The active Guild
    * @param id - Tactic id
    * @param scene - The whole scene document, already validated by the DTO
    * @returns The tactic with the scene just written
-   * @throws NotFoundException when no tactic carries that id
+   * @throws NotFoundException when no tactic of that Guild carries that id
    */
-  async saveStages(id: string, scene: TacticScene): Promise<TacticDetail> {
+  async saveStages(
+    guildId: GuildId,
+    id: string,
+    scene: TacticScene,
+  ): Promise<TacticDetail> {
     try {
       return toDetail(
         await this.prisma.tactic.update({
-          where: { id },
+          where: { id, guildId },
           data: { stages: scene },
         }),
       );
@@ -144,12 +164,13 @@ export class TacticsService {
 
   /**
    * Delete a tactic.
+   * @param guildId - The active Guild
    * @param id - Tactic id
-   * @throws NotFoundException when no tactic carries that id
+   * @throws NotFoundException when no tactic of that Guild carries that id
    */
-  async remove(id: string): Promise<void> {
+  async remove(guildId: GuildId, id: string): Promise<void> {
     try {
-      await this.prisma.tactic.delete({ where: { id } });
+      await this.prisma.tactic.delete({ where: { id, guildId } });
     } catch (error) {
       if (isPrismaError(error, RECORD_NOT_FOUND)) {
         throw new NotFoundException(TACTIC_NOT_FOUND);
@@ -159,13 +180,16 @@ export class TacticsService {
   }
 
   /**
-   * The seven Insignia in display order, each under its current name: the guild's own when it set
+   * The seven Insignia in display order, each under its current name: the Guild's own when it set
    * one, else the default. A stored name whose key is no longer in the shared list is skipped and
    * logged, never returned.
+   * @param guildId - The active Guild
    * @returns Every Insignia, always all of them
    */
-  async listInsignia(): Promise<TacticInsigniaEntry[]> {
-    const rows = await this.prisma.tacticInsigniaName.findMany();
+  async listInsignia(guildId: GuildId): Promise<TacticInsigniaEntry[]> {
+    const rows = await this.prisma.tacticInsigniaName.findMany({
+      where: { guildId },
+    });
     const known = new Set<string>(TACTIC_INSIGNIA.map(({ key }) => key));
     const labelByKey = new Map<string, string>();
 
@@ -185,30 +209,34 @@ export class TacticsService {
   }
 
   /**
-   * Give an Insignia the guild's own name. A name equal to the default restores it instead, so no
-   * stored row ever repeats a default.
+   * Give an Insignia the Guild's own name. A name equal to the default restores it instead, so no
+   * stored row ever repeats a default. Only names inside the same Guild count as taken.
+   * @param guildId - The active Guild
    * @param key - Which Insignia
    * @param label - The new name, already trimmed
    * @returns The Insignia as it now stands
    * @throws ConflictException when another Insignia (current or default name), a numbered team or a preset already has that name
    */
   async renameInsignia(
+    guildId: GuildId,
     key: TacticInsigniaKey,
     label: string,
   ): Promise<TacticInsigniaEntry> {
     const insignia = tacticInsigniaOf(key);
 
     if (comparableLabel(label) === comparableLabel(insignia.defaultLabel)) {
-      await this.prisma.tacticInsigniaName.deleteMany({ where: { key } });
+      await this.resetInsignia(guildId, key);
 
       return toInsignia(insignia, undefined);
     }
 
-    const current = await this.listInsignia();
+    const current = await this.listInsignia(guildId);
     const takenByInsignia = current
       .filter((entry) => entry.key !== key)
       .flatMap((entry) => insigniaLabels(entry));
-    const presets = await this.prisma.tacticTokenPreset.findMany();
+    const presets = await this.prisma.tacticTokenPreset.findMany({
+      where: { guildId },
+    });
     const taken = [
       ...takenByInsignia,
       ...numberedTeamLabels(),
@@ -220,8 +248,8 @@ export class TacticsService {
     }
 
     const stored = await this.prisma.tacticInsigniaName.upsert({
-      where: { key },
-      create: { key, label },
+      where: { guildId_key: { guildId, key } },
+      create: { guildId, key, label },
       update: { label },
     });
 
@@ -230,18 +258,23 @@ export class TacticsService {
 
   /**
    * Restore an Insignia's default name. Calling it on one already wearing the default succeeds.
+   * @param guildId - The active Guild
    * @param key - Which Insignia
    */
-  async resetInsignia(key: TacticInsigniaKey): Promise<void> {
-    await this.prisma.tacticInsigniaName.deleteMany({ where: { key } });
+  async resetInsignia(guildId: GuildId, key: TacticInsigniaKey): Promise<void> {
+    await this.prisma.tacticInsigniaName.deleteMany({
+      where: { guildId, key },
+    });
   }
 
   /**
-   * The token palette's saved presets, in display order.
+   * A Guild's saved token palette presets, in display order.
+   * @param guildId - The active Guild
    * @returns Presets ordered by sortOrder
    */
-  async listPresets(): Promise<TacticTokenPreset[]> {
+  async listPresets(guildId: GuildId): Promise<TacticTokenPreset[]> {
     const rows = await this.prisma.tacticTokenPreset.findMany({
+      where: { guildId },
       orderBy: { sortOrder: 'asc' },
     });
 
@@ -249,16 +282,19 @@ export class TacticsService {
   }
 
   /**
-   * Add a preset at the end of the palette.
+   * Add a preset at the end of the Guild's palette.
+   * @param guildId - The Guild the preset belongs to
    * @param input - label and icon key
    * @returns The preset just created
-   * @throws ConflictException when another preset (after trim, NFC and lowercase), an Insignia (current or default name) or a numbered team already has that name
+   * @throws ConflictException when another preset of the Guild (after trim, NFC and lowercase), an Insignia (current or default name) or a numbered team already has that name
    */
   async createPreset(
+    guildId: GuildId,
     input: CreateTokenPresetInput,
   ): Promise<TacticTokenPreset> {
-    const insignia = await this.listInsignia();
+    const insignia = await this.listInsignia(guildId);
     const existing = await this.prisma.tacticTokenPreset.findMany({
+      where: { guildId },
       orderBy: { sortOrder: 'asc' },
     });
 
@@ -277,7 +313,7 @@ export class TacticsService {
     try {
       return toPreset(
         await this.prisma.tacticTokenPreset.create({
-          data: { label: input.label, icon: input.icon, sortOrder },
+          data: { guildId, label: input.label, icon: input.icon, sortOrder },
         }),
       );
     } catch (error) {
@@ -290,12 +326,13 @@ export class TacticsService {
 
   /**
    * Delete a preset. Tactics already drawn keep the tokens they captured.
+   * @param guildId - The active Guild
    * @param id - Preset id
-   * @throws NotFoundException when no preset carries that id
+   * @throws NotFoundException when no preset of that Guild carries that id
    */
-  async removePreset(id: string): Promise<void> {
+  async removePreset(guildId: GuildId, id: string): Promise<void> {
     try {
-      await this.prisma.tacticTokenPreset.delete({ where: { id } });
+      await this.prisma.tacticTokenPreset.delete({ where: { id, guildId } });
     } catch (error) {
       if (isPrismaError(error, RECORD_NOT_FOUND)) {
         throw new NotFoundException('Không tìm thấy quân cờ.');
@@ -305,13 +342,18 @@ export class TacticsService {
   }
 
   /**
-   * Read a tactic row or fail with the Vietnamese not-found message.
+   * Read a tactic row of a Guild or fail with the Vietnamese not-found message. Another Guild's
+   * tactic answers the same as a missing one, so its existence does not leak.
+   * @param guildId - The active Guild
    * @param id - Tactic id
    * @returns The row
-   * @throws NotFoundException when no tactic carries that id
+   * @throws NotFoundException when no tactic of that Guild carries that id
    */
-  private async requireTactic(id: string): Promise<TacticRow> {
-    const row = await this.prisma.tactic.findUnique({ where: { id } });
+  private async requireTactic(
+    guildId: GuildId,
+    id: string,
+  ): Promise<TacticRow> {
+    const row = await this.prisma.tactic.findFirst({ where: { id, guildId } });
 
     if (!row) {
       throw new NotFoundException(TACTIC_NOT_FOUND);

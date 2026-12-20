@@ -1,12 +1,14 @@
 import { GrantableCommand } from '@guild/shared/enums';
 import { fromVnParts, vnDateKey } from '@guild/shared/lib';
-import { SURVEY_TITLE_MAX_LENGTH } from '@guild/shared/schemas';
+import { SURVEY_TITLE_MAX_LENGTH, type GuildId } from '@guild/shared/schemas';
 
 import {
   buildSurveyMessage,
   buildSurveyReminder,
 } from '../class-survey-message';
+import { requireRole } from '../discord-config';
 import { COMMAND_OPTION_TYPE } from '../discord.constants';
+import { guildOptionDefinition } from '../guild-option';
 import { invokedSubcommand } from '../interaction.schema';
 import { parseLeaveDateInput } from '../leave-date-input';
 import { ephemeralText, publicMessage } from '../reply';
@@ -42,12 +44,16 @@ function endOfVnDay(dateKey: string): Date {
 }
 
 /**
- * `nhac`: ping every unanswered member who has a linked Discord account.
+ * `nhac`: ping every unanswered member of the Guild who has a linked Discord account.
+ * @param guildId - The Guild whose open survey is reminded
  * @param deps - Services the command may reach
  * @returns A public reminder, or a private sentence when there is nobody to ping
  */
-async function remind(deps: CommandDeps): Promise<CommandReply> {
-  const targets = await deps.classSurveys.unanswered();
+async function remind(
+  guildId: GuildId,
+  deps: CommandDeps,
+): Promise<CommandReply> {
+  const targets = await deps.classSurveys.unanswered(guildId);
 
   if (!targets) return ephemeralText(NO_OPEN_SURVEY);
   if (targets.unanswered.length === 0) return ephemeralText(EVERYONE_ANSWERED);
@@ -105,6 +111,7 @@ export const khaoSatLuuPhaiCommand: SlashCommand = {
             type: COMMAND_OPTION_TYPE.string,
             required: true,
           },
+          guildOptionDefinition,
         ],
       },
       {
@@ -112,6 +119,7 @@ export const khaoSatLuuPhaiCommand: SlashCommand = {
         description: 'Ping những người chưa điền đợt khảo sát đang mở',
         type: COMMAND_OPTION_TYPE.subCommand,
         required: false,
+        options: [guildOptionDefinition],
       },
     ],
   },
@@ -126,8 +134,9 @@ export const khaoSatLuuPhaiCommand: SlashCommand = {
     if (!check.ok) return check.reply;
 
     const subcommand = invokedSubcommand(interaction);
+    const { guildId } = check.caller;
 
-    if (subcommand?.name === REMIND_SUBCOMMAND) return remind(deps);
+    if (subcommand?.name === REMIND_SUBCOMMAND) return remind(guildId, deps);
 
     const title = subcommand?.option(TITLE_OPTION);
     const deadlineText = subcommand?.option(DEADLINE_OPTION);
@@ -146,12 +155,18 @@ export const khaoSatLuuPhaiCommand: SlashCommand = {
     if (!dateKey) return ephemeralText(BAD_DATE);
     if (dateKey < vnDateKey(now)) return ephemeralText(PAST_DATE);
 
+    // Read before the survey opens: a Guild with no role to ping would otherwise be left with an
+    // open survey nobody was told about.
+    const guildRoleId = requireRole(await deps.channels.config(guildId));
     const survey = await deps.classSurveys.open(
+      guildId,
       title.trim(),
       endOfVnDay(dateKey),
       check.caller.actor,
     );
 
-    return publicMessage(buildSurveyMessage(survey, deps.links));
+    return publicMessage(
+      buildSurveyMessage(survey, { ...deps.links, guildRoleId }),
+    );
   },
 };

@@ -10,6 +10,15 @@ export const ACCESS_TOKEN_COOKIE = "access_token";
 /** Cookie holding the refresh token (1 week). */
 export const REFRESH_TOKEN_COOKIE = "refresh_token";
 
+/**
+ * Cookie holding the Guild an Admin is managing (the slug). Only an Admin's API calls read it; for
+ * anyone else the API ignores the header it becomes.
+ */
+export const ACTIVE_GUILD_COOKIE = "active_guild";
+
+/** Active Guild cookie age (seconds): a year, so a pick outlives the tokens it was made under. */
+export const ACTIVE_GUILD_MAX_AGE = 60 * 60 * 24 * 365;
+
 /** Access token cookie age (seconds) — matches the lifetime the backend signs. */
 export const ACCESS_TOKEN_MAX_AGE = 60 * 60 * 24;
 

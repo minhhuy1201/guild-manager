@@ -1,18 +1,11 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { BotChannelPurpose } from '@guild/shared/enums';
+import type { GuildId } from '@guild/shared/schemas';
 
 import { CatRaceService } from '../cat-race/cat-race.public';
 import { BotChannelService } from './bot-channel.service';
 import { buildCatRaceAnnouncement } from './cat-race-announcement';
 import { DiscordRestClient, isDiscordForbidden } from './discord-rest';
-
-/** Shown when no `GENERAL_NOTI` channel is configured yet. */
-const NO_CHANNEL =
-  'Chưa đặt kênh thông báo chung. Chạy /cau-hinh-kenh muc-dich:Thông báo chung ' +
-  'trong kênh muốn nhận rồi thử lại.';
 
 /** Shown when Discord refuses the post for lack of permission. */
 const MISSING_PERMISSIONS =
@@ -35,15 +28,19 @@ export class CatRaceAnnouncerService {
 
   /**
    * Post the summary of one event.
+   * @param guildId - The Guild the event belongs to
    * @param eventId - Ended event to announce
-   * @throws ConflictException when the event is open, already posted, or no channel is configured
+   * @throws ConflictException when the event is open, already posted, or the Guild has no
+   *   "Thông báo chung" channel picked
    * @throws ForbiddenException when the bot may not post in the channel
    * @throws DiscordApiError when Discord rejects the message for any other reason
    */
-  async announce(eventId: string): Promise<void> {
-    const announcement = await this.catRace.announcement(eventId);
-    const channelId = await this.channels.get('GENERAL_NOTI');
-    if (!channelId) throw new ConflictException(NO_CHANNEL);
+  async announce(guildId: GuildId, eventId: string): Promise<void> {
+    const announcement = await this.catRace.announcement(guildId, eventId);
+    const channelId = await this.channels.channelFor(
+      guildId,
+      BotChannelPurpose.GENERAL_NOTI,
+    );
 
     try {
       await this.rest.postMessage(
@@ -58,6 +55,6 @@ export class CatRaceAnnouncerService {
       throw error;
     }
 
-    await this.catRace.markAnnounced(eventId);
+    await this.catRace.markAnnounced(guildId, eventId);
   }
 }

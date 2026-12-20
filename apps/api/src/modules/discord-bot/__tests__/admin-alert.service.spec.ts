@@ -9,12 +9,15 @@ import { AdminAlertService } from '../admin-alert.service';
  */
 function build(channelId: string | null = '999') {
   const postMessage = jest.fn().mockResolvedValue(undefined);
+  const find = jest
+    .fn()
+    .mockResolvedValue({ channelId, guildName: 'Mèo Mập Lon Ton' });
   const service = new AdminAlertService(
-    { get: jest.fn().mockResolvedValue(channelId) } as never,
+    { find } as never,
     { postMessage } as never,
   );
 
-  return { service, postMessage };
+  return { service, postMessage, find };
 }
 
 describe('AdminAlertService.post', () => {
@@ -25,18 +28,19 @@ describe('AdminAlertService.post', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  it('đăng tin đã dựng vào kênh admin', async () => {
-    const { service, postMessage } = build();
+  it('đăng tin đã dựng vào kênh admin của đúng bang', async () => {
+    const { service, postMessage, find } = build();
 
-    await service.post(() => ({ content: 'cảnh báo' }));
+    await service.post('lon-ton', () => ({ content: 'cảnh báo' }));
 
+    expect(find).toHaveBeenCalledWith('lon-ton', 'ADMIN_ALERT');
     expect(postMessage).toHaveBeenCalledWith('999', { content: 'cảnh báo' });
   });
 
   it('không có gì để báo thì không đăng', async () => {
     const { service, postMessage } = build();
 
-    await service.post(() => null);
+    await service.post('lon-ton', () => null);
 
     expect(postMessage).not.toHaveBeenCalled();
   });
@@ -45,18 +49,24 @@ describe('AdminAlertService.post', () => {
     const { service, postMessage } = build();
 
     await expect(
-      service.post(() => {
+      service.post('lon-ton', () => {
         throw new Error('custom_id quá dài');
       }),
     ).resolves.toBeUndefined();
     expect(postMessage).not.toHaveBeenCalled();
   });
 
-  it('chưa cấu hình kênh thì không đăng', async () => {
+  it('bang chưa chọn kênh thì không đăng, log nêu tên bang và tên kênh', async () => {
     const { service, postMessage } = build(null);
+    const warn = jest.spyOn(Logger.prototype, 'warn');
 
-    await service.post(() => ({ content: 'cảnh báo' }));
+    await service.post('lon-ton', () => ({ content: 'cảnh báo' }));
 
     expect(postMessage).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Mèo Mập Lon Ton chưa chọn kênh "Cảnh báo admin"',
+      ),
+    );
   });
 });

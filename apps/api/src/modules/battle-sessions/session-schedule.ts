@@ -14,6 +14,7 @@ import {
   vnParts,
   vnWeekday,
 } from '@guild/shared/lib';
+import type { GuildId } from '@guild/shared/schemas';
 
 import { assertNever } from '../../common';
 
@@ -227,15 +228,18 @@ export function guildWarMatchCount(weekStart: Date): number {
 }
 
 /**
- * Deterministic id of a week's Guild War session.
+ * Deterministic id of a Guild's Guild War session for a week.
  * There is no unique constraint on the label any more, so the id is the key for an idempotent upsert.
+ * Every Guild plays its own Guild War each week, so the Guild is part of the key; the deadline and
+ * match-count rules take only the week, the same for every Guild.
+ * @param guildId - The Guild the Guild War belongs to
  * @param weekStart - Monday 00:00 of the week
- * @returns An id of the form `gw-YYYY-MM-DD` from the Vietnam-time Monday
+ * @returns An id of the form `gw-<guildId>-YYYY-MM-DD` from the Vietnam-time Monday
  */
-export function guildWarSessionId(weekStart: Date): string {
+export function guildWarSessionId(guildId: GuildId, weekStart: Date): string {
   const { year, month, day } = vnParts(weekStart);
 
-  return `gw-${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return `gw-${guildId}-${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 /**

@@ -3,10 +3,16 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Capability } from '@guild/shared/enums';
 import type {
   AnnouncementResult,
+  GuildId,
   TeamNoticeReport,
 } from '@guild/shared/schemas';
 
-import { CapabilityGuard, JwtAuthGuard, RequireCapability } from '../../common';
+import {
+  CapabilityGuard,
+  CurrentGuild,
+  JwtAuthGuard,
+  RequireCapability,
+} from '../../common';
 import { AnnounceFormationDto } from './dto/announce-formation.dto';
 import { NotifyMembersDto } from './dto/notify-members.dto';
 import { FormationAnnouncerService } from './formation-announcer.service';
@@ -38,6 +44,7 @@ export class FormationAnnounceController {
 
   /**
    * Announce the day's line-up in Discord, with one image per match.
+   * @param guildId - The active Guild
    * @param sessionId - Id of the battle day being announced
    * @param body - images: one `data:image/webp;base64,…` per match, in order; note: the
    *   Announcement note shown under the headline
@@ -46,14 +53,16 @@ export class FormationAnnounceController {
   @Post('formations/:sessionId/announce')
   @ApiOperation({ summary: 'Gửi thông báo đội hình của ngày này vào Discord' })
   announceFormation(
+    @CurrentGuild() guildId: GuildId,
     @Param('sessionId') sessionId: string,
     @Body() body: AnnounceFormationDto,
   ): Promise<AnnouncementResult> {
-    return this.announcer.announce(sessionId, body.images, body.note);
+    return this.announcer.announce(guildId, sessionId, body.images, body.note);
   }
 
   /**
    * Message each placed member which team they are in, one direct message per match.
+   * @param guildId - The active Guild
    * @param sessionId - Id of the battle day whose line-up is notified
    * @param body - notices: limits the send to those members and matches, for a retry;
    *   teamImages: the card image of each (match, team) that has one; note: the Announcement
@@ -63,10 +72,12 @@ export class FormationAnnounceController {
   @Post('formations/:sessionId/notify-members')
   @ApiOperation({ summary: 'Nhắn riêng từng thành viên đội hình của ngày này' })
   notifyMembers(
+    @CurrentGuild() guildId: GuildId,
     @Param('sessionId') sessionId: string,
     @Body() body: NotifyMembersDto,
   ): Promise<TeamNoticeReport> {
     return this.notices.notifyMembers(
+      guildId,
       sessionId,
       body.notices,
       body.teamImages,

@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GuildClass, GuildRole } from "@guild/shared/enums";
 import type { GuildMember } from "@guild/shared/schemas";
 
-const m = vi.hoisted(() => ({ viewerRole: { current: "MANAGER" as string } }));
+const m = vi.hoisted(() => ({
+  viewerRole: { current: "MANAGER" as string },
+  members: { current: null as GuildMember[] | null },
+}));
 
 vi.mock("../hooks/use-members", () => ({
   useMembers: () => ({
-    data: MEMBERS,
+    data: m.members.current ?? MEMBERS,
     isPending: false,
     isError: false,
     isFetching: false,
@@ -45,6 +48,7 @@ function memberNamed(name: string, role: GuildRole): GuildMember {
     id: name,
     name,
     guildClass: GuildClass.THIET_Y,
+    guildId: "giang-ho",
     role,
     discordId: null,
     discordUsername: null,
@@ -63,6 +67,25 @@ const MEMBERS = [
 afterEach(cleanup);
 beforeEach(() => {
   m.viewerRole.current = GuildRole.MANAGER;
+  m.members.current = null;
+});
+
+describe("MembersPanel - lọc chưa liên kết Discord", () => {
+  it("chỉ giữ hàng chưa có Discord ID khi bật bộ lọc", () => {
+    m.viewerRole.current = GuildRole.ADMIN;
+    m.members.current = [
+      { ...memberNamed("Đã nối", GuildRole.MEMBER), discordId: "42" },
+      memberNamed("Chưa nối", GuildRole.MEMBER),
+    ];
+
+    render(<MembersPanel />);
+    expect(screen.getByRole("button", { name: "Sửa Đã nối" })).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Chưa liên kết Discord" }));
+
+    expect(screen.queryByRole("button", { name: "Sửa Đã nối" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sửa Chưa nối" })).not.toBeNull();
+  });
 });
 
 describe("MembersPanel - theo người xem", () => {
@@ -82,11 +105,13 @@ describe("MembersPanel - theo người xem", () => {
     expect(screen.queryByRole("button", { name: "Sửa Quản" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sửa Chủ" })).toBeNull();
     expect(
-      screen.getAllByText("Chỉ ADMIN sửa được hàng của Quản lý và ADMIN")
+      screen.getAllByText(
+        "Quản lý chỉ sửa được hàng của bang chúng, không sửa hàng của Quản lý, Đương Gia hay ADMIN"
+      )
     ).toHaveLength(2);
   });
 
-  it("Admin sửa và xoá được mọi hàng, trừ ADMIN cuối cùng chỉ bị khoá nút xoá", () => {
+  it("Admin sửa và xoá được mọi hàng, kể cả ADMIN duy nhất trong danh sách của bang", () => {
     m.viewerRole.current = GuildRole.ADMIN;
 
     render(<MembersPanel />);
@@ -99,11 +124,7 @@ describe("MembersPanel - theo người xem", () => {
     expect(screen.getByRole("button", { name: "Xoá Thường" })).not.toBeNull();
     expect(screen.getByRole("button", { name: "Xoá Quản" })).not.toBeNull();
     expect(
-      screen
-        .getByRole("button", {
-          name: "Không thể xoá Chủ: đây là ADMIN cuối cùng",
-        })
-        .hasAttribute("disabled")
-    ).toBe(true);
+      screen.getByRole("button", { name: "Xoá Chủ" }).hasAttribute("disabled")
+    ).toBe(false);
   });
 });

@@ -38,10 +38,12 @@ describe('ClassSurveyController', () => {
   it('answers for the caller only, never for a body-supplied member', async () => {
     const body = { kind: 'KEEP' } as const;
 
-    await expect(controller.answer('s1', body, USER)).resolves.toEqual({
+    await expect(
+      controller.answer('giang-ho', 's1', body, USER),
+    ).resolves.toEqual({
       kind: 'KEEP',
       fromClass: 'TO_VAN',
     });
-    expect(surveys.answer).toHaveBeenCalledWith('s1', USER, body);
+    expect(surveys.answer).toHaveBeenCalledWith('giang-ho', 's1', USER, body);
   });
 });

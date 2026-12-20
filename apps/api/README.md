@@ -29,14 +29,13 @@ Sign-in is Discord OAuth2 only — no password is stored anywhere. `DISCORD_CLIE
 `DISCORD_CLIENT_SECRET` and `DISCORD_REDIRECT_URI` are required at boot, and `DISCORD_ADMIN_IDS` is
 the rescue list that gets you in before any `Character` has a `discordId`.
 
-Eight bot variables are required at boot too, and have nothing to do with signing in:
+Four bot variables are required at boot too, and have nothing to do with signing in:
 `DISCORD_PUBLIC_KEY` (verifies the interaction signature), `DISCORD_BOT_TOKEN` (the bot's outgoing
-calls), `DISCORD_GUILD_ROLE_ID` (the role `/thong-bao` mentions), the three channel ids
-`/chao-mung` links to (`DISCORD_BANG_CHIEN_CHANNEL_ID`, `DISCORD_NGHICH_THUY_HAN_CHANNEL_ID`,
-`DISCORD_KHAM_ACC_CHANNEL_ID`), `DISCORD_BAO_BAN_CHANNEL_ID` (linked from the roster announcement)
-and `CRON_SECRET` (guards the reminder endpoint; 32+ characters, and cron never fires locally). A
-missing or malformed value kills the process, which takes the web app's backend down with it — treat
-all eight as mandatory even if you never touch the bot.
+calls), `DISCORD_GUILD_ID` (the Discord server whose roles and channels the "Bang hội" settings tab
+lists) and `CRON_SECRET` (guards the reminder endpoint; 32+ characters, and cron never fires
+locally). A missing or malformed value kills the process, which takes the web app's backend down
+with it — treat all four as mandatory even if you never touch the bot. Each Guild's role and
+channels are picked in that settings tab, not set in the environment.
 
 Full list of environment variables and troubleshooting: [`docs/development.md`](../../docs/development.md).
 
@@ -50,7 +49,7 @@ Full list of environment variables and troubleshooting: [`docs/development.md`](
 | `pnpm format:check` | Prettier in check mode — what CI runs |
 | `pnpm typecheck` | `tsc --noEmit`, no build output |
 | `pnpm test` | Unit tests (Jest) |
-| `pnpm discord:register` | Push the slash-command list to Discord. Run by hand after adding or renaming a command, never from CI. Reads `DISCORD_CLIENT_ID`, `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` — the last two are script-only and absent from `env.validation.ts`. `DISCORD_ENV_FILE=.env.production` targets the production application |
+| `pnpm discord:register` | Push the slash-command list to Discord. Run by hand after adding or renaming a command, never from CI. Reads `DISCORD_CLIENT_ID`, `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` from the env file directly (the script boots no Nest). `DISCORD_ENV_FILE=.env.production` targets the production application |
 | `pnpm prisma:generate` | Regenerate Prisma Client into `src/generated/prisma` (not committed) |
 | `pnpm prisma:migrate` | Create a new migration from schema changes (`migrate dev`) |
 | `pnpm prisma:studio` | Open Prisma Studio |

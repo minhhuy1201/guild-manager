@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Capability, GuildRole } from "@guild/shared/enums";
@@ -31,100 +37,142 @@ vi.mock("next/link", () => ({
 
 import { MobileTabBar } from "../mobile-tab-bar";
 
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+
 afterEach(cleanup);
 
 beforeEach(() => {
   pathname = ROUTES.attendance;
 });
 
+const ACCOUNT = <button type="button">Tôi</button>;
+
 /**
- * The visible names of every tab, in order.
- * @returns The tab labels
+ * Render the bar.
+ * @param actor - The viewer
+ * @returns The render result
  */
-function tabLabels(): string[] {
-  return screen.getAllByRole("link").map((link) => link.textContent ?? "");
+function renderBar(actor: Actor) {
+  return render(<MobileTabBar actor={actor} account={ACCOUNT} />);
+}
+
+/**
+ * The visible names of every slot, in order.
+ * @returns The slot labels
+ */
+function slotLabels(): string[] {
+  return [
+    ...document.querySelectorAll('[data-slot="mobile-tab-bar"] li > *'),
+  ].map((slot) => slot.textContent ?? "");
 }
 
 describe("MobileTabBar", () => {
-  // On a phone the "Điểm danh" and "Lịch sử" icons are hard to tell apart, so every item needs its
-  // text. "Xếp team" and "Chiến thuật" are desktop-only: drag-and-drop and the map need a wide screen.
-  it("member thấy ba mục, mục nào cũng có chữ", () => {
-    render(<MobileTabBar actor={MEMBER} />);
+  it("member thấy Điểm danh, POV và Tôi - không có Quản lý", () => {
+    renderBar(MEMBER);
 
-    expect(tabLabels()).toEqual(["Điểm danh", "Lịch sử", "POV"]);
+    expect(slotLabels()).toEqual(["Điểm danh", "POV", "Tôi"]);
   });
 
-  it("admin thấy thêm Thiết lập, không có Xếp team và Chiến thuật", () => {
-    render(<MobileTabBar actor={ADMIN} />);
+  it("người có trang quản lý dùng được trên điện thoại thấy đủ bốn ô", () => {
+    renderBar(ADMIN);
 
-    expect(tabLabels()).toEqual(["Điểm danh", "Lịch sử", "POV", "Thiết lập"]);
+    expect(slotLabels()).toEqual(["Điểm danh", "POV", "Quản lý", "Tôi"]);
   });
 
-  it("mục đang mở được đánh dấu là trang hiện tại", () => {
+  // The team builder needs a wide screen, so alone it leaves nothing to open on a phone.
+  it("chỉ có Xếp team (chỉ dành cho màn rộng) thì ẩn hẳn ô Quản lý", () => {
+    renderBar({
+      role: GuildRole.MANAGER,
+      capabilities: [Capability.TEAM_BUILDER],
+    });
+
+    expect(slotLabels()).toEqual(["Điểm danh", "POV", "Tôi"]);
+  });
+
+  it("Chiến thuật dành cho màn rộng nên không có trên điện thoại", () => {
+    renderBar(ADMIN);
+
+    expect(screen.queryByRole("link", { name: "Chiến thuật" })).toBeNull();
+  });
+
+  it("mục đang mở được đánh dấu là trang hiện tại, Lịch sử tính là Điểm danh", () => {
     pathname = ROUTES.attendanceHistory;
 
-    render(<MobileTabBar actor={MEMBER} />);
+    renderBar(MEMBER);
 
     expect(
-      screen.getByRole("link", { name: "Lịch sử" }).getAttribute("aria-current")
+      screen.getByRole("link", { name: "Điểm danh" }).getAttribute("aria-current")
     ).toBe("page");
     expect(
-      screen.getByRole("link", { name: "Điểm danh" }).getAttribute("aria-current")
+      screen.getByRole("link", { name: "POV" }).getAttribute("aria-current")
     ).toBeNull();
   });
 
   // globals.css only reserves bottom room for the page when this bar is present, and it finds the
   // bar through this attribute.
   it("mang data-slot mà globals.css dựa vào để chừa khoảng đáy", () => {
-    const { container } = render(<MobileTabBar actor={MEMBER} />);
+    const { container } = renderBar(MEMBER);
 
     expect(container.querySelector('[data-slot="mobile-tab-bar"]')).not.toBeNull();
   });
 
   // The bar is an ink-navy band framing the page in both themes: it scopes the dark tokens to itself.
   it("luôn mang theme tối, kể cả khi trang đang ở theme sáng", () => {
-    const { container } = render(<MobileTabBar actor={MEMBER} />);
+    const { container } = renderBar(MEMBER);
 
     expect(
       container.querySelector('[data-slot="mobile-tab-bar"]')?.classList.contains("dark")
     ).toBe(true);
   });
-});
 
-describe("MobileTabBar - Manager", () => {
-  it("chưa có Grant nào thì thấy y hệt Member", () => {
-    render(<MobileTabBar actor={{ role: GuildRole.MANAGER }} />);
-
-    expect(tabLabels()).toEqual(["Điểm danh", "Lịch sử", "POV"]);
-  });
-
-  it("có Capability của một tab Thiết lập thì thấy Thiết lập", () => {
-    render(
-      <MobileTabBar
-        actor={{ role: GuildRole.MANAGER, capabilities: [Capability.ATTENDANCE] }}
-      />
-    );
-
-    expect(tabLabels()).toEqual(["Điểm danh", "Lịch sử", "POV", "Thiết lập"]);
-  });
-
-  it("Xếp team là mục chỉ dành cho màn rộng nên không hiện trên điện thoại", () => {
-    render(
-      <MobileTabBar
-        actor={{ role: GuildRole.MANAGER, capabilities: [Capability.TEAM_BUILDER] }}
-      />
-    );
-
-    expect(tabLabels()).toEqual(["Điểm danh", "Lịch sử", "POV"]);
-  });
-});
-
-describe("MobileTabBar - chuyển trang", () => {
-  it("mọi tab mang kiểu page-nav", () => {
-    render(<MobileTabBar actor={ADMIN} />);
+  it("mọi tab là link mang kiểu page-nav", () => {
+    renderBar(MEMBER);
 
     for (const link of screen.getAllByRole("link")) {
       expect(link.getAttribute("data-transition-types")).toBe("page-nav");
     }
+  });
+});
+
+describe("MobileTabBar - ô Quản lý", () => {
+  /** Open the sheet from the "Quản lý" slot. */
+  async function openSheet() {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Quản lý" }));
+    });
+  }
+
+  it("bấm mở danh sách chỉ với trang dùng được trên điện thoại", async () => {
+    renderBar(ADMIN);
+
+    await openSheet();
+
+    const dialog = screen.getByRole("dialog");
+    const hrefs = [...dialog.querySelectorAll("a")].map((a) =>
+      a.getAttribute("href")
+    );
+    expect(hrefs).toEqual([ROUTES.catRace, ROUTES.settings, ROUTES.auditLog]);
+  });
+
+  it("đang ở một trang quản lý thì ô Quản lý sáng lên", () => {
+    pathname = ROUTES.settings;
+
+    renderBar(ADMIN);
+
+    expect(
+      screen.getByRole("button", { name: "Quản lý" }).className
+    ).toContain("text-foreground");
+  });
+
+  it("chọn một trang thì đóng danh sách", async () => {
+    renderBar(ADMIN);
+    await openSheet();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("link", { name: "Thiết lập" }));
+    });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

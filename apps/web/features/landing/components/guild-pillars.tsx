@@ -31,7 +31,7 @@ export function GuildPillars() {
     // three `<h2>`, none of which names the set. A `<section>` is only a landmark once it has an
     // accessible name, and every other block on the page gets one from its own heading.
     <section
-      aria-label="Định hướng của bang"
+      aria-label="Định hướng của liên đoàn"
       className="grid gap-4 md:grid-cols-3 md:grid-rows-2"
     >
       <article

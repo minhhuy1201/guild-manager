@@ -3,21 +3,24 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import type { BattleSession } from '@guild/shared/schemas';
+import type { BattleSession, GuildDiscordConfig } from '@guild/shared/schemas';
 
 import { FixedClock } from '../../../common';
 
+import { BotChannelService } from '../bot-channel.service';
 import { DiscordApiError } from '../discord-rest';
 import { FormationAnnouncerService } from '../formation-announcer.service';
+import {
+  FULL_CONFIG,
+  GUILD_ROLE_ID,
+  guildDiscordConfig,
+} from './guild-discord.fixture';
+
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
 
 /** A tiny webp image, in the exact data URL shape the frontend sends. */
 const IMAGE = 'data:image/webp;base64,AQID';
-
-const ENV: Record<string, string> = {
-  DISCORD_BANG_CHIEN_CHANNEL_ID: 'channel-bang-chien',
-  DISCORD_GUILD_ROLE_ID: '999888777',
-  DISCORD_BAO_BAN_CHANNEL_ID: '111222333',
-};
 
 /**
  * A 20:30 scrim on 19/08, carrying exactly the fields the announcer reads.
@@ -45,32 +48,36 @@ function session(overrides: Partial<BattleSession> = {}): BattleSession {
 /**
  * Builds the service with every dependency replaced by a mock.
  * @param found - The session `findById` returns; null means not found
+ * @param discord - The Guild's Discord configuration
  * @returns The service together with the mocks to assert on
  */
-function build(found: BattleSession | null = session()) {
+function build(
+  found: BattleSession | null = session(),
+  discord: GuildDiscordConfig = FULL_CONFIG,
+) {
   const battleSessions = {
     findById: jest.fn().mockResolvedValue(found),
     closeAttendance: jest.fn().mockResolvedValue(undefined),
   };
   const rest = { postMessageWithFiles: jest.fn().mockResolvedValue(undefined) };
-  const config = { get: (key: string) => ENV[key] };
+  const guilds = { discordConfig: jest.fn().mockResolvedValue(discord) };
   const clock = new FixedClock(new Date('2026-08-19T02:00:00.000Z'));
 
   const service = new FormationAnnouncerService(
     battleSessions as never,
     rest as never,
-    config as never,
+    new BotChannelService(guilds as never),
     clock,
   );
 
-  return { service, battleSessions, rest };
+  return { service, battleSessions, rest, guilds };
 }
 
 describe('FormationAnnouncerService', () => {
   it('không tìm thấy trận thì từ chối bằng câu tiếng Việt', async () => {
     const { service, rest } = build(null);
 
-    await expect(service.announce('không-có', [IMAGE])).rejects.toThrow(
+    await expect(service.announce(GUILD, 'không-có', [IMAGE])).rejects.toThrow(
       NotFoundException,
     );
     expect(rest.postMessageWithFiles).not.toHaveBeenCalled();
@@ -83,7 +90,9 @@ describe('FormationAnnouncerService', () => {
     // the guild does not read it as a missing match.
     const { service, rest } = build(session({ matchCount: 2 }));
 
-    await expect(service.announce('session-1', [IMAGE])).resolves.toEqual({
+    await expect(
+      service.announce(GUILD, 'session-1', [IMAGE]),
+    ).resolves.toEqual({
       imageCount: 1,
     });
     expect(rest.postMessageWithFiles).toHaveBeenCalledTimes(1);
@@ -92,17 +101,18 @@ describe('FormationAnnouncerService', () => {
   it('thừa ảnh thì từ chối, không gửi gì', async () => {
     const { service, rest } = build(session({ matchCount: 1 }));
 
-    await expect(service.announce('session-1', [IMAGE, IMAGE])).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      service.announce(GUILD, 'session-1', [IMAGE, IMAGE]),
+    ).rejects.toThrow(BadRequestException);
     expect(rest.postMessageWithFiles).not.toHaveBeenCalled();
   });
 
-  it('gửi đúng channel bang chiến, một message mang mọi ảnh', async () => {
-    const { service, rest } = build();
+  it('gửi đúng channel bang chiến của bang, một message mang mọi ảnh', async () => {
+    const { service, rest, guilds } = build();
 
-    const sent = await service.announce('session-1', [IMAGE, IMAGE]);
+    const sent = await service.announce(GUILD, 'session-1', [IMAGE, IMAGE]);
 
+    expect(guilds.discordConfig).toHaveBeenCalledWith(GUILD);
     expect(sent).toEqual({ imageCount: 2 });
     expect(rest.postMessageWithFiles).toHaveBeenCalledTimes(1);
 
@@ -120,7 +130,7 @@ describe('FormationAnnouncerService', () => {
   it('lưu ý thêm nằm dưới tiêu đề tin kênh và vẫn chỉ ping role bang', async () => {
     const { service, rest } = build();
 
-    await service.announce('session-1', [IMAGE], 'Đổi map trận 2');
+    await service.announce(GUILD, 'session-1', [IMAGE], 'Đổi map trận 2');
 
     const [, payload] = rest.postMessageWithFiles.mock.calls[0] as [
       string,
@@ -128,25 +138,71 @@ describe('FormationAnnouncerService', () => {
     ];
 
     expect(payload.content.split('\n')[1]).toBe('> Đổi map trận 2');
-    expect(payload.allowed_mentions).toEqual({ roles: ['999888777'] });
+    expect(payload.allowed_mentions).toEqual({ roles: [GUILD_ROLE_ID] });
   });
+
+  it('ping role bang và trỏ kênh báo bận của bang', async () => {
+    const { service, rest } = build();
+
+    await service.announce(GUILD, 'session-1', [IMAGE]);
+
+    const [, payload] = rest.postMessageWithFiles.mock.calls[0] as [
+      string,
+      { content: string },
+    ];
+
+    expect(payload.content).toContain(`<@&${GUILD_ROLE_ID}>`);
+    expect(payload.content).toContain('<#channel-bao-ban>');
+  });
+
+  it.each([
+    [
+      'chưa nối Discord',
+      guildDiscordConfig({ BANG_CHIEN: 'a', BAO_BAN: 'b' }, null),
+      'chưa nối Discord',
+    ],
+    [
+      'chưa chọn kênh bang chiến',
+      guildDiscordConfig({ BAO_BAN: 'b' }),
+      'chưa chọn kênh "Bang chiến"',
+    ],
+    [
+      'chưa chọn kênh báo bận',
+      guildDiscordConfig({ BANG_CHIEN: 'a' }),
+      'chưa chọn kênh "Báo bận"',
+    ],
+  ])(
+    'bang %s: 409 nêu tên bang, không gửi, điểm danh vẫn mở',
+    async (_case, discord, reason) => {
+      const { service, rest, battleSessions } = build(session(), discord);
+
+      await expect(
+        service.announce(GUILD, 'session-1', [IMAGE]),
+      ).rejects.toThrow(`Mèo Mập Giang Hồ ${reason}`);
+      expect(rest.postMessageWithFiles).not.toHaveBeenCalled();
+      expect(battleSessions.closeAttendance).not.toHaveBeenCalled();
+    },
+  );
 
   it('gửi xong thì khoá điểm danh của ngày đó', async () => {
     // Once the line-up is on Discord the list counts as final: leaving the form open lets a member
     // change their answer afterwards and contradict the message the whole guild just read.
     const { service, battleSessions } = build();
 
-    await service.announce('session-1', [IMAGE, IMAGE]);
+    await service.announce(GUILD, 'session-1', [IMAGE, IMAGE]);
 
-    expect(battleSessions.closeAttendance).toHaveBeenCalledWith('session-1');
+    expect(battleSessions.closeAttendance).toHaveBeenCalledWith(
+      GUILD,
+      'session-1',
+    );
   });
 
   it('không gửi được thì không khoá điểm danh', async () => {
     const { service, battleSessions } = build(session({ matchCount: 1 }));
 
-    await expect(service.announce('session-1', [IMAGE, IMAGE])).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      service.announce(GUILD, 'session-1', [IMAGE, IMAGE]),
+    ).rejects.toThrow(BadRequestException);
     expect(battleSessions.closeAttendance).not.toHaveBeenCalled();
   });
 
@@ -154,7 +210,7 @@ describe('FormationAnnouncerService', () => {
     // One match, one image - the simplest case, nowhere near the `matchCount` ceiling.
     const { service, rest } = build(session({ matchCount: 1 }));
 
-    await service.announce('session-1', [IMAGE]);
+    await service.announce(GUILD, 'session-1', [IMAGE]);
 
     const [, , files] = rest.postMessageWithFiles.mock.calls[0] as [
       string,
@@ -189,10 +245,10 @@ describe('FormationAnnouncerService — Discord từ chối', () => {
   it('403 thành câu tiếng Việt nói admin phải cấp quyền gì', async () => {
     const { service } = buildRefusing(403);
 
-    await expect(service.announce('session-1', [IMAGE])).rejects.toThrow(
+    await expect(service.announce(GUILD, 'session-1', [IMAGE])).rejects.toThrow(
       ForbiddenException,
     );
-    await expect(service.announce('session-1', [IMAGE])).rejects.toThrow(
+    await expect(service.announce(GUILD, 'session-1', [IMAGE])).rejects.toThrow(
       /Send Messages/,
     );
   });
@@ -202,7 +258,7 @@ describe('FormationAnnouncerService — Discord từ chối', () => {
   it('mã lỗi khác vẫn nổi lên nguyên trạng', async () => {
     const { service } = buildRefusing(500);
 
-    await expect(service.announce('session-1', [IMAGE])).rejects.toThrow(
+    await expect(service.announce(GUILD, 'session-1', [IMAGE])).rejects.toThrow(
       DiscordApiError,
     );
   });
@@ -212,7 +268,7 @@ describe('FormationAnnouncerService — Discord từ chối', () => {
   it('Discord từ chối thì không khoá điểm danh', async () => {
     const { service, battleSessions } = buildRefusing(403);
 
-    await expect(service.announce('session-1', [IMAGE])).rejects.toThrow(
+    await expect(service.announce(GUILD, 'session-1', [IMAGE])).rejects.toThrow(
       ForbiddenException,
     );
     expect(battleSessions.closeAttendance).not.toHaveBeenCalled();

@@ -4,6 +4,7 @@ import type {
   AutoAttendService,
   LeaveService,
 } from '../../attendance/attendance.public';
+import type { AuditService } from '../../audit/audit.public';
 import type { BattleSessionsService } from '../../battle-sessions/battle-sessions.public';
 import type { CharactersService } from '../../characters/characters.public';
 import type { ClassSurveyService } from '../../class-survey/class-survey.public';
@@ -215,26 +216,19 @@ export interface UpdateMessageReply {
 /**
  * Configuration a command may read, resolved from env once by `InteractionRouter`.
  *
- * A flat value object rather than `ConfigService`: a command needs exactly these two strings, and a
- * test builds them as a literal instead of stubbing a Nest provider.
+ * A flat value object rather than `ConfigService`: a test builds it as a literal instead of stubbing
+ * a Nest provider. The Guild's role and channels are not here: they differ per Guild and are read
+ * through `deps.channels` for the Guild acting.
  */
 export interface CommandLinks {
   /** Origin of the web app, linked from the announcement */
   webOrigin: string;
-  /** Discord ID of the guild role `/thong-bao` mentions */
+}
+
+/** What a message pinging one Guild needs: the web origin to link and that Guild's role. */
+export interface GuildPingLinks extends CommandLinks {
+  /** Discord ID of the Guild's role, the one mention the message may notify */
   guildRoleId: string;
-  /**
-   * Channels `/chao-mung` points a new member at. The sect channel is not here: it changes with
-   * every new member, so it arrives as an option rather than as configuration.
-   */
-  channelIds: {
-    /** `#⚔️│bang-chiến` */
-    bangChien: string;
-    /** `#🌊│nghich-thuy-han` */
-    nghichThuyHan: string;
-    /** `#khám-acc` */
-    khamAcc: string;
-  };
 }
 
 /**
@@ -253,7 +247,7 @@ export interface CommandDeps {
   characters: CharactersService;
   actors: ActorResolver;
   links: CommandLinks;
-  /** Where the bot's scheduled announcements go */
+  /** Each Guild's channels and role: where a message goes and whom it pings */
   channels: BotChannelService;
   /** The reminder run, the very same one the cron endpoint calls */
   reminders: ReminderService;
@@ -265,6 +259,8 @@ export interface CommandDeps {
   povAnnouncer: PovAnnouncerService;
   /** Now - the leave commands read a typed `dd/mm` against today's date */
   clock: Clock;
+  /** The "Nhật ký": an admin command and a refusal are written here by `requireCommand` */
+  audit: AuditService;
 }
 
 /**

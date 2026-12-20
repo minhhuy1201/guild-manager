@@ -11,6 +11,9 @@ import {
 } from '../session-schedule';
 import { vn } from '../../../__tests__/vn-date';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 // Wednesday 2026-07-22 → the open week starts Monday 2026-07-20, the next one 2026-07-27.
 const WEDNESDAY = vn('2026-07-22T12:00');
 const WEEK_START = weekStartOf(vn('2026-07-20T00:00'));
@@ -59,7 +62,7 @@ function row(overrides: Record<string, unknown> = {}) {
  */
 function guildWarRow(overrides: Record<string, unknown> = {}) {
   return row({
-    id: 'gw-2026-07-20',
+    id: 'gw-giang-ho-2026-07-20',
     dateTime: vn('2026-07-23T20:30'),
     deadline: guildWarDeadline(WEEK_START),
     opponent: null,
@@ -123,17 +126,36 @@ describe('BattleSessionsService', () => {
 
   describe('ensureGuildWar qua listByWeek', () => {
     it('upsert theo id tất định nên gọi nhiều lần vẫn một trận', async () => {
-      await service.listByWeek();
-      await service.listByWeek();
+      await service.listByWeek(GUILD);
+      await service.listByWeek(GUILD);
 
       expect(prisma.battleSession.upsert).toHaveBeenCalledTimes(2);
       expect(firstArg(prisma.battleSession.upsert, 0)).toMatchObject({
-        where: { id: 'gw-2026-07-20' },
+        where: { id: 'gw-giang-ho-2026-07-20' },
+        create: { id: 'gw-giang-ho-2026-07-20', guildId: GUILD },
+      });
+    });
+
+    it('mỗi bang sinh Bang Chiến của riêng mình, cùng hạn chót và số trận', async () => {
+      await service.listByWeek(GUILD);
+      await service.listByWeek('lon-ton');
+
+      const giangHo = firstArg(prisma.battleSession.upsert, 0) as {
+        create: { deadline: Date; matchCount: number };
+      };
+      expect(firstArg(prisma.battleSession.upsert, 1)).toMatchObject({
+        where: { id: 'gw-lon-ton-2026-07-20' },
+        create: {
+          id: 'gw-lon-ton-2026-07-20',
+          guildId: 'lon-ton',
+          deadline: giangHo.create.deadline,
+          matchCount: giangHo.create.matchCount,
+        },
       });
     });
 
     it('ghi đè hạn chót 11:00 Thứ 7 cả khi tạo lẫn khi hàng đã tồn tại', async () => {
-      await service.listByWeek();
+      await service.listByWeek(GUILD);
 
       expect(firstArg(prisma.battleSession.upsert, 0)).toMatchObject({
         create: { deadline: vn('2026-07-25T11:00') },
@@ -142,7 +164,7 @@ describe('BattleSessionsService', () => {
     });
 
     it('không tự sinh trận cho tuần đã qua', async () => {
-      await service.listByWeek(LAST_WEEK_START.toISOString());
+      await service.listByWeek(GUILD, LAST_WEEK_START.toISOString());
 
       expect(prisma.battleSession.upsert).not.toHaveBeenCalled();
     });
@@ -150,7 +172,7 @@ describe('BattleSessionsService', () => {
     it('tuần chưa có Bang Chiến thì sinh ra, đúng một lượt ghi', async () => {
       prisma.battleSession.findMany.mockResolvedValue([row()]);
 
-      await service.listByWeek();
+      await service.listByWeek(GUILD);
 
       expect(prisma.battleSession.upsert).toHaveBeenCalledTimes(1);
     });
@@ -161,7 +183,7 @@ describe('BattleSessionsService', () => {
         .mockResolvedValueOnce([stale])
         .mockResolvedValueOnce([guildWarRow()]);
 
-      const sessions = await service.listByWeek();
+      const sessions = await service.listByWeek(GUILD);
 
       expect(prisma.battleSession.upsert).toHaveBeenCalledTimes(1);
       expect(sessions[0].deadline).toBe(
@@ -175,7 +197,7 @@ describe('BattleSessionsService', () => {
         .mockResolvedValueOnce([guildWarRow({ matchCount: correct + 1 })])
         .mockResolvedValueOnce([guildWarRow()]);
 
-      const sessions = await service.listByWeek();
+      const sessions = await service.listByWeek(GUILD);
 
       expect(prisma.battleSession.upsert).toHaveBeenCalledTimes(1);
       expect(sessions[0].matchCount).toBe(correct);
@@ -185,14 +207,14 @@ describe('BattleSessionsService', () => {
       // This is what the change promised: an ordinary schedule read issues no write at all.
       prisma.battleSession.findMany.mockResolvedValue([guildWarRow()]);
 
-      await service.listByWeek();
+      await service.listByWeek(GUILD);
 
       expect(prisma.battleSession.upsert).not.toHaveBeenCalled();
       expect(prisma.battleSession.findMany).toHaveBeenCalledTimes(1);
     });
 
     it('tuần ngoài phạm vi xếp lịch chỉ đọc đúng một lần', async () => {
-      await service.listByWeek(LAST_WEEK_START.toISOString());
+      await service.listByWeek(GUILD, LAST_WEEK_START.toISOString());
 
       expect(prisma.battleSession.findMany).toHaveBeenCalledTimes(1);
       expect(prisma.battleSession.findUnique).not.toHaveBeenCalled();
@@ -203,20 +225,22 @@ describe('BattleSessionsService', () => {
     // Returning 400 to the user is `weekStartQuerySchema`'s job at the HTTP boundary; the service
     // layer only has to throw immediately instead of letting `Invalid Date` reach Prisma.
     it('chuỗi hỏng thì ném ngay, không rơi xuống Prisma', async () => {
-      await expect(service.listByWeek('xyz')).rejects.toThrow(RangeError);
+      await expect(service.listByWeek(GUILD, 'xyz')).rejects.toThrow(
+        RangeError,
+      );
       expect(prisma.battleSession.findMany).not.toHaveBeenCalled();
     });
 
     it('mốc giữa tuần quy về Thứ 2 trước khi truy vấn', async () => {
-      await service.listByWeek(vn('2026-07-22T12:00').toISOString());
+      await service.listByWeek(GUILD, vn('2026-07-22T12:00').toISOString());
 
       expect(firstArg(prisma.battleSession.findMany, 0)).toMatchObject({
-        where: { weekStart: WEEK_START },
+        where: { guildId: GUILD, weekStart: WEEK_START },
       });
     });
 
     it('bỏ trống thì đọc tuần đang mở', async () => {
-      await service.listByWeek();
+      await service.listByWeek(GUILD);
 
       expect(firstArg(prisma.battleSession.findMany, 0)).toMatchObject({
         where: { weekStart: WEEK_START },
@@ -240,14 +264,14 @@ describe('BattleSessionsService', () => {
 
   describe('ensureWeekMaterialized', () => {
     it('gọi hai lần cho cùng tuần chỉ upsert theo một id, không sinh trận trùng', async () => {
-      await service.ensureWeekMaterialized(WEEK_START);
-      await service.ensureWeekMaterialized(WEEK_START);
+      await service.ensureWeekMaterialized(GUILD, WEEK_START);
+      await service.ensureWeekMaterialized(GUILD, WEEK_START);
 
       // The same id in both `where` and `create`, so the second call lands on the update branch of
       // the same row and cannot produce a second session.
       expect(firstArg(prisma.battleSession.upsert, 0)).toMatchObject({
-        where: { id: 'gw-2026-07-20' },
-        create: { id: 'gw-2026-07-20' },
+        where: { id: 'gw-giang-ho-2026-07-20' },
+        create: { id: 'gw-giang-ho-2026-07-20' },
       });
       expect(firstArg(prisma.battleSession.upsert, 1)).toEqual(
         firstArg(prisma.battleSession.upsert, 0),
@@ -255,7 +279,7 @@ describe('BattleSessionsService', () => {
     });
 
     it('tuần đã qua là no-op', async () => {
-      await service.ensureWeekMaterialized(LAST_WEEK_START);
+      await service.ensureWeekMaterialized(GUILD, LAST_WEEK_START);
 
       expect(prisma.battleSession.upsert).not.toHaveBeenCalled();
     });
@@ -263,7 +287,7 @@ describe('BattleSessionsService', () => {
     it('hàng đã đúng luật thì không ghi lại', async () => {
       prisma.battleSession.findUnique.mockResolvedValue(guildWarRow());
 
-      await service.ensureWeekMaterialized(WEEK_START);
+      await service.ensureWeekMaterialized(GUILD, WEEK_START);
 
       expect(prisma.battleSession.upsert).not.toHaveBeenCalled();
     });
@@ -271,7 +295,7 @@ describe('BattleSessionsService', () => {
 
   describe('readWeekSessions', () => {
     it('trả về nhãn đã dựng và không tự sinh trận', async () => {
-      const sessions = await service.readWeekSessions(WEEK_START);
+      const sessions = await service.readWeekSessions(GUILD, WEEK_START);
 
       expect(prisma.battleSession.upsert).not.toHaveBeenCalled();
       expect(sessions).toEqual([
@@ -289,10 +313,10 @@ describe('BattleSessionsService', () => {
 
   describe('readStartedSessions', () => {
     it('đọc các ngày đã tới giờ đánh, mới nhất trước, nhãn đã dựng', async () => {
-      const sessions = await service.readStartedSessions(null);
+      const sessions = await service.readStartedSessions(GUILD, null);
 
       expect(prisma.battleSession.findMany).toHaveBeenCalledWith({
-        where: { dateTime: { lte: WEDNESDAY } },
+        where: { guildId: GUILD, dateTime: { lte: WEDNESDAY } },
         orderBy: { dateTime: 'desc' },
         select: {
           id: true,
@@ -317,11 +341,11 @@ describe('BattleSessionsService', () => {
     it('chỉ đọc từ mốc cho trước khi có', async () => {
       const since = vn('2026-07-08T12:00');
 
-      await service.readStartedSessions(since);
+      await service.readStartedSessions(GUILD, since);
 
       expect(prisma.battleSession.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { dateTime: { gte: since, lte: WEDNESDAY } },
+          where: { guildId: GUILD, dateTime: { gte: since, lte: WEDNESDAY } },
         }),
       );
     });
@@ -342,21 +366,21 @@ describe('BattleSessionsService', () => {
     });
 
     it('đọc một trang ngày đã bắt đầu, mới nhất trước, cùng giờ thì id lớn hơn trước, kèm tổng', async () => {
-      const page = await service.readStartedPage({
+      const page = await service.readStartedPage(GUILD, {
         skip: 20,
         take: 10,
         ...NO_FILTER,
       });
 
       expect(prisma.battleSession.findMany).toHaveBeenCalledWith({
-        where: { dateTime: { lte: WEDNESDAY } },
+        where: { guildId: GUILD, dateTime: { lte: WEDNESDAY } },
         orderBy: [{ dateTime: 'desc' }, { id: 'desc' }],
         skip: 20,
         take: 10,
         select: SCHEDULED_FIELDS,
       });
       expect(prisma.battleSession.count).toHaveBeenCalledWith({
-        where: { dateTime: { lte: WEDNESDAY } },
+        where: { guildId: GUILD, dateTime: { lte: WEDNESDAY } },
       });
       expect(page).toEqual({
         items: [
@@ -374,7 +398,7 @@ describe('BattleSessionsService', () => {
     });
 
     it('đọc trang và tổng trong cùng một transaction', async () => {
-      await service.readStartedPage({ skip: 0, take: 10, ...NO_FILTER });
+      await service.readStartedPage(GUILD, { skip: 0, take: 10, ...NO_FILTER });
 
       expect(prisma.$transaction).toHaveBeenCalledWith([
         expect.anything(),
@@ -383,7 +407,7 @@ describe('BattleSessionsService', () => {
     });
 
     it('lọc theo đối thủ không phân biệt hoa thường, loại buổi và danh sách id', async () => {
-      await service.readStartedPage({
+      await service.readStartedPage(GUILD, {
         skip: 0,
         take: 10,
         opponent: 'thiên hạ',
@@ -392,6 +416,7 @@ describe('BattleSessionsService', () => {
       });
 
       const where = {
+        guildId: GUILD,
         dateTime: { lte: WEDNESDAY },
         opponent: { contains: 'thiên hạ', mode: 'insensitive' },
         isGuildWar: false,
@@ -405,7 +430,7 @@ describe('BattleSessionsService', () => {
 
     it('danh sách id rỗng ra trang rỗng mà không hỏi DB', async () => {
       await expect(
-        service.readStartedPage({
+        service.readStartedPage(GUILD, {
           skip: 0,
           take: 10,
           ...NO_FILTER,
@@ -423,7 +448,7 @@ describe('BattleSessionsService', () => {
         { weekStart: WEEK_START },
       ]);
 
-      const anchors = await service.listWeekAnchors();
+      const anchors = await service.listWeekAnchors(GUILD);
 
       expect(anchors).toEqual([NEXT_WEEK_START, WEEK_START]);
     });
@@ -431,7 +456,7 @@ describe('BattleSessionsService', () => {
 
   describe('create', () => {
     it('tạo được trận cho tuần đang mở và tuần kế tiếp', async () => {
-      await service.create({
+      await service.create(GUILD, {
         dateTime: vn('2026-07-23T20:30').toISOString(),
         deadline: vn('2026-07-23T10:00').toISOString(),
         matchCount: 2,
@@ -442,7 +467,7 @@ describe('BattleSessionsService', () => {
         data: { weekStart: WEEK_START, opponent: 'Hắc Long Đường' },
       });
 
-      await service.create({
+      await service.create(GUILD, {
         dateTime: vn('2026-07-28T20:30').toISOString(),
         deadline: vn('2026-07-28T10:00').toISOString(),
         matchCount: 2,
@@ -455,7 +480,7 @@ describe('BattleSessionsService', () => {
 
     it('từ chối tạo trận ở giờ đã qua trong tuần đang mở', async () => {
       await expect(
-        service.create({
+        service.create(GUILD, {
           dateTime: vn('2026-07-21T20:30').toISOString(),
           deadline: vn('2026-07-21T10:00').toISOString(),
           matchCount: 2,
@@ -466,7 +491,7 @@ describe('BattleSessionsService', () => {
 
     it('từ chối trận thuộc tuần đã qua', async () => {
       await expect(
-        service.create({
+        service.create(GUILD, {
           dateTime: vn('2026-07-14T20:30').toISOString(),
           deadline: vn('2026-07-14T10:00').toISOString(),
           matchCount: 2,
@@ -476,7 +501,7 @@ describe('BattleSessionsService', () => {
 
     it('từ chối hạn chót muộn hơn 10:00 sáng ngày đánh', async () => {
       await expect(
-        service.create({
+        service.create(GUILD, {
           dateTime: vn('2026-07-23T20:30').toISOString(),
           deadline: vn('2026-07-23T17:00').toISOString(),
           matchCount: 2,
@@ -485,7 +510,7 @@ describe('BattleSessionsService', () => {
     });
 
     it('chấp nhận hạn chót đúng bằng trần', async () => {
-      await service.create({
+      await service.create(GUILD, {
         dateTime: vn('2026-07-23T20:30').toISOString(),
         deadline: vn('2026-07-23T10:00').toISOString(),
         matchCount: 2,
@@ -496,7 +521,7 @@ describe('BattleSessionsService', () => {
 
     it('trận trước 10:00 lấy giờ đánh làm trần', async () => {
       await expect(
-        service.create({
+        service.create(GUILD, {
           dateTime: vn('2026-07-23T08:00').toISOString(),
           deadline: vn('2026-07-23T09:00').toISOString(),
           matchCount: 2,
@@ -505,7 +530,7 @@ describe('BattleSessionsService', () => {
     });
 
     it('quy tên bang rỗng về null', async () => {
-      await service.create({
+      await service.create(GUILD, {
         dateTime: vn('2026-07-23T20:30').toISOString(),
         deadline: vn('2026-07-23T10:00').toISOString(),
         matchCount: 2,
@@ -523,27 +548,27 @@ describe('BattleSessionsService', () => {
       prisma.battleSession.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.update('mat-roi', { opponent: 'Ai đó' }),
+        service.update(GUILD, 'mat-roi', { opponent: 'Ai đó' }),
       ).rejects.toThrow(NotFoundException);
     });
 
     it('từ chối đặt đối thủ cho Guild War', async () => {
       prisma.battleSession.findUnique.mockResolvedValue(
-        row({ id: 'gw-2026-07-20', isGuildWar: true, opponent: null }),
+        row({ id: 'gw-giang-ho-2026-07-20', isGuildWar: true, opponent: null }),
       );
 
       await expect(
-        service.update('gw-2026-07-20', { opponent: 'Ai đó' }),
+        service.update(GUILD, 'gw-giang-ho-2026-07-20', { opponent: 'Ai đó' }),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('từ chối sửa hạn chót của Guild War', async () => {
       prisma.battleSession.findUnique.mockResolvedValue(
-        row({ id: 'gw-2026-07-20', isGuildWar: true, opponent: null }),
+        row({ id: 'gw-giang-ho-2026-07-20', isGuildWar: true, opponent: null }),
       );
 
       await expect(
-        service.update('gw-2026-07-20', {
+        service.update(GUILD, 'gw-giang-ho-2026-07-20', {
           deadline: vn('2026-07-23T10:00').toISOString(),
           matchCount: 2,
         }),
@@ -553,7 +578,7 @@ describe('BattleSessionsService', () => {
     it('lỗi sửa hạn chót Guild War nêu đúng giờ hạn cố định', async () => {
       prisma.battleSession.findUnique.mockResolvedValue(
         row({
-          id: 'gw-2026-07-20',
+          id: 'gw-giang-ho-2026-07-20',
           isGuildWar: true,
           opponent: null,
           dateTime: UPCOMING,
@@ -561,7 +586,7 @@ describe('BattleSessionsService', () => {
       );
 
       await expect(
-        service.update('gw-2026-07-20', {
+        service.update(GUILD, 'gw-giang-ho-2026-07-20', {
           deadline: vn('2026-07-23T10:00').toISOString(),
         }),
       ).rejects.toThrow(
@@ -572,7 +597,7 @@ describe('BattleSessionsService', () => {
     it('dời Guild War sang tuần khác thì hạn chót tính lại theo tuần mới', async () => {
       prisma.battleSession.findUnique.mockResolvedValue(
         row({
-          id: 'gw-2026-07-20',
+          id: 'gw-giang-ho-2026-07-20',
           isGuildWar: true,
           opponent: null,
           dateTime: vn('2026-07-25T20:00'),
@@ -580,7 +605,7 @@ describe('BattleSessionsService', () => {
         }),
       );
 
-      await service.update('gw-2026-07-20', {
+      await service.update(GUILD, 'gw-giang-ho-2026-07-20', {
         dateTime: vn('2026-08-01T20:00').toISOString(),
       });
 
@@ -602,7 +627,7 @@ describe('BattleSessionsService', () => {
       );
 
       await expect(
-        service.update('session-tue', {
+        service.update(GUILD, 'session-tue', {
           dateTime: vn('2026-07-21T20:30').toISOString(),
         }),
       ).rejects.toThrow(BadRequestException);
@@ -613,7 +638,7 @@ describe('BattleSessionsService', () => {
         row({ dateTime: UPCOMING }),
       );
 
-      await service.update('session-tue', {
+      await service.update(GUILD, 'session-tue', {
         dateTime: vn('2026-07-28T20:30').toISOString(),
       });
 
@@ -628,7 +653,10 @@ describe('BattleSessionsService', () => {
         row({ _count: { attendanceRecords: 3, formationMatches: 2 } }),
       ]);
 
-      const [session] = await service.listByWeek(WEEK_START.toISOString());
+      const [session] = await service.listByWeek(
+        GUILD,
+        WEEK_START.toISOString(),
+      );
 
       expect(session.formationMatchCount).toBe(2);
     });
@@ -639,6 +667,7 @@ describe('BattleSessionsService', () => {
       ]);
 
       const [session] = await makeService(vn('2026-07-21T09:00')).listByWeek(
+        GUILD,
         WEEK_START.toISOString(),
       );
 
@@ -651,11 +680,12 @@ describe('BattleSessionsService', () => {
       ]);
 
       const [stillOpen] = await makeService(vn('2026-07-21T09:00')).listByWeek(
+        GUILD,
         WEEK_START.toISOString(),
       );
       const [pastDeadline] = await makeService(
         vn('2026-07-21T11:00'),
-      ).listByWeek(WEEK_START.toISOString());
+      ).listByWeek(GUILD, WEEK_START.toISOString());
 
       expect(stillOpen.canReopenAttendance).toBe(true);
       expect(pastDeadline.canReopenAttendance).toBe(false);
@@ -663,6 +693,7 @@ describe('BattleSessionsService', () => {
 
     it('ngày chưa gửi đội hình thì không có gì để mở lại', async () => {
       const [session] = await makeService(vn('2026-07-21T09:00')).listByWeek(
+        GUILD,
         WEEK_START.toISOString(),
       );
 
@@ -675,9 +706,11 @@ describe('BattleSessionsService', () => {
       ]);
 
       const [before] = await makeService(vn('2026-07-21T09:00')).listByWeek(
+        GUILD,
         WEEK_START.toISOString(),
       );
       const [after] = await makeService(vn('2026-07-21T11:00')).listByWeek(
+        GUILD,
         WEEK_START.toISOString(),
       );
 
@@ -691,7 +724,7 @@ describe('BattleSessionsService', () => {
       );
 
       await expect(
-        service.update('session-tue', { opponent: 'Ai đó' }),
+        service.update(GUILD, 'session-tue', { opponent: 'Ai đó' }),
       ).rejects.toThrow(BadRequestException);
     });
   });
@@ -703,7 +736,7 @@ describe('BattleSessionsService', () => {
       );
 
       await expect(
-        service.update('session-tue', {
+        service.update(GUILD, 'session-tue', {
           dateTime: vn('2026-07-22T08:00').toISOString(),
         }),
       ).rejects.toThrow('Giờ đánh đã qua.');
@@ -712,13 +745,13 @@ describe('BattleSessionsService', () => {
 
     it('không cho sửa scrim đã qua giờ đánh, kể cả chỉ đổi tên đối thủ', async () => {
       await expect(
-        service.update('session-tue', { opponent: 'Tên mới' }),
+        service.update(GUILD, 'session-tue', { opponent: 'Tên mới' }),
       ).rejects.toThrow('Trận này đã đánh xong nên không sửa hay xoá được.');
       expect(prisma.battleSession.update).not.toHaveBeenCalled();
     });
 
     it('không cho xoá scrim đã qua giờ đánh', async () => {
-      await expect(service.remove('session-tue')).rejects.toThrow(
+      await expect(service.remove(GUILD, 'session-tue')).rejects.toThrow(
         BadRequestException,
       );
       expect(prisma.battleSession.delete).not.toHaveBeenCalled();
@@ -729,7 +762,7 @@ describe('BattleSessionsService', () => {
         row({ dateTime: WEDNESDAY }),
       );
 
-      await expect(service.remove('session-tue')).rejects.toThrow(
+      await expect(service.remove(GUILD, 'session-tue')).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -737,7 +770,10 @@ describe('BattleSessionsService', () => {
 
   describe('closeAttendance', () => {
     it('ghi mốc khoá bằng giờ hiện tại', async () => {
-      await makeService(vn('2026-07-21T09:00')).closeAttendance('session-tue');
+      await makeService(vn('2026-07-21T09:00')).closeAttendance(
+        GUILD,
+        'session-tue',
+      );
 
       expect(firstArg(prisma.battleSession.updateMany, 0)).toMatchObject({
         where: { id: 'session-tue' },
@@ -746,7 +782,7 @@ describe('BattleSessionsService', () => {
     });
 
     it('chỉ ghi khi ngày còn mở, nên gửi lại giữ nguyên mốc đầu tiên', async () => {
-      await service.closeAttendance('session-tue');
+      await service.closeAttendance(GUILD, 'session-tue');
 
       expect(firstArg(prisma.battleSession.updateMany, 0)).toMatchObject({
         where: { attendanceClosedAt: null },
@@ -760,7 +796,10 @@ describe('BattleSessionsService', () => {
         row({ attendanceClosedAt: vn('2026-07-21T08:00') }),
       );
 
-      await makeService(vn('2026-07-21T09:00')).reopenAttendance('session-tue');
+      await makeService(vn('2026-07-21T09:00')).reopenAttendance(
+        GUILD,
+        'session-tue',
+      );
 
       expect(firstArg(prisma.battleSession.update, 0)).toMatchObject({
         where: { id: 'session-tue' },
@@ -771,7 +810,7 @@ describe('BattleSessionsService', () => {
     it('ngày chưa khoá thì trả về nguyên trạng, không ghi gì', async () => {
       const session = await makeService(
         vn('2026-07-21T09:00'),
-      ).reopenAttendance('session-tue');
+      ).reopenAttendance(GUILD, 'session-tue');
 
       expect(session.isAttendanceClosed).toBe(false);
       expect(prisma.battleSession.update).not.toHaveBeenCalled();
@@ -783,7 +822,10 @@ describe('BattleSessionsService', () => {
       );
 
       await expect(
-        makeService(vn('2026-07-21T11:00')).reopenAttendance('session-tue'),
+        makeService(vn('2026-07-21T11:00')).reopenAttendance(
+          GUILD,
+          'session-tue',
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.battleSession.update).not.toHaveBeenCalled();
     });
@@ -791,7 +833,7 @@ describe('BattleSessionsService', () => {
     it('không tìm thấy ngày đánh thì 404', async () => {
       prisma.battleSession.findUnique.mockResolvedValue(null);
 
-      await expect(service.reopenAttendance('không-có')).rejects.toThrow(
+      await expect(service.reopenAttendance(GUILD, 'không-có')).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -803,7 +845,7 @@ describe('BattleSessionsService', () => {
         row({ dateTime: UPCOMING }),
       );
 
-      await service.remove('session-tue');
+      await service.remove(GUILD, 'session-tue');
 
       expect(prisma.battleSession.delete).toHaveBeenCalledWith({
         where: { id: 'session-tue' },
@@ -812,12 +854,12 @@ describe('BattleSessionsService', () => {
 
     it('không cho xoá Guild War', async () => {
       prisma.battleSession.findUnique.mockResolvedValue(
-        row({ id: 'gw-2026-07-20', isGuildWar: true }),
+        row({ id: 'gw-giang-ho-2026-07-20', isGuildWar: true }),
       );
 
-      await expect(service.remove('gw-2026-07-20')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.remove(GUILD, 'gw-giang-ho-2026-07-20'),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('không cho xoá trận thuộc tuần đã qua', async () => {
@@ -825,7 +867,7 @@ describe('BattleSessionsService', () => {
         row({ weekStart: LAST_WEEK_START }),
       );
 
-      await expect(service.remove('session-tue')).rejects.toThrow(
+      await expect(service.remove(GUILD, 'session-tue')).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -833,7 +875,7 @@ describe('BattleSessionsService', () => {
 
   describe('số trận', () => {
     it('lưu số trận admin chọn khi tạo scrim', async () => {
-      await service.create({
+      await service.create(GUILD, {
         dateTime: vn('2026-07-23T20:30').toISOString(),
         deadline: vn('2026-07-23T10:00').toISOString(),
         matchCount: 1,
@@ -846,14 +888,14 @@ describe('BattleSessionsService', () => {
 
     it('ghi đè số trận của Bang Chiến theo luật xen kẽ, cả khi tạo lẫn khi đã tồn tại', async () => {
       // The week of 2026-08-31 is the anchor -> 2 matches; the week of 2026-09-07 -> 1 match.
-      await makeService(vn('2026-09-02T12:00')).listByWeek();
+      await makeService(vn('2026-09-02T12:00')).listByWeek(GUILD);
 
       expect(firstArg(prisma.battleSession.upsert, 0)).toMatchObject({
         create: { matchCount: 2 },
         update: { matchCount: 2 },
       });
 
-      await makeService(vn('2026-09-09T12:00')).listByWeek();
+      await makeService(vn('2026-09-09T12:00')).listByWeek(GUILD);
 
       expect(firstArg(prisma.battleSession.upsert, 1)).toMatchObject({
         create: { matchCount: 1 },
@@ -863,11 +905,11 @@ describe('BattleSessionsService', () => {
 
     it('từ chối sửa số trận của Bang Chiến', async () => {
       prisma.battleSession.findUnique.mockResolvedValue(
-        row({ id: 'gw-2026-07-20', isGuildWar: true, opponent: null }),
+        row({ id: 'gw-giang-ho-2026-07-20', isGuildWar: true, opponent: null }),
       );
 
       await expect(
-        service.update('gw-2026-07-20', { matchCount: 1 }),
+        service.update(GUILD, 'gw-giang-ho-2026-07-20', { matchCount: 1 }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -876,7 +918,7 @@ describe('BattleSessionsService', () => {
         row({ dateTime: UPCOMING }),
       );
 
-      await service.update('session-tue', { matchCount: 1 });
+      await service.update(GUILD, 'session-tue', { matchCount: 1 });
 
       expect(prisma.$transaction).toHaveBeenCalled();
       expect(firstArg(prisma.formationMatch.deleteMany, 0)).toMatchObject({
@@ -892,14 +934,14 @@ describe('BattleSessionsService', () => {
         row({ dateTime: UPCOMING }),
       );
 
-      await service.update('session-tue', { matchCount: 2 });
+      await service.update(GUILD, 'session-tue', { matchCount: 2 });
 
       expect(prisma.formationMatch.deleteMany).not.toHaveBeenCalled();
     });
   });
   describe('đọc mốc khoá cho luật nghỉ phép', () => {
     it('readCoverageInRange hỏi nửa mở [00:00 ngày đầu, 00:00 ngày sau ngày cuối) giờ VN', async () => {
-      await service.readCoverageInRange('2026-10-05', '2026-10-12');
+      await service.readCoverageInRange(GUILD, '2026-10-05', '2026-10-12');
 
       expect(firstArg(prisma.battleSession.findMany, 0)).toMatchObject({
         where: {
@@ -909,7 +951,7 @@ describe('BattleSessionsService', () => {
     });
 
     it('readCoverageInRange xử lý được ngày cuối tháng', async () => {
-      await service.readCoverageInRange('2026-10-30', '2026-10-31');
+      await service.readCoverageInRange(GUILD, '2026-10-30', '2026-10-31');
 
       expect(firstArg(prisma.battleSession.findMany, 0)).toMatchObject({
         where: { dateTime: { lt: vn('2026-11-01T00:00') } },
@@ -922,14 +964,62 @@ describe('BattleSessionsService', () => {
       ]);
 
       // The mock ignores `select`, so assert the query asks for the closing moments.
-      const [result] = await service.readCoverageByIds(['session-tue']);
+      const [result] = await service.readCoverageByIds(GUILD, ['session-tue']);
 
       expect(result.attendanceClosedAt).toEqual(vn('2026-07-21T08:00'));
       expect(firstArg(prisma.battleSession.findMany, 0)).toMatchObject({
         select: { deadline: true, attendanceClosedAt: true },
       });
       expect(firstArg(prisma.battleSession.findMany, 0)).toMatchObject({
-        where: { id: { in: ['session-tue'] } },
+        where: { guildId: GUILD, id: { in: ['session-tue'] } },
+      });
+    });
+
+    it('readCoverageInRange chỉ đọc ngày của bang được hỏi', async () => {
+      await service.readCoverageInRange(GUILD, '2026-07-21', '2026-07-21');
+
+      expect(firstArg(prisma.battleSession.findMany, 0)).toMatchObject({
+        where: { guildId: GUILD },
+      });
+    });
+  });
+
+  describe('ngày đánh của bang khác', () => {
+    beforeEach(() => {
+      // The real query matches on id and Guild together: a day of another Guild is not found.
+      prisma.battleSession.findUnique.mockImplementation(
+        ({ where }: { where: { guildId?: string } }) =>
+          Promise.resolve(where.guildId === GUILD ? row() : null),
+      );
+    });
+
+    it.each([
+      [
+        'sửa',
+        () => service.update('lon-ton', 'session-tue', { opponent: 'X' }),
+      ],
+      ['xoá', () => service.remove('lon-ton', 'session-tue')],
+      [
+        'mở lại điểm danh',
+        () => service.reopenAttendance('lon-ton', 'session-tue'),
+      ],
+    ])('%s trả 404 và không ghi gì', async (_label, act) => {
+      await expect(act()).rejects.toThrow(NotFoundException);
+      expect(prisma.battleSession.update).not.toHaveBeenCalled();
+      expect(prisma.battleSession.delete).not.toHaveBeenCalled();
+    });
+
+    it('đọc theo id trả null', async () => {
+      await expect(
+        service.findById('lon-ton', 'session-tue'),
+      ).resolves.toBeNull();
+    });
+
+    it('đóng điểm danh chỉ chạm ngày của bang được hỏi', async () => {
+      await service.closeAttendance(GUILD, 'session-tue');
+
+      expect(firstArg(prisma.battleSession.updateMany, 0)).toMatchObject({
+        where: { id: 'session-tue', guildId: GUILD },
       });
     });
   });

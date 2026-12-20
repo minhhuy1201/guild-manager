@@ -1,4 +1,6 @@
 export * from "./attendance.enum";
+export * from "./audit.enum";
+export * from "./bot-channel-purpose.enum";
 export * from "./capability.enum";
 export * from "./class-change-confidence.enum";
 export * from "./cat-race-mode.enum";

@@ -1,84 +1,124 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Capability, GuildRole } from "@guild/shared/enums";
+import type { Actor } from "@guild/shared/lib";
 
-vi.mock("server-only", () => ({}));
+import { ROUTES } from "@/config/routes";
 
-const getSession = vi.fn();
-const fetchMe = vi.fn();
+let pathname: string = ROUTES.attendance;
 
-vi.mock("@/features/auth/api/session", () => ({
-  getSession: () => getSession(),
-}));
-vi.mock("@/features/auth/api/me", () => ({ fetchMe: () => fetchMe() }));
-// The menu itself is tested on its own; here only what the header hands it matters.
-vi.mock("@/features/auth", () => ({
-  UserMenu: (props: { canRaceCats: boolean }) => (
-    <div data-testid="user-menu" data-race={String(props.canRaceCats)} />
+vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
+vi.mock("next/link", () => ({
+  default: ({
+    transitionTypes,
+    children,
+    ...rest
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    transitionTypes?: string[];
+  }) => (
+    <a {...rest} data-transition-types={transitionTypes?.join(" ")}>
+      {children}
+    </a>
   ),
 }));
-vi.mock("@/components/shared/main-nav", () => ({ MainNav: () => null }));
-vi.mock("@/components/shared/mobile-tab-bar", () => ({
-  MobileTabBar: () => null,
-}));
 
-import { SiteHeader } from "../site-header";
+import { ManageMenu } from "../manage-menu";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+// Base UI positions the popup through floating-ui, which watches the anchor with a ResizeObserver.
+(globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 afterEach(cleanup);
 
 /**
- * Render the header for a signed-in user.
- * @param role - Role in the token
- * @param capabilities - Capabilities `/auth/me` returns
- * @returns Whether the account menu was told to offer the cat race entry
+ * Render the menu and open it.
+ * @param actor - The viewer
+ * @returns The names of the entries listed
  */
-async function offersCatRace(
-  role: GuildRole,
-  capabilities: Capability[] = []
-): Promise<string | undefined> {
-  getSession.mockResolvedValue({ discordId: "1", role });
-  fetchMe.mockResolvedValue({
-    ok: true,
-    data: { role, capabilities, grantedCommands: [], character: null },
+async function openMenu(actor: Actor): Promise<string[]> {
+  render(<ManageMenu actor={actor} />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /Quản lý/ }));
   });
-  render(await SiteHeader());
 
-  return screen.getByTestId("user-menu").dataset.race;
+  return screen.getAllByRole("menuitem").map((item) => item.textContent ?? "");
 }
 
-describe("SiteHeader - mục Đua mèo trong menu tài khoản", () => {
-  it("Manager có Capability Đua mèo thấy mục này", async () => {
-    expect(await offersCatRace(GuildRole.MANAGER, [Capability.CAT_RACE])).toBe(
-      "true"
+describe("ManageMenu - menu Quản lý của header", () => {
+  it("Admin thấy Xếp team, Đua mèo, Thiết lập, Nhật ký", async () => {
+    expect(await openMenu({ role: GuildRole.ADMIN })).toEqual([
+      "Xếp team",
+      "Đua mèo",
+      "Thiết lập",
+      "Nhật ký",
+    ]);
+  });
+
+  it("Đua mèo ở trong menu này, theo Capability Đua mèo", async () => {
+    expect(
+      await openMenu({
+        role: GuildRole.MANAGER,
+        capabilities: [Capability.CAT_RACE],
+      })
+    ).toEqual(["Đua mèo"]);
+  });
+
+  it("Đương Gia mở được Thiết lập", async () => {
+    expect(await openMenu({ role: GuildRole.GUILD_LEADER })).toContain(
+      "Thiết lập"
     );
   });
 
-  it("Manager chưa có Capability Đua mèo, và Member, không thấy", async () => {
-    expect(await offersCatRace(GuildRole.MANAGER, [Capability.TACTICS])).toBe(
-      "false"
+  it("mỗi mục là một link tới đúng trang", async () => {
+    await openMenu({ role: GuildRole.ADMIN });
+
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.getAttribute("href"))
+    ).toEqual([
+      ROUTES.teamBuilder,
+      ROUTES.catRace,
+      ROUTES.settings,
+      ROUTES.auditLog,
+    ]);
+  });
+
+  it("không có mục nào thì ẩn hẳn cả menu", () => {
+    const { container } = render(
+      <ManageMenu
+        actor={{ role: GuildRole.MANAGER, capabilities: [Capability.TACTICS] }}
+      />
     );
-    cleanup();
-    expect(await offersCatRace(GuildRole.MEMBER)).toBe("false");
+
+    expect(container.innerHTML).toBe("");
   });
 
-  it("Admin luôn thấy", async () => {
-    expect(await offersCatRace(GuildRole.ADMIN)).toBe("true");
+  it("Member không thấy menu", () => {
+    const { container } = render(
+      <ManageMenu actor={{ role: GuildRole.MEMBER }} />
+    );
+
+    expect(container.innerHTML).toBe("");
   });
 
-  it("token Admin cũ mà /auth/me báo giờ là Member thì không thấy mục này", async () => {
-    getSession.mockResolvedValue({ discordId: "1", role: GuildRole.ADMIN });
-    fetchMe.mockResolvedValue({
-      ok: true,
-      data: {
-        role: GuildRole.MEMBER,
-        capabilities: [],
-        grantedCommands: [],
-        character: null,
-      },
-    });
-    render(await SiteHeader());
+  it("đang ở một trang quản lý (kể cả trang con) thì nút Quản lý sáng lên", () => {
+    pathname = `${ROUTES.catRace}/abc`;
+    render(<ManageMenu actor={{ role: GuildRole.ADMIN }} />);
 
-    expect(screen.getByTestId("user-menu").dataset.race).toBe("false");
+    expect(
+      screen.getByRole("button", { name: /Quản lý/ }).className
+    ).toContain("text-foreground");
+    pathname = ROUTES.attendance;
   });
 });

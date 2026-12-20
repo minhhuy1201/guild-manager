@@ -1,5 +1,8 @@
 import { GrantableCommand, GuildRole } from '@guild/shared/enums';
-import { SURVEY_TITLE_MAX_LENGTH } from '@guild/shared/schemas';
+import {
+  SURVEY_TITLE_MAX_LENGTH,
+  type GuildDiscordConfig,
+} from '@guild/shared/schemas';
 
 import { TOKEN_TYPE } from '../../../common';
 import { vn } from '../../../__tests__/vn-date';
@@ -13,9 +16,16 @@ import {
   MESSAGE_FLAG,
 } from '../discord.constants';
 import { NOT_GRANTED } from '../require-command';
+import {
+  channelsOver,
+  FULL_CONFIG,
+  GUILD_ROLE_ID,
+  guildDiscordConfig,
+} from './guild-discord.fixture';
 
 const NOW = vn('2026-11-01T09:00');
 const SURVEY_ID = 'cl9x0survey';
+const GUILD = 'giang-ho';
 
 /**
  * A `/khao-sat-luu-phai mo` invocation.
@@ -51,6 +61,7 @@ function invocation(han: string) {
  * @param open - Stub for `classSurveys.open`
  * @param grantedCommands - Grants a Manager carries
  * @param unanswered - Stub for `classSurveys.unanswered`
+ * @param discord - The caller's Guild's Discord configuration
  * @returns The deps
  */
 function makeDeps(
@@ -58,33 +69,41 @@ function makeDeps(
   open: jest.Mock,
   grantedCommands: GrantableCommand[] = [],
   unanswered: jest.Mock = jest.fn(),
+  discord: GuildDiscordConfig = FULL_CONFIG,
 ): CommandDeps {
   return {
+    audit: { record: jest.fn().mockResolvedValue(undefined) },
     actors: {
       resolve: jest.fn().mockResolvedValue({
         actor: { sub: '111', role, type: TOKEN_TYPE.access, grantedCommands },
-        character: { id: 'meo-beo-k7ma3x', name: 'Mèo Béo', discordId: '111' },
+        guildId: GUILD,
+        character: {
+          id: 'meo-beo-k7ma3x',
+          name: 'Mèo Béo',
+          discordId: '111',
+          guildId: GUILD,
+        },
       }),
     },
     classSurveys: { open, unanswered },
     clock: { now: () => NOW },
-    links: {
-      webOrigin: 'https://mmgh-nth.vercel.app',
-      guildRoleId: '999888777',
-    },
+    channels: channelsOver(discord).channels,
+    links: { webOrigin: 'https://mmgh-nth.vercel.app' },
   } as unknown as CommandDeps;
 }
 
 /** What `ClassSurveyService.open` returns for the survey the command just asked for. */
 function openStub(): jest.Mock {
-  return jest.fn().mockImplementation((title: string, closesAt: Date) =>
-    Promise.resolve({
-      id: SURVEY_ID,
-      title,
-      closesAt: closesAt.toISOString(),
-      isOpen: true,
-    }),
-  );
+  return jest
+    .fn()
+    .mockImplementation((_guildId: string, title: string, closesAt: Date) =>
+      Promise.resolve({
+        id: SURVEY_ID,
+        title,
+        closesAt: closesAt.toISOString(),
+        isOpen: true,
+      }),
+    );
 }
 
 describe('/khao-sat-luu-phai definition', () => {
@@ -109,8 +128,8 @@ describe('/khao-sat-luu-phai mo', () => {
 
     expect(reply.type).toBe(INTERACTION_RESPONSE_TYPE.channelMessageWithSource);
     expect(reply.data.flags).toBeUndefined();
-    expect(reply.data.content).toBe('<@&999888777>');
-    expect(reply.data.allowed_mentions).toEqual({ roles: ['999888777'] });
+    expect(reply.data.content).toBe(`<@&${GUILD_ROLE_ID}>`);
+    expect(reply.data.allowed_mentions).toEqual({ roles: [GUILD_ROLE_ID] });
 
     const embed = reply.data.embeds?.[0];
     expect(embed?.title).toContain('Update 06/11');
@@ -138,10 +157,29 @@ describe('/khao-sat-luu-phai mo', () => {
       makeDeps(GuildRole.ADMIN, open),
     );
 
-    const [[, closesAt]] = open.mock.calls as [[string, Date]];
+    const [[guildId, , closesAt]] = open.mock.calls as [[string, string, Date]];
+    expect(guildId).toBe(GUILD);
     expect(closesAt.toISOString()).toBe(
       new Date(vn('2026-11-06T23:59').getTime() + 59_999).toISOString(),
     );
+  });
+
+  it('bang chưa nối Discord: từ chối nêu tên bang, không mở đợt', async () => {
+    const open = openStub();
+
+    await expect(
+      khaoSatLuuPhaiCommand.execute(
+        invocation('06/11'),
+        makeDeps(
+          GuildRole.ADMIN,
+          open,
+          [],
+          jest.fn(),
+          guildDiscordConfig({}, null),
+        ),
+      ),
+    ).rejects.toThrow('Mèo Mập Giang Hồ chưa nối Discord');
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('Quản lý được cấp lệnh mở được đợt', async () => {
@@ -152,7 +190,7 @@ describe('/khao-sat-luu-phai mo', () => {
       makeDeps(GuildRole.MANAGER, open, [GrantableCommand.KHAO_SAT_LUU_PHAI]),
     );
 
-    expect(reply.data.content).toBe('<@&999888777>');
+    expect(reply.data.content).toBe(`<@&${GUILD_ROLE_ID}>`);
   });
 
   it('không có quyền thì bị từ chối riêng và không mở đợt', async () => {
@@ -264,10 +302,13 @@ describe('/khao-sat-luu-phai nhac', () => {
   });
 
   it('mọi người đã điền thì báo vậy và không ping ai', async () => {
+    const unanswered = unansweredStub([]);
     const reply = await khaoSatLuuPhaiCommand.execute(
       REMIND,
-      makeDeps(GuildRole.ADMIN, jest.fn(), [], unansweredStub([])),
+      makeDeps(GuildRole.ADMIN, jest.fn(), [], unanswered),
     );
+
+    expect(unanswered).toHaveBeenCalledWith(GUILD);
 
     expect(reply.data.flags).toBe(MESSAGE_FLAG.ephemeral);
     expect(reply.data.content).toContain('Mọi người đã điền');

@@ -123,6 +123,36 @@ jobs:
       - uses: ./.github/actions/setup-workspace
       - run: pnpm --filter api test
 
+  # Guild isolation: an actor of one Guild must never reach another Guild's rows. Mocked-Prisma specs
+  # only see the condition a service sends, so this suite runs the real queries on a real PostgreSQL.
+  # The service container is a plain Postgres; the suite creates the `anon`/`authenticated` roles the
+  # migrations grant against and applies every migration itself. The database name ends in `_test`,
+  # which the suite's guard requires.
+  isolation-test:
+    name: Guild isolation test
+    needs: [changes]
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/guild_manager_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm --filter api test:isolation
+
   frontend-test:
     name: Frontend test
     needs: [changes]
@@ -245,13 +275,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-workspace
       - name: Build web
-        # Placeholder values for the build alone: `next build` throws when NEXT_PUBLIC_API_URL or
-        # either NEXT_PUBLIC_DISCORD_* id is missing in production, and AUTH_SECRET must be at
-        # least 32 characters. None of them touches real infrastructure.
+        # Placeholder values for the build alone: `next build` throws when NEXT_PUBLIC_API_URL is
+        # missing in production, and AUTH_SECRET must be at least 32 characters. Neither touches
+        # real infrastructure.
         env:
           NEXT_PUBLIC_API_URL: http://localhost:3001/api
-          NEXT_PUBLIC_DISCORD_GUILD_ROLE_ID: '0'
-          NEXT_PUBLIC_DISCORD_BAO_BAN_CHANNEL_ID: '0'
           AUTH_SECRET: ci-placeholder-secret-0123456789abcdef
         run: pnpm --filter web build
 
@@ -265,7 +293,7 @@ jobs:
   # safe.
   migrate:
     name: Migrate production database
-    needs: [changes, backend-test, frontend-test, quality-api, quality-web, build-api, build-web]
+    needs: [changes, backend-test, isolation-test, frontend-test, quality-api, quality-web, build-api, build-web]
     if: >-
       always()
       && !contains(needs.*.result, 'failure')
@@ -330,7 +358,7 @@ jobs:
     environment:
       name: production-api
       url: https://guild-manager-api.vercel.app
-    needs: [changes, backend-test, frontend-test, quality-api, quality-web, build-api, build-web, migrate]
+    needs: [changes, backend-test, isolation-test, frontend-test, quality-api, quality-web, build-api, build-web, migrate]
     if: >-
       always()
       && !contains(needs.*.result, 'failure')
@@ -354,7 +382,7 @@ jobs:
     environment:
       name: production-web
       url: https://mmgh-nth.vercel.app
-    needs: [changes, backend-test, frontend-test, quality-api, quality-web, build-api, build-web, migrate, deploy-api]
+    needs: [changes, backend-test, isolation-test, frontend-test, quality-api, quality-web, build-api, build-web, migrate, deploy-api]
     if: >-
       always()
       && !contains(needs.*.result, 'failure')
@@ -376,7 +404,7 @@ jobs:
   # closes it, because by then `changes` has redeployed whatever was behind.
   deploy-alert:
     name: Alert on a failed deploy
-    needs: [changes, backend-test, frontend-test, quality-api, quality-web, build-api, build-web, migrate, deploy-api, deploy-web]
+    needs: [changes, backend-test, isolation-test, frontend-test, quality-api, quality-web, build-api, build-web, migrate, deploy-api, deploy-web]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -448,7 +476,7 @@ jobs:
   # diagnose.
   triage:
     name: Triage
-    needs: [backend-test, frontend-test, quality-api, quality-web, sonarqube, build-api, build-web]
+    needs: [backend-test, isolation-test, frontend-test, quality-api, quality-web, sonarqube, build-api, build-web]
     if: failure()
     runs-on: ubuntu-latest
     continue-on-error: true

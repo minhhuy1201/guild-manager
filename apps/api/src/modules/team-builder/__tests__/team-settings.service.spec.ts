@@ -8,6 +8,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { TeamBuilderService } from '../team-builder.service';
 
 const NOW = new Date('2026-07-22T12:00:00+07:00');
+const GUILD = 'lon-ton';
 
 /** The transaction client `saveTeamSettings` writes through. */
 interface TeamNameTx {
@@ -50,7 +51,9 @@ describe('TeamBuilderService — cài đặt đội', () => {
       },
       teamNameVersion: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 1, version: 5 }),
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue({ guildId: GUILD, version: 5 }),
       },
     };
 
@@ -59,7 +62,9 @@ describe('TeamBuilderService — cài đặt đội', () => {
       teamColorChoice: { findMany: jest.fn().mockResolvedValue([]) },
       teamIconChoice: { findMany: jest.fn().mockResolvedValue([]) },
       teamNameVersion: {
-        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 1, version: 5 }),
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue({ guildId: GUILD, version: 5 }),
       },
       $transaction: jest.fn((run: (client: TeamNameTx) => Promise<unknown>) =>
         run(tx),
@@ -84,18 +89,18 @@ describe('TeamBuilderService — cài đặt đội', () => {
   describe('getTeamSettings', () => {
     it('trả về map số đội → tên, màu và biểu tượng', async () => {
       prisma.teamName.findMany.mockResolvedValue([
-        { team: 1, name: 'Thủ nhà' },
-        { team: 7, name: 'Dự bị' },
+        { guildId: GUILD, team: 1, name: 'Thủ nhà' },
+        { guildId: GUILD, team: 7, name: 'Dự bị' },
       ]);
       prisma.teamColorChoice.findMany.mockResolvedValue([
-        { team: 1, color: 'RED' },
-        { team: 4, color: 'SKY' },
+        { guildId: GUILD, team: 1, color: 'RED' },
+        { guildId: GUILD, team: 4, color: 'SKY' },
       ]);
       prisma.teamIconChoice.findMany.mockResolvedValue([
-        { team: 4, icon: 'SWORDS' },
+        { guildId: GUILD, team: 4, icon: 'SWORDS' },
       ]);
 
-      await expect(service.getTeamSettings()).resolves.toEqual({
+      await expect(service.getTeamSettings(GUILD)).resolves.toEqual({
         names: { '1': 'Thủ nhà', '7': 'Dự bị' },
         colors: { '1': 'RED', '4': 'SKY' },
         icons: { '4': 'SWORDS' },
@@ -103,8 +108,20 @@ describe('TeamBuilderService — cài đặt đội', () => {
       });
     });
 
+    it('chỉ đọc tên, màu, biểu tượng và version của bang đang chọn', async () => {
+      await service.getTeamSettings(GUILD);
+
+      const inGuild = { where: { guildId: GUILD }, orderBy: { team: 'asc' } };
+      expect(prisma.teamNameVersion.findUniqueOrThrow).toHaveBeenCalledWith({
+        where: { guildId: GUILD },
+      });
+      expect(prisma.teamName.findMany).toHaveBeenCalledWith(inGuild);
+      expect(prisma.teamColorChoice.findMany).toHaveBeenCalledWith(inGuild);
+      expect(prisma.teamIconChoice.findMany).toHaveBeenCalledWith(inGuild);
+    });
+
     it('chưa đội nào có tên hay màu thì trả về map rỗng', async () => {
-      await expect(service.getTeamSettings()).resolves.toEqual({
+      await expect(service.getTeamSettings(GUILD)).resolves.toEqual({
         names: {},
         colors: {},
         icons: {},
@@ -117,7 +134,7 @@ describe('TeamBuilderService — cài đặt đội', () => {
         new Error('No record found'),
       );
 
-      await expect(service.getTeamSettings()).rejects.toThrow(
+      await expect(service.getTeamSettings(GUILD)).rejects.toThrow(
         'No record found',
       );
     });
@@ -126,11 +143,11 @@ describe('TeamBuilderService — cài đặt đội', () => {
   describe('getTeamColors', () => {
     it('chỉ đọc bảng màu, không đụng tên, biểu tượng hay version', async () => {
       prisma.teamColorChoice.findMany.mockResolvedValue([
-        { team: 1, color: 'RED' },
-        { team: 4, color: 'SKY' },
+        { guildId: GUILD, team: 1, color: 'RED' },
+        { guildId: GUILD, team: 4, color: 'SKY' },
       ]);
 
-      await expect(service.getTeamColors()).resolves.toEqual({
+      await expect(service.getTeamColors(GUILD)).resolves.toEqual({
         '1': 'RED',
         '4': 'SKY',
       });
@@ -140,13 +157,13 @@ describe('TeamBuilderService — cài đặt đội', () => {
     });
 
     it('chưa đội nào chọn màu thì trả về map rỗng', async () => {
-      await expect(service.getTeamColors()).resolves.toEqual({});
+      await expect(service.getTeamColors(GUILD)).resolves.toEqual({});
     });
   });
 
   describe('saveTeamSettings', () => {
     it('xoá sạch rồi tạo lại, cả ba bảng trong một transaction', async () => {
-      await service.saveTeamSettings({
+      await service.saveTeamSettings(GUILD, {
         names: { '3': 'Thủ nhà' },
         colors: {},
         icons: {},
@@ -154,14 +171,16 @@ describe('TeamBuilderService — cài đặt đội', () => {
       });
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-      expect(tx.teamName.deleteMany).toHaveBeenCalledWith({});
+      expect(tx.teamName.deleteMany).toHaveBeenCalledWith({
+        where: { guildId: GUILD },
+      });
       expect(tx.teamName.createMany).toHaveBeenCalledWith({
-        data: [{ team: 3, name: 'Thủ nhà' }],
+        data: [{ guildId: GUILD, team: 3, name: 'Thủ nhà' }],
       });
     });
 
     it('ghi màu vào bảng màu, cùng transaction với tên', async () => {
-      await service.saveTeamSettings({
+      await service.saveTeamSettings(GUILD, {
         names: {},
         colors: { '3': TeamColor.RED, '5': TeamColor.SKY },
         icons: {},
@@ -169,17 +188,19 @@ describe('TeamBuilderService — cài đặt đội', () => {
       });
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-      expect(tx.teamColorChoice.deleteMany).toHaveBeenCalledWith({});
+      expect(tx.teamColorChoice.deleteMany).toHaveBeenCalledWith({
+        where: { guildId: GUILD },
+      });
       expect(tx.teamColorChoice.createMany).toHaveBeenCalledWith({
         data: [
-          { team: 3, color: 'RED' },
-          { team: 5, color: 'SKY' },
+          { guildId: GUILD, team: 3, color: 'RED' },
+          { guildId: GUILD, team: 5, color: 'SKY' },
         ],
       });
     });
 
     it('ghi biểu tượng vào bảng biểu tượng, cùng transaction với tên và màu', async () => {
-      await service.saveTeamSettings({
+      await service.saveTeamSettings(GUILD, {
         names: {},
         colors: {},
         icons: { '3': TeamIcon.CASTLE, '5': TeamIcon.BOT_LANE },
@@ -187,18 +208,20 @@ describe('TeamBuilderService — cài đặt đội', () => {
       });
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-      expect(tx.teamIconChoice.deleteMany).toHaveBeenCalledWith({});
+      expect(tx.teamIconChoice.deleteMany).toHaveBeenCalledWith({
+        where: { guildId: GUILD },
+      });
       expect(tx.teamIconChoice.createMany).toHaveBeenCalledWith({
         data: [
-          { team: 3, icon: 'CASTLE' },
-          { team: 5, icon: 'BOT_LANE' },
+          { guildId: GUILD, team: 3, icon: 'CASTLE' },
+          { guildId: GUILD, team: 5, icon: 'BOT_LANE' },
         ],
       });
     });
 
     it('đội có biểu tượng mà không có tên hay màu vẫn lưu được, trả về đủ ba map', async () => {
       await expect(
-        service.saveTeamSettings({
+        service.saveTeamSettings(GUILD, {
           names: { '1': 'Thủ nhà' },
           colors: { '2': TeamColor.ORANGE },
           icons: { '4': TeamIcon.TRUCK },
@@ -211,24 +234,26 @@ describe('TeamBuilderService — cài đặt đội', () => {
         version: 6,
       });
       expect(tx.teamIconChoice.createMany).toHaveBeenCalledWith({
-        data: [{ team: 4, icon: 'TRUCK' }],
+        data: [{ guildId: GUILD, team: 4, icon: 'TRUCK' }],
       });
     });
 
     it('đội không có biểu tượng thì không có dòng và không có key', async () => {
-      await service.saveTeamSettings({
+      await service.saveTeamSettings(GUILD, {
         names: { '1': 'Thủ nhà' },
         colors: {},
         icons: {},
         version: 5,
       });
 
-      expect(tx.teamIconChoice.deleteMany).toHaveBeenCalledWith({});
+      expect(tx.teamIconChoice.deleteMany).toHaveBeenCalledWith({
+        where: { guildId: GUILD },
+      });
       expect(tx.teamIconChoice.createMany).not.toHaveBeenCalled();
     });
 
     it('một lần tăng version cho cả ba bảng', async () => {
-      await service.saveTeamSettings({
+      await service.saveTeamSettings(GUILD, {
         names: { '1': 'A' },
         colors: { '1': TeamColor.RED },
         icons: { '1': TeamIcon.EYE },
@@ -239,7 +264,7 @@ describe('TeamBuilderService — cài đặt đội', () => {
     });
 
     it('đội có màu mà không có tên vẫn lưu được', async () => {
-      await service.saveTeamSettings({
+      await service.saveTeamSettings(GUILD, {
         names: { '1': 'Thủ nhà' },
         colors: { '2': TeamColor.ORANGE },
         icons: {},
@@ -247,16 +272,16 @@ describe('TeamBuilderService — cài đặt đội', () => {
       });
 
       expect(tx.teamName.createMany).toHaveBeenCalledWith({
-        data: [{ team: 1, name: 'Thủ nhà' }],
+        data: [{ guildId: GUILD, team: 1, name: 'Thủ nhà' }],
       });
       expect(tx.teamColorChoice.createMany).toHaveBeenCalledWith({
-        data: [{ team: 2, color: 'ORANGE' }],
+        data: [{ guildId: GUILD, team: 2, color: 'ORANGE' }],
       });
     });
 
     it('đội không có màu thì không có dòng màu và không có key', async () => {
       await expect(
-        service.saveTeamSettings({
+        service.saveTeamSettings(GUILD, {
           names: { '1': 'Thủ nhà' },
           colors: {},
           icons: {},
@@ -268,25 +293,29 @@ describe('TeamBuilderService — cài đặt đội', () => {
         icons: {},
         version: 6,
       });
-      expect(tx.teamColorChoice.deleteMany).toHaveBeenCalledWith({});
+      expect(tx.teamColorChoice.deleteMany).toHaveBeenCalledWith({
+        where: { guildId: GUILD },
+      });
       expect(tx.teamColorChoice.createMany).not.toHaveBeenCalled();
     });
 
     it('map rỗng vẫn xoá sạch nhưng không gọi createMany', async () => {
-      await service.saveTeamSettings({
+      await service.saveTeamSettings(GUILD, {
         names: {},
         colors: {},
         icons: {},
         version: 5,
       });
 
-      expect(tx.teamName.deleteMany).toHaveBeenCalledWith({});
+      expect(tx.teamName.deleteMany).toHaveBeenCalledWith({
+        where: { guildId: GUILD },
+      });
       expect(tx.teamName.createMany).not.toHaveBeenCalled();
     });
 
     it('trả về đúng map vừa ghi', async () => {
       await expect(
-        service.saveTeamSettings({
+        service.saveTeamSettings(GUILD, {
           names: { '2': 'Xung kích' },
           colors: { '2': TeamColor.PURPLE },
           icons: {},
@@ -301,7 +330,7 @@ describe('TeamBuilderService — cài đặt đội', () => {
     });
 
     it('đúng version: tăng 1 rồi mới xoá-dựng lại', async () => {
-      await service.saveTeamSettings({
+      await service.saveTeamSettings(GUILD, {
         names: { '3': 'Thủ nhà' },
         colors: {},
         icons: {},
@@ -309,7 +338,7 @@ describe('TeamBuilderService — cài đặt đội', () => {
       });
 
       expect(tx.teamNameVersion.updateMany).toHaveBeenCalledWith({
-        where: { id: 1, version: 5 },
+        where: { guildId: GUILD, version: 5 },
         data: { version: { increment: 1 } },
       });
       expect(
@@ -324,7 +353,7 @@ describe('TeamBuilderService — cài đặt đội', () => {
       );
 
       await expect(
-        service.saveTeamSettings({
+        service.saveTeamSettings(GUILD, {
           names: {},
           colors: {},
           icons: {},
@@ -338,7 +367,7 @@ describe('TeamBuilderService — cài đặt đội', () => {
       tx.teamNameVersion.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
-        service.saveTeamSettings({
+        service.saveTeamSettings(GUILD, {
           names: { '3': 'Thủ nhà' },
           colors: { '3': TeamColor.RED },
           icons: { '3': TeamIcon.EYE },
@@ -353,7 +382,7 @@ describe('TeamBuilderService — cài đặt đội', () => {
     });
 
     it('không kiểm tra khoá trận: tên đội không thuộc ngày đánh nào', async () => {
-      await service.saveTeamSettings({
+      await service.saveTeamSettings(GUILD, {
         names: { '1': 'Thủ nhà' },
         colors: {},
         icons: {},

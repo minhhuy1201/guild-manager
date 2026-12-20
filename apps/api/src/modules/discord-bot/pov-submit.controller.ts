@@ -7,9 +7,15 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { PovSubmitOutcome } from '@guild/shared/schemas';
+import type { GuildId, PovSubmitOutcome } from '@guild/shared/schemas';
 
-import { CurrentMember, JwtAuthGuard, MemberGuard } from '../../common';
+import {
+  AuditSelfService,
+  CurrentGuild,
+  CurrentMember,
+  JwtAuthGuard,
+  MemberGuard,
+} from '../../common';
 import { SubmitPovDto } from './dto/submit-pov.dto';
 import { PovAnnouncerService } from './pov-announcer.service';
 
@@ -27,17 +33,20 @@ export class PovSubmitController {
 
   /**
    * Submit a POV and post it to the POV channel.
+   * @param guildId - The active Guild
    * @param member - The submitter
    * @param body - Match and link
    * @returns The saved POV, with whether the Discord post went out
    */
   @Post()
+  @AuditSelfService()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Nộp POV và đăng lên kênh Discord' })
   submit(
+    @CurrentGuild() guildId: GuildId,
     @CurrentMember() member: CurrentMember,
     @Body() body: SubmitPovDto,
   ): Promise<PovSubmitOutcome> {
-    return this.announcer.submitAndPost(member, body);
+    return this.announcer.submitAndPost(guildId, member, body);
   }
 }

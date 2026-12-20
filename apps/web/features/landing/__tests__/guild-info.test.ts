@@ -1,29 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { GUILD_LEADERS, GUILD_PILLARS, JOIN_STEPS } from "../lib/guild-info";
+import {
+  FEDERATION_GUILDS,
+  GUILD_PILLARS,
+  JOIN_STEPS,
+} from "../lib/guild-info";
 
 describe("guild-info", () => {
-  it("ban chỉ huy đủ bốn người theo đúng thứ tự", () => {
-    expect(GUILD_LEADERS.map((leader) => [leader.name, leader.role])).toEqual([
-      ["LightAries", "Bang chủ"],
-      ["Leonie", "Leader"],
-      ["huy", "Quản lý"],
-      ["spygutie", "Quản lý"],
+  it("hai bang theo đúng thứ tự", () => {
+    expect(FEDERATION_GUILDS.map((guild) => guild.name)).toEqual([
+      "Mèo Mập Giang Hồ",
+      "Mèo Mập Lon Ton",
     ]);
   });
 
-  it("mỗi người có chỗ ảnh dưới /img/members và chữ viết tắt", () => {
-    for (const leader of GUILD_LEADERS) {
-      expect(leader.avatarSrc).toMatch(/^\/img\/members\/[a-z]+\.png$/);
-      expect(leader.initials.length).toBeGreaterThan(0);
-    }
-  });
-
-  it("bang chủ chỉ hiện tên, ba người còn lại có mô tả", () => {
-    const [master, ...officers] = GUILD_LEADERS;
-    expect(master.duty).toBeUndefined();
-    for (const officer of officers) {
-      expect(officer.duty?.length).toBeGreaterThan(0);
+  it("mỗi bang có mô tả", () => {
+    for (const guild of FEDERATION_GUILDS) {
+      expect(guild.body.length).toBeGreaterThan(0);
     }
   });
 

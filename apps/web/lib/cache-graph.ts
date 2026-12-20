@@ -3,6 +3,7 @@ import type { QueryKey } from "@tanstack/react-query";
 import { attendanceKeys } from "@/features/attendance/api/attendance-keys";
 import { classSurveyKeys } from "@/features/class-survey/api/class-survey-keys";
 import { catRaceKeys } from "@/features/cat-race/api/cat-race-keys";
+import { guildKeys } from "@/features/guilds/api/guilds-keys";
 import { povKeys } from "@/features/pov/api/pov-keys";
 import { memberKeys } from "@/features/members/api/members-keys";
 import { settingsKeys } from "@/features/settings/api/battle-sessions-keys";
@@ -26,6 +27,7 @@ export const CACHE_TOPICS = [
   "cat-race",
   "class-survey",
   "pov",
+  "guild-discord",
 ] as const;
 
 /** A kind of data a write can make stale. */
@@ -115,4 +117,9 @@ export const CACHE_DEPENDENTS: Record<CacheTopic, () => QueryKey[]> = {
   "class-survey": () => [classSurveyKeys.all],
   /** A submission changes the day's list and its POV counts; nothing else reads POVs. */
   pov: () => [povKeys.all],
+  /**
+   * A Guild's role, channels or the class roles: only the "Bang hội" tab reads them. The server's
+   * own lists are Discord's and are not refetched.
+   */
+  "guild-discord": () => [guildKeys.discord(), guildKeys.classRoles()],
 };

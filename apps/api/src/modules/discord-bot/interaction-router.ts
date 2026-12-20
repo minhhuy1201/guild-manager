@@ -1,11 +1,12 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Capability } from '@guild/shared/enums';
+import { AuditResult, Capability } from '@guild/shared/enums';
 import { can } from '@guild/shared/lib';
 import { waitUntil } from '@vercel/functions';
 
 import { assertNever, Clock } from '../../common';
 import type { Env } from '../../config';
+import { AuditService } from '../audit/audit.public';
 import {
   AttendanceService,
   AutoAttendService,
@@ -16,6 +17,8 @@ import { CharactersService } from '../characters/characters.public';
 import { ClassSurveyService } from '../class-survey/class-survey.public';
 import { PovService } from '../pov/pov.public';
 import { ActorResolver } from './actor-resolver';
+import { actingGuildOf } from './acting-guild';
+import { botEntry, TEAM_NOTICE_RETRY_ACTION } from './bot-audit';
 import {
   buildOwnBoard,
   handleAttendanceButton,
@@ -140,6 +143,7 @@ export class InteractionRouter {
     private readonly teamNotices: TeamNoticeService,
     private readonly povs: PovService,
     private readonly povAnnouncer: PovAnnouncerService,
+    private readonly audit: AuditService,
   ) {}
 
   private readonly logger = new Logger(InteractionRouter.name);
@@ -402,21 +406,54 @@ export class InteractionRouter {
     const resolved = await this.actors.resolve(callerDiscordId(interaction));
 
     if (!resolved) return ephemeralText(NOT_LINKED);
-    if (!can(resolved.actor, Capability.TEAM_BUILDER)) {
+
+    const isAllowed = can(resolved.actor, Capability.TEAM_BUILDER);
+
+    if (!isAllowed) {
+      await this.audit.record(
+        botEntry(
+          resolved,
+          callerDiscordId(interaction),
+          TEAM_NOTICE_RETRY_ACTION,
+          AuditResult.DENIED,
+          { sessionId: retry.sessionId, matchIndexes: retry.matchIndexes },
+          retry.characterId,
+        ),
+      );
+
       return ephemeralText(NOT_TEAM_BUILDER);
     }
 
-    return deferredEphemeral(async () =>
-      teamNoticeRetryReply(
-        await this.teamNotices.notifyMembers(
-          retry.sessionId,
-          retry.matchIndexes.map((matchIndex) => ({
-            characterId: retry.characterId,
-            matchIndex,
-          })),
-        ),
-      ),
+    const guildId = await actingGuildOf(resolved, () =>
+      this.characters.findById(retry.characterId),
     );
+
+    return deferredEphemeral(async () => {
+      const report = await this.teamNotices.notifyMembers(
+        guildId,
+        retry.sessionId,
+        retry.matchIndexes.map((matchIndex) => ({
+          characterId: retry.characterId,
+          matchIndex,
+        })),
+      );
+
+      // Recorded only once the send is over: a press that threw, or reached nobody, is not a success.
+      if (report.totalCount > 0 && report.sentCount === report.totalCount) {
+        await this.audit.record(
+          botEntry(
+            { ...resolved, guildId },
+            callerDiscordId(interaction),
+            TEAM_NOTICE_RETRY_ACTION,
+            AuditResult.SUCCESS,
+            { sessionId: retry.sessionId, matchIndexes: retry.matchIndexes },
+            retry.characterId,
+          ),
+        );
+      }
+
+      return teamNoticeRetryReply(report);
+    });
   }
 
   /**
@@ -484,18 +521,6 @@ export class InteractionRouter {
       actors: this.actors,
       links: {
         webOrigin: this.config.get('WEB_ORIGIN', { infer: true }),
-        guildRoleId: this.config.get('DISCORD_GUILD_ROLE_ID', { infer: true }),
-        channelIds: {
-          bangChien: this.config.get('DISCORD_BANG_CHIEN_CHANNEL_ID', {
-            infer: true,
-          }),
-          nghichThuyHan: this.config.get('DISCORD_NGHICH_THUY_HAN_CHANNEL_ID', {
-            infer: true,
-          }),
-          khamAcc: this.config.get('DISCORD_KHAM_ACC_CHANNEL_ID', {
-            infer: true,
-          }),
-        },
       },
       channels: this.channels,
       reminders: this.reminders,
@@ -503,6 +528,7 @@ export class InteractionRouter {
       clock: this.clock,
       povs: this.povs,
       povAnnouncer: this.povAnnouncer,
+      audit: this.audit,
     };
   }
 }

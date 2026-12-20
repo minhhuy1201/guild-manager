@@ -7,18 +7,22 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 
+import { GUILD_HEADER } from '@guild/shared/schemas';
+
+import { resolveActiveGuild } from '../auth/active-guild';
 import { ActorLookup } from '../auth/actor-lookup';
+import { GuildDirectory } from '../auth/guild-directory';
 import { readBearerToken } from '../auth/read-bearer-token';
 import {
   TOKEN_TYPE,
+  type GuildScopedActor,
   type JwtPayload,
-  type RequestActor,
 } from '../constants/auth.constant';
 
 /** A request past this guard carries the user info. */
 export interface AuthenticatedRequest extends Request {
-  /** Payload of the verified access token, with a Manager's Grants */
-  user?: RequestActor;
+  /** Payload of the verified access token, with a Manager's Grants and the active Guild */
+  user?: GuildScopedActor;
 }
 
 /**
@@ -27,12 +31,15 @@ export interface AuthenticatedRequest extends Request {
  * Grants are read from the database on every request, whatever role the token carries, and replace
  * the token's role: a promotion, a demotion or a changed Grant bites at the next request instead of
  * at the token's expiry. It is one indexed lookup by Discord ID.
+ *
+ * It also settles the request's active Guild (`resolveActiveGuild`), read by `@CurrentGuild()`.
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly actors: ActorLookup,
+    private readonly guilds: GuildDirectory,
   ) {}
 
   /**
@@ -54,7 +61,15 @@ export class JwtAuthGuard implements CanActivate {
     // action; to a prober, telling the two apart is free information.
     if (!payload) throw new UnauthorizedException('Bạn cần đăng nhập.');
 
-    request.user = { ...payload, ...(await this.actors.current(payload.sub)) };
+    const actor = await this.actors.current(payload.sub);
+    const guildId = resolveActiveGuild(
+      actor,
+      // Node joins a repeated custom header into one string; `toString` covers the typed array case.
+      request.headers[GUILD_HEADER]?.toString(),
+      await this.guilds.ids(),
+    );
+
+    request.user = { ...payload, ...actor, guildId };
     return true;
   }
 }

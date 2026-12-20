@@ -10,6 +10,9 @@ import type {
   CustomIdButton,
 } from '../commands/command.types';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 /**
  * Narrow one action row to the buttons that carry a `custom_id`.
  *
@@ -99,10 +102,10 @@ describe('buildAttendanceBoard', () => {
       attendance: { getRecordsForSessions },
     } as never as CommandDeps;
 
-    await buildAttendanceBoard(TARGET, actorOf(GuildRole.MEMBER), deps);
+    await buildAttendanceBoard(TARGET, actorOf(GuildRole.MEMBER), GUILD, deps);
 
     expect(listByWeek).toHaveBeenCalledTimes(1);
-    expect(getRecordsForSessions).toHaveBeenCalledWith(['a', 'b']);
+    expect(getRecordsForSessions).toHaveBeenCalledWith(GUILD, ['a', 'b']);
   });
 
   it('liệt kê mọi ngày đánh kèm trạng thái', async () => {
@@ -119,6 +122,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.MEMBER),
+      GUILD,
       deps,
     );
 
@@ -138,6 +142,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.MEMBER),
+      GUILD,
       deps,
     );
 
@@ -153,6 +158,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.MEMBER),
+      GUILD,
       deps,
     );
 
@@ -171,6 +177,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.ADMIN),
+      GUILD,
       deps,
     );
 
@@ -186,6 +193,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.MEMBER),
+      GUILD,
       deps,
     );
 
@@ -205,6 +213,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.MEMBER),
+      GUILD,
       deps,
     );
 
@@ -225,6 +234,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.MEMBER),
+      GUILD,
       deps,
     );
 
@@ -247,6 +257,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.MEMBER),
+      GUILD,
       deps,
     );
 
@@ -271,6 +282,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.MEMBER),
+      GUILD,
       deps,
     );
 
@@ -285,6 +297,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       { ...TARGET, discordId: '999' },
       actorOf(GuildRole.ADMIN),
+      GUILD,
       deps,
     );
 
@@ -303,6 +316,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.MEMBER),
+      GUILD,
       deps,
     );
 
@@ -320,6 +334,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.MEMBER),
+      GUILD,
       deps,
     );
 
@@ -332,6 +347,7 @@ describe('buildAttendanceBoard', () => {
     const board = await buildAttendanceBoard(
       TARGET,
       actorOf(GuildRole.MEMBER),
+      GUILD,
       deps,
     );
 

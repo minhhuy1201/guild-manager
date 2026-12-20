@@ -5,6 +5,7 @@ import {
   withPressNote,
 } from '../attendance-board';
 import { COMMAND_OPTION_TYPE } from '../discord.constants';
+import { guildOptionDefinition } from '../guild-option';
 import { commandOptionValue } from '../interaction.schema';
 import { ephemeralText, publicMessage } from '../reply';
 import { requireCommand } from '../require-command';
@@ -12,6 +13,10 @@ import type { CommandReply, SlashCommand } from './command.types';
 
 /** Name of the option, used both when registering and when reading the invocation. */
 const TARGET_OPTION = 'nguoi';
+
+/** Shown when the person belongs to a different Guild than the one acting. */
+const OTHER_GUILD =
+  'Người này thuộc bang khác. Admin chọn bang của họ ở option "bang".';
 
 /**
  * Attendance on behalf of somebody else — an Admin, or a Manager granted this command.
@@ -32,6 +37,7 @@ export const diemDanhHoCommand: SlashCommand = {
         type: COMMAND_OPTION_TYPE.user,
         required: true,
       },
+      guildOptionDefinition,
     ],
   },
 
@@ -58,6 +64,11 @@ export const diemDanhHoCommand: SlashCommand = {
       return ephemeralText(`<@${targetDiscordId}> chưa được gán nhân vật nào.`);
     }
 
+    // Refuse now rather than show a board whose every button the service would answer as missing.
+    if (row.guildId !== check.caller.guildId) {
+      return ephemeralText(OTHER_GUILD);
+    }
+
     const board = await buildAttendanceBoard(
       {
         characterId: row.id,
@@ -69,6 +80,7 @@ export const diemDanhHoCommand: SlashCommand = {
         check.caller.character?.id,
         row.id,
       ),
+      check.caller.guildId,
       deps,
     );
 

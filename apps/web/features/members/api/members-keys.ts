@@ -5,4 +5,5 @@
 export const memberKeys = {
   all: ["members"] as const,
   list: () => [...memberKeys.all, "list"] as const,
+  classSync: () => [...memberKeys.all, "class-sync"] as const,
 };

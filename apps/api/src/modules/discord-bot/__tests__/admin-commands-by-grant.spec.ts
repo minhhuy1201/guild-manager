@@ -67,6 +67,7 @@ function invocationOf(command: SlashCommand<CommandResult>) {
  */
 function depsFor(resolved: unknown): CommandDeps {
   return {
+    audit: { record: jest.fn().mockResolvedValue(undefined) },
     actors: { resolve: jest.fn().mockResolvedValue(resolved) },
   } as unknown as CommandDeps;
 }

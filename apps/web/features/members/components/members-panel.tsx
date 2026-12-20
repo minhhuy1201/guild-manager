@@ -8,13 +8,15 @@ import type { GuildMember } from "@guild/shared/schemas";
 import { CreateButton } from "@/components/shared/action-buttons";
 import { DataTable } from "@/components/shared/data-table";
 import { RosterFilterBar } from "@/components/shared/roster-filter-bar";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { TableHead, TableRow } from "@/components/ui/table";
 import { useTablePagination } from "@/hooks/use-table-pagination";
 import { combineQueries } from "@/lib/query-group";
 import { matchesRosterFilter, type RosterFilter } from "@/lib/roster-filter";
 import { useMembers } from "../hooks/use-members";
 import { useSession } from "@/features/auth";
-import { isLastAdmin } from "../lib/last-admin";
+import { isUnlinked } from "../lib/unlinked";
 import { cn } from "@/lib/utils";
 import { ACTIONS_COLUMN, DISCORD_COLUMN, MEMBER_COLUMN_CLASSES } from "../lib/columns";
 import { memberAccess } from "../lib/member-access";
@@ -41,17 +43,22 @@ export function MembersPanel() {
   const [formOpen, setFormOpen] = useState(false);
   const [deleting, setDeleting] = useState<GuildMember | null>(null);
 
+  const [unlinkedOnly, setUnlinkedOnly] = useState(false);
+
   const normalized = filter.search.trim().toLowerCase();
   const allMembers = membersQuery.data ?? [];
-  const isFiltering = normalized.length > 0 || filter.guildClasses.length > 0;
-  const members = allMembers.filter((member) =>
-    matchesRosterFilter(member, filter),
+  const isFiltering =
+    normalized.length > 0 || filter.guildClasses.length > 0 || unlinkedOnly;
+  const members = allMembers.filter(
+    (member) =>
+      matchesRosterFilter(member, filter) &&
+      (!unlinkedOnly || isUnlinked(member)),
   );
 
   const pagination = useTablePagination({
     items: members,
     // Stringified for comparison by value: a new class array always differs by reference.
-    resetKey: `${normalized}|${filter.guildClasses.join(",")}`,
+    resetKey: `${normalized}|${filter.guildClasses.join(",")}|${unlinkedOnly}`,
   });
 
   const state = combineQueries(
@@ -62,12 +69,24 @@ export function MembersPanel() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <RosterFilterBar
-          layout="inline"
-          idPrefix="members"
-          value={filter}
-          onChange={setFilter}
-        />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <RosterFilterBar
+            layout="inline"
+            idPrefix="members"
+            value={filter}
+            onChange={setFilter}
+          />
+          {/* A pre-created row nobody has signed into, or the duplicate a player left by signing in
+              before the row was linked: the ones an Admin or Guild Leader has to clean up. */}
+          <div className="flex min-h-10 items-center gap-2.5">
+            <Checkbox
+              id="members-unlinked"
+              checked={unlinkedOnly}
+              onCheckedChange={(checked) => setUnlinkedOnly(checked === true)}
+            />
+            <Label htmlFor="members-unlinked">Chưa liên kết Discord</Label>
+          </div>
+        </div>
         <CreateButton
           label="Thêm thành viên"
           icon={<UserPlus className="size-4" />}
@@ -104,9 +123,6 @@ export function MembersPanel() {
           <MemberRow
             key={member.id}
             member={member}
-            // Read from the unfiltered list: a class filter hiding the other admin must not make
-            // this one look like the last.
-            isLastAdmin={isLastAdmin(allMembers, member)}
             access={memberAccess(session?.role, member)}
             onEdit={(target) => {
               setEditing(target);

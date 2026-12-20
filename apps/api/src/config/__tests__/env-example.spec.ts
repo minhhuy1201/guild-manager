@@ -16,8 +16,6 @@ const REPO_ROOT = join(API_ROOT, '..', '..');
 const ENV_EXAMPLE_ONLY = [
   // Read by the Prisma CLI only (`migrate:prod`, `db:seed`); the runtime must never touch it.
   'DIRECT_DATABASE_URL',
-  // Read by `discord:register` only, a script run by hand, never by the running app.
-  'DISCORD_GUILD_ID',
 ];
 
 /** Docs whose §3 table must have a row for every key the schema reads. */

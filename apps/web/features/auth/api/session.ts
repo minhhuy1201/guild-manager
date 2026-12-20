@@ -2,13 +2,15 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import type { GuildRole } from "@guild/shared/enums";
-import type { AuthTokens } from "@guild/shared/schemas";
+import { GUILD_HEADER, type AuthTokens } from "@guild/shared/schemas";
 
 import { ApiError } from "@/lib/api-client";
 
 import {
   ACCESS_TOKEN_COOKIE,
   ACCESS_TOKEN_MAX_AGE,
+  ACTIVE_GUILD_COOKIE,
+  ACTIVE_GUILD_MAX_AGE,
   AUTH_COOKIE_OPTIONS,
   REFRESH_TOKEN_COOKIE,
   REFRESH_TOKEN_MAX_AGE,
@@ -111,15 +113,44 @@ export async function authHeader(): Promise<Record<string, string>> {
     );
   }
 
-  return { Authorization: `Bearer ${accessToken}` };
+  return { Authorization: `Bearer ${accessToken}`, ...(await guildHeader()) };
 }
 
 /**
- * Clear both token cookies (sign out).
+ * The header naming the Guild an Admin is managing, empty while none was picked. The API reads it
+ * for an Admin only and answers 400 for an unknown slug, so only `setActiveGuild` writes the cookie
+ * and only after checking the slug against the Admin's own list.
+ * @returns `{ [GUILD_HEADER]: slug }`, or `{}` without a pick
+ */
+export async function guildHeader(): Promise<Record<string, string>> {
+  const cookieStore = await cookies();
+  const guildId = cookieStore.get(ACTIVE_GUILD_COOKIE)?.value;
+
+  return guildId ? { [GUILD_HEADER]: guildId } : {};
+}
+
+/**
+ * Remember the Guild an Admin picked.
+ * @param guildId - Slug of the Guild, already checked against the Admin's list
+ * @returns A promise resolving once the cookie is written
+ */
+export async function setActiveGuildCookie(guildId: string): Promise<void> {
+  const cookieStore = await cookies();
+
+  cookieStore.set(ACTIVE_GUILD_COOKIE, guildId, {
+    ...AUTH_COOKIE_OPTIONS,
+    maxAge: ACTIVE_GUILD_MAX_AGE,
+  });
+}
+
+/**
+ * Clear the token cookies and the Guild pick (sign out). The pick goes too: the next person on a
+ * shared device must not open on the Guild the last Admin left.
  * @returns A promise resolving once the cookies are cleared
  */
 export async function clearSession(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(ACCESS_TOKEN_COOKIE);
   cookieStore.delete(REFRESH_TOKEN_COOKIE);
+  cookieStore.delete(ACTIVE_GUILD_COOKIE);
 }

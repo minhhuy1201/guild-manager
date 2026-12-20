@@ -1,16 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { BattleSession } from '@guild/shared/schemas';
+import type { BattleSession, GuildId } from '@guild/shared/schemas';
 
 import { Clock } from '../../common';
 import type { Env } from '../../config';
 import { AttendanceService } from '../attendance/attendance.public';
+import { AuditService } from '../audit/audit.public';
 import {
   BattleSessionsService,
   isDueForReminder,
   type ReminderScope,
 } from '../battle-sessions/battle-sessions.public';
 import { CharactersService } from '../characters/characters.public';
+import { GuildsService } from '../guilds/guilds.public';
 import { AdminAlertService } from './admin-alert.service';
 import { DmSenderService } from './dm-sender.service';
 import { buildReminder } from './reminder';
@@ -54,7 +56,7 @@ type LinkedReminder = MemberReminder & { discordId: string };
  * Key identifying one person's answer for one battle day.
  *
  * `:` is safe as the separator: a Character id is a slug (`meo-beo-k7ma3x`) and a BattleSession id is
- * `gw-<YYYY-MM-DD>` or a cuid, so no two pairs can compose the same key.
+ * `gw-<guildId>-<YYYY-MM-DD>` or a cuid, so no two pairs can compose the same key.
  *
  * @param sessionId - Battle day the answer belongs to
  * @param characterId - Person who answered
@@ -81,28 +83,77 @@ export class ReminderService {
     private readonly dmSender: DmSenderService,
     private readonly clock: Clock,
     private readonly config: ConfigService<Env, true>,
+    private readonly guilds: GuildsService,
+    private readonly audit: AuditService,
   ) {}
 
+  private readonly logger = new Logger(ReminderService.name);
+
   /**
-   * The cron's run: `run('today')`, plus a post in the admin channel when it threw or when someone
-   * could not be reached. A clean run stays silent. The error is rethrown so Vercel still records
-   * the run as failed. `/nhac-diem-danh` keeps calling `run`: the admin already reads the outcome
-   * in chat.
+   * The cron's run: `run('today')` for every Guild in turn, each posting in its own admin channel
+   * when it threw or when someone could not be reached. A clean run stays silent.
    *
-   * @returns What the run did
-   * @throws The error `run` threw, unchanged
+   * One Guild failing does not stop the next: every Guild runs, then the first error is rethrown so
+   * Vercel still records the run as failed. `/nhac-diem-danh` keeps calling `run`: the admin
+   * already reads the outcome in chat.
+   *
+   * @returns What each Guild's run did, by Guild id
+   * @throws The error the first failing Guild's `run` threw, unchanged
    */
-  async runScheduled(): Promise<ReminderOutcome> {
+  async runScheduled(): Promise<Record<GuildId, ReminderOutcome>> {
+    const outcomes: Record<GuildId, ReminderOutcome> = {};
+    const failures: unknown[] = [];
+
+    for (const guildId of await this.guilds.ids()) {
+      try {
+        outcomes[guildId] = await this.runGuildToday(guildId);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+
+    await this.sweepAudit();
+
+    if (failures.length > 0) throw failures[0];
+
+    return outcomes;
+  }
+
+  /**
+   * Delete the audit entries past the retention period, in the same daily run. A failure is logged
+   * and never fails the reminders: they are the job, the cleanup rides along.
+   */
+  private async sweepAudit(): Promise<void> {
+    try {
+      const deleted = await this.audit.sweep(this.clock.now());
+      if (deleted > 0) this.logger.log(`Nhật ký: xoá ${deleted} dòng quá hạn.`);
+    } catch (error) {
+      this.logger.error(
+        'Xoá nhật ký quá hạn thất bại',
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  /**
+   * One Guild's daily run, with its alerts to that Guild's own admin channel.
+   * @param guildId - The Guild to remind
+   * @returns What the run did
+   * @throws The error `run` threw, unchanged, after the alert was posted
+   */
+  private async runGuildToday(guildId: GuildId): Promise<ReminderOutcome> {
     let outcome: ReminderOutcome;
     try {
-      outcome = await this.run('today');
+      outcome = await this.run(guildId, 'today');
     } catch (error) {
-      await this.alerts.post(() => ({ content: reminderFailureText() }));
+      await this.alerts.post(guildId, () => ({
+        content: reminderFailureText(),
+      }));
       throw error;
     }
 
     if (outcome.status === 'sent' && hasUndelivered(outcome)) {
-      await this.alerts.post(() => ({
+      await this.alerts.post(guildId, () => ({
         content: reminderUndeliveredText(outcome),
       }));
     }
@@ -116,12 +167,13 @@ export class ReminderService {
    * Silence is a normal outcome, not a failure: no deadline in the scope is due, or everyone has
    * already answered for the ones that are.
    *
+   * @param guildId - The Guild whose members are reminded about its own battle days
    * @param scope - Which deadlines to look at: `today` for the daily rule, `week` for every open one
    * @returns What the run did, including who could not be reached
    */
-  async run(scope: ReminderScope): Promise<ReminderOutcome> {
+  async run(guildId: GuildId, scope: ReminderScope): Promise<ReminderOutcome> {
     const now = this.clock.now();
-    const sessions = await this.battleSessions.listByWeek();
+    const sessions = await this.battleSessions.listByWeek(guildId);
     const dueSessions = sessions.filter((session) =>
       isDueForReminder(
         new Date(session.deadline),
@@ -134,10 +186,11 @@ export class ReminderService {
     if (dueSessions.length === 0) return { status: 'nothing-due' };
 
     const [members, records] = await Promise.all([
-      this.characters.listRows(),
+      this.characters.listRowsInGuild(guildId),
       // Not `getRecords()`, which would derive the week a second time - and materialising it writes.
       // The whole week, not just `dueSessions`: narrowing what is read is a separate change.
       this.attendance.getRecordsForSessions(
+        guildId,
         sessions.map((session) => session.id),
       ),
     ]);

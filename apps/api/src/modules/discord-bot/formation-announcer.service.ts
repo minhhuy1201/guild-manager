@@ -4,14 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { BotChannelPurpose } from '@guild/shared/enums';
 import { announcementResultSchema } from '@guild/shared/schemas';
-import type { AnnouncementResult } from '@guild/shared/schemas';
+import type { AnnouncementResult, GuildId } from '@guild/shared/schemas';
 
 import { Clock } from '../../common';
 import { verifyResponse } from '../../config';
-import type { Env } from '../../config';
 import { BattleSessionsService } from '../battle-sessions/battle-sessions.public';
+import { BotChannelService } from './bot-channel.service';
+import { requireChannel, requireRole } from './discord-config';
 import { DiscordRestClient, isDiscordForbidden } from './discord-rest';
 import { buildFormationAnnouncement } from './formation-announcement';
 import { webpFileFromDataUrl } from './webp-file';
@@ -45,7 +46,7 @@ export class FormationAnnouncerService {
   constructor(
     private readonly battleSessions: BattleSessionsService,
     private readonly rest: DiscordRestClient,
-    private readonly config: ConfigService<Env, true>,
+    private readonly channels: BotChannelService,
     private readonly clock: Clock,
   ) {}
 
@@ -59,21 +60,25 @@ export class FormationAnnouncerService {
    * plays with, and a member still free to flip their answer afterwards would silently contradict
    * it. An admin can still record an answer, which is what a genuine last-minute change goes through.
    *
+   * @param guildId - The active Guild; a battle day of another Guild reads as missing
    * @param sessionId - Battle day being announced
    * @param images - Line-up images as `data:image/webp;base64,…`, in match order
    * @param note - Announcement note shown under the headline; omitted when there is none
    * @returns How many images were sent
    * @throws NotFoundException when the battle day does not exist
    * @throws BadRequestException when there are more images than the day has matches
+   * @throws ConflictException when the Guild has no role, "Bang chiến" or "Báo bận" channel picked;
+   *   nothing is posted and attendance stays open
    * @throws ForbiddenException when the bot lacks permission to post in the channel
    * @throws DiscordApiError when Discord rejects the message for any other reason
    */
   async announce(
+    guildId: GuildId,
     sessionId: string,
     images: string[],
     note?: string,
   ): Promise<AnnouncementResult> {
-    const session = await this.battleSessions.findById(sessionId);
+    const session = await this.battleSessions.findById(guildId, sessionId);
 
     if (!session) throw new NotFoundException(SESSION_NOT_FOUND);
 
@@ -89,6 +94,7 @@ export class FormationAnnouncerService {
       throw new BadRequestException(TOO_MANY_IMAGES);
     }
 
+    const discord = await this.channels.config(guildId);
     const payload = buildFormationAnnouncement(
       {
         isGuildWar: session.isGuildWar,
@@ -98,16 +104,14 @@ export class FormationAnnouncerService {
         note: note ?? null,
       },
       {
-        guildRoleId: this.config.get('DISCORD_GUILD_ROLE_ID', { infer: true }),
-        baoBanChannelId: this.config.get('DISCORD_BAO_BAN_CHANNEL_ID', {
-          infer: true,
-        }),
+        guildRoleId: requireRole(discord),
+        baoBanChannelId: requireChannel(discord, BotChannelPurpose.BAO_BAN),
       },
     );
 
     try {
       await this.rest.postMessageWithFiles(
-        this.config.get('DISCORD_BANG_CHIEN_CHANNEL_ID', { infer: true }),
+        requireChannel(discord, BotChannelPurpose.BANG_CHIEN),
         payload,
         images.map((image, index) =>
           webpFileFromDataUrl(image, `doi-hinh-${index + 1}.webp`),
@@ -125,7 +129,7 @@ export class FormationAnnouncerService {
 
     // Only once the message is actually in the channel: closing a day whose announcement failed
     // would lock the guild out of a roster nobody has seen.
-    await this.battleSessions.closeAttendance(sessionId);
+    await this.battleSessions.closeAttendance(guildId, sessionId);
 
     return verifyResponse(announcementResultSchema, {
       imageCount: images.length,

@@ -29,6 +29,8 @@ const seedCharactersSchema = z
       id: z.string().min(1),
       name: z.string().min(1),
       guildClass: z.enum(GuildClass),
+      /** The Guild row the member belongs to ("giang-ho", "lon-ton"). */
+      guildId: z.string().min(1),
     }),
   )
   .min(1);
@@ -62,8 +64,19 @@ function readSeedCharacters(): SeedCharacter[] {
 }
 
 /**
- * Write the character list to the database. Re-runnable: matches on name so existing characters
- * keep their id, which keeps the attendance entries and formation slots pointing at them alive.
+ * The key a seed row is matched on. Names are only unique enough inside one Guild: two Guilds may
+ * each have a "Mèo Béo", and matching across Guilds would rewrite the other Guild's member.
+ * @param row - A Guild id and a name
+ * @returns The match key
+ */
+function matchKey(row: { guildId: string; name: string }): string {
+  return JSON.stringify([row.guildId, row.name]);
+}
+
+/**
+ * Write the character list to the database. Re-runnable: matches on name inside the same Guild so
+ * existing characters keep their id, which keeps the attendance entries and formation slots pointing
+ * at them alive.
  *
  * Only inserts and updates — never deletes: a character leaving the guild must be removed through
  * the admin UI, so it stays visible which attendance data goes with them.
@@ -88,17 +101,19 @@ async function main(): Promise<void> {
 
   try {
     const existing = await prisma.character.findMany({
-      select: { id: true, name: true },
+      select: { id: true, name: true, guildId: true },
     });
-    const existingIdByName = new Map(existing.map((row) => [row.name, row.id]));
+    const existingIdByKey = new Map(
+      existing.map((row) => [matchKey(row), row.id]),
+    );
 
     // Batched into as few queries as possible: the database is remote, so each round-trip is
     // expensive and upserting one character at a time would blow the transaction timeout.
     const created = characters.filter(
-      (character) => !existingIdByName.has(character.name),
+      (character) => !existingIdByKey.has(matchKey(character)),
     );
     const updated = characters.filter((character) =>
-      existingIdByName.has(character.name),
+      existingIdByKey.has(matchKey(character)),
     );
 
     await prisma.$transaction(
@@ -110,13 +125,14 @@ async function main(): Promise<void> {
                   id: character.id,
                   name: character.name,
                   guildClass: character.guildClass,
+                  guildId: character.guildId,
                 })),
               }),
             ]
           : []),
         ...updated.map((character) =>
           prisma.character.update({
-            where: { id: existingIdByName.get(character.name) },
+            where: { id: existingIdByKey.get(matchKey(character)) },
             data: { name: character.name, guildClass: character.guildClass },
           }),
         ),

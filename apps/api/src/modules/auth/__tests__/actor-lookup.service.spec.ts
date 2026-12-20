@@ -25,6 +25,7 @@ function makeService(row: unknown): ActorLookupService {
 function rowWith(role: GuildRole) {
   return {
     id: 'char-1',
+    guildId: 'lon-ton',
     role,
     capabilities: [Capability.SCHEDULE],
     grantedCommands: [GrantableCommand.THONG_BAO],
@@ -37,6 +38,7 @@ describe('ActorLookupService.current', () => {
       makeService(rowWith(GuildRole.MANAGER)).current('111'),
     ).resolves.toEqual({
       memberId: 'char-1',
+      homeGuildId: 'lon-ton',
       role: GuildRole.MANAGER,
       capabilities: [Capability.SCHEDULE],
       grantedCommands: [GrantableCommand.THONG_BAO],
@@ -48,6 +50,7 @@ describe('ActorLookupService.current', () => {
     async (role) => {
       await expect(makeService(rowWith(role)).current('111')).resolves.toEqual({
         memberId: 'char-1',
+        homeGuildId: 'lon-ton',
         role,
         capabilities: [],
         grantedCommands: [],
@@ -58,6 +61,7 @@ describe('ActorLookupService.current', () => {
   it('Admin cứu hộ không có hàng vẫn là Admin', async () => {
     await expect(makeService(null).current(RESCUE_ID)).resolves.toEqual({
       memberId: null,
+      homeGuildId: null,
       role: GuildRole.ADMIN,
       capabilities: [],
       grantedCommands: [],
@@ -77,6 +81,7 @@ describe('ActorLookupService.current', () => {
     // A person who left the guild: their old Admin or Manager token is not honoured.
     await expect(makeService(null).current('111')).resolves.toEqual({
       memberId: null,
+      homeGuildId: null,
       role: GuildRole.MEMBER,
       capabilities: [],
       grantedCommands: [],

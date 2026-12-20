@@ -23,6 +23,12 @@ import { waitUntil } from '@vercel/functions';
 
 import { INSIGHT_REMOVED, InteractionRouter } from '../interaction-router';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
+/** A second Guild, where the member of a cross-Guild alert lives. */
+const OTHER_GUILD = 'lon-ton';
+
 jest.mock('@vercel/functions', () => ({ waitUntil: jest.fn() }));
 
 /** Every button test below lands on this one sentence, so it is written once. */
@@ -51,6 +57,7 @@ function makeRouter(resolve: unknown = null): InteractionRouter {
     {} as never,
     {} as never,
     {} as never,
+    { record: jest.fn().mockResolvedValue(undefined) } as never,
   );
 }
 
@@ -73,7 +80,13 @@ describe('InteractionRouter', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
+      {
+        resolve: jest.fn().mockResolvedValue({
+          actor: { role: GuildRole.MEMBER },
+          character: { guildId: GUILD },
+          guildId: GUILD,
+        }),
+      } as never,
       { get: jest.fn().mockReturnValue('') } as never,
       {} as never,
       {} as never,
@@ -85,6 +98,7 @@ describe('InteractionRouter', () => {
       {} as never,
       { recentMatches } as never,
       {} as never,
+      { record: jest.fn().mockResolvedValue(undefined) } as never,
     );
 
     const reply = await router.route({
@@ -96,7 +110,7 @@ describe('InteractionRouter', () => {
       member: { user: { id: '111' } },
     });
 
-    expect(recentMatches).toHaveBeenCalledWith('13');
+    expect(recentMatches).toHaveBeenCalledWith(GUILD, '13');
     expect(reply).toEqual({
       type: 8,
       data: {
@@ -199,44 +213,6 @@ describe('InteractionRouter', () => {
     );
   });
 
-  it('đọc ba channel id của /chao-mung từ env đúng tên biến', async () => {
-    // A misspelled variable name here breaks no build; it only shows up as <#undefined> in a
-    // welcome already posted in public - so the name is pinned by a test.
-    const get = jest.fn().mockImplementation((key: string) => `giá-trị:${key}`);
-    const router = new InteractionRouter(
-      {} as never,
-      {} as never,
-      {} as never,
-      { resolve: jest.fn().mockResolvedValue(null) } as never,
-      { get } as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-    );
-
-    await router.route({
-      type: 2,
-      channel_id: '424242',
-      application_id: '777',
-      token: 'interaction-token',
-      data: { name: 'ping' },
-    });
-
-    for (const key of [
-      'DISCORD_BANG_CHIEN_CHANNEL_ID',
-      'DISCORD_NGHICH_THUY_HAN_CHANNEL_ID',
-      'DISCORD_KHAM_ACC_CHANNEL_ID',
-    ]) {
-      expect(get).toHaveBeenCalledWith(key, { infer: true });
-    }
-  });
   describe('nút gửi lại Team notice', () => {
     const PRESS = {
       type: 3 as const,
@@ -267,13 +243,17 @@ describe('InteractionRouter', () => {
      * @param resolved - What ActorResolver.resolve returns
      * @returns The router with the stubs, for assertions
      */
-    function retryRouter(resolved: unknown) {
+    function retryRouter(
+      resolved: unknown,
+      memberRow: unknown = { id: 'onyx', guildId: OTHER_GUILD },
+      notifyMembers = jest.fn().mockResolvedValue(SENT),
+    ) {
       const edit = jest.fn().mockResolvedValue(undefined);
-      const notifyMembers = jest.fn().mockResolvedValue(SENT);
+      const record = jest.fn().mockResolvedValue(undefined);
       const router = new InteractionRouter(
         {} as never,
         {} as never,
-        {} as never,
+        { findById: jest.fn().mockResolvedValue(memberRow) } as never,
         { resolve: jest.fn().mockResolvedValue(resolved) } as never,
         { get: jest.fn().mockReturnValue('') } as never,
         {} as never,
@@ -286,10 +266,23 @@ describe('InteractionRouter', () => {
         { notifyMembers } as never,
         {} as never,
         {} as never,
+        { record } as never,
       );
 
-      return { router, edit, notifyMembers };
+      return { router, edit, notifyMembers, record };
     }
+
+    /** Wait for the deferred follow-up the press started. */
+    async function settleDeferred() {
+      const calls = (waitUntil as jest.Mock).mock.calls;
+      await (calls[calls.length - 1] as [Promise<void>])[0];
+    }
+
+    const adminResolved = (character: unknown = null) => ({
+      actor: { sub: '111', role: GuildRole.ADMIN, type: TOKEN_TYPE.access },
+      character,
+      guildId: GUILD,
+    });
 
     beforeEach(() => {
       (waitUntil as jest.Mock).mockClear();
@@ -310,7 +303,12 @@ describe('InteractionRouter', () => {
     it('thành viên không có quyền xếp team bị từ chối, không gửi gì', async () => {
       const { router, notifyMembers } = retryRouter({
         actor: { sub: '111', role: GuildRole.MEMBER, type: TOKEN_TYPE.access },
-        character: { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
+        character: {
+          guildId: GUILD,
+          id: 'meo-beo',
+          name: 'Mèo Béo',
+          discordId: '111',
+        },
       });
 
       const reply = await router.route(PRESS);
@@ -324,10 +322,14 @@ describe('InteractionRouter', () => {
     });
 
     it('admin bấm thì trả lời trễ, gửi lại đúng người và trận rồi sửa câu trả lời', async () => {
-      const { router, edit, notifyMembers } = retryRouter({
-        actor: { sub: '111', role: GuildRole.ADMIN, type: TOKEN_TYPE.access },
-        character: null,
-      });
+      const { router, edit, notifyMembers } = retryRouter(
+        {
+          actor: { sub: '111', role: GuildRole.ADMIN, type: TOKEN_TYPE.access },
+          character: null,
+          guildId: GUILD,
+        },
+        { id: 'onyx', guildId: GUILD },
+      );
 
       const reply = await router.route(PRESS);
       const calls = (waitUntil as jest.Mock).mock.calls;
@@ -337,7 +339,7 @@ describe('InteractionRouter', () => {
         type: INTERACTION_RESPONSE_TYPE.deferredChannelMessageWithSource,
         data: { flags: MESSAGE_FLAG.ephemeral },
       });
-      expect(notifyMembers).toHaveBeenCalledWith('session-1', [
+      expect(notifyMembers).toHaveBeenCalledWith(GUILD, 'session-1', [
         { characterId: 'onyx', matchIndex: 1 },
         { characterId: 'onyx', matchIndex: 2 },
       ]);
@@ -345,12 +347,112 @@ describe('InteractionRouter', () => {
         content: '✅ Đã gửi lại 2 tin.',
       });
     });
+
+    it('admin bấm cảnh báo của bang khác thì gửi theo bang của member và ghi nhật ký bang đó', async () => {
+      const { router, notifyMembers, record, edit } = retryRouter(
+        adminResolved({ guildId: GUILD, id: 'a', name: 'A', discordId: '111' }),
+      );
+
+      await router.route(PRESS);
+      await settleDeferred();
+
+      expect(notifyMembers).toHaveBeenCalledWith(
+        OTHER_GUILD,
+        'session-1',
+        expect.any(Array),
+      );
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          guildId: OTHER_GUILD,
+          result: 'SUCCESS',
+          targetId: 'onyx',
+        }),
+      );
+      expect(edit).toHaveBeenCalled();
+    });
+
+    it('rescue admin (không có dòng nhân vật) bấm cảnh báo của bang khác cũng gửi theo bang của member', async () => {
+      const { router, notifyMembers } = retryRouter(adminResolved(null));
+
+      await router.route(PRESS);
+      await settleDeferred();
+
+      expect(notifyMembers).toHaveBeenCalledWith(
+        OTHER_GUILD,
+        'session-1',
+        expect.any(Array),
+      );
+    });
+
+    it.each([GuildRole.MEMBER, GuildRole.MANAGER])(
+      '%s bấm cảnh báo của bang khác vẫn dùng bang của chính mình',
+      async (role) => {
+        const { router, notifyMembers } = retryRouter({
+          actor: {
+            sub: '111',
+            role,
+            type: TOKEN_TYPE.access,
+            grants: [],
+          },
+          character: { guildId: GUILD, id: 'a', name: 'A', discordId: '111' },
+          guildId: GUILD,
+        });
+
+        await router.route(PRESS);
+
+        // Either refused outright (no Capability) or sent in the presser's own Guild, never the member's.
+        const calls = notifyMembers.mock.calls as unknown[][];
+        for (const call of calls) expect(call[0]).toBe(GUILD);
+      },
+    );
+
+    it('gửi thất bại thì không ghi SUCCESS', async () => {
+      const { router, record, edit } = retryRouter(
+        adminResolved(),
+        undefined,
+        jest.fn().mockRejectedValue(new BadRequestException('Hỏng')),
+      );
+
+      await router.route(PRESS);
+      await settleDeferred();
+
+      expect(record).not.toHaveBeenCalledWith(
+        expect.objectContaining({ result: 'SUCCESS' }),
+      );
+      expect(edit).toHaveBeenCalledWith('777', 'interaction-token', {
+        content: 'Hỏng',
+      });
+    });
+
+    it('member đã chuyển bang: báo rõ ràng, không lỗi 500', async () => {
+      const { router, edit } = retryRouter(
+        adminResolved(),
+        undefined,
+        jest
+          .fn()
+          .mockRejectedValue(
+            new BadRequestException('Không tìm thấy trận đánh này.'),
+          ),
+      );
+
+      await router.route(PRESS);
+      await settleDeferred();
+
+      expect(edit).toHaveBeenCalledWith('777', 'interaction-token', {
+        content: 'Không tìm thấy trận đánh này.',
+      });
+    });
   });
 
   describe('lệnh trả lời trễ', () => {
     const ADMIN = {
       actor: { sub: '111', role: GuildRole.ADMIN, type: TOKEN_TYPE.access },
-      character: { id: 'meo-beo-k7ma3x', name: 'Mèo Béo', discordId: '111' },
+      character: {
+        guildId: GUILD,
+        id: 'meo-beo-k7ma3x',
+        name: 'Mèo Béo',
+        discordId: '111',
+      },
     };
 
     const COMMAND = {
@@ -386,6 +488,7 @@ describe('InteractionRouter', () => {
         {} as never,
         {} as never,
         {} as never,
+        { record: jest.fn().mockResolvedValue(undefined) } as never,
       );
 
       return { router, edit };
@@ -505,7 +608,12 @@ describe('InteractionRouter', () => {
               role: GuildRole.MEMBER,
               type: TOKEN_TYPE.access,
             },
-            character: { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
+            character: {
+              guildId: GUILD,
+              id: 'meo-beo',
+              name: 'Mèo Béo',
+              discordId: '111',
+            },
           }),
         } as never,
         { get: jest.fn().mockReturnValue('') } as never,
@@ -519,6 +627,7 @@ describe('InteractionRouter', () => {
         {} as never,
         {} as never,
         {} as never,
+        { record: jest.fn().mockResolvedValue(undefined) } as never,
       );
     }
 
@@ -545,6 +654,7 @@ describe('InteractionRouter', () => {
       const reply = await leaveRouter(create).route(MODAL_SUBMIT);
 
       expect(create).toHaveBeenCalledWith(
+        GUILD,
         {
           characterId: 'meo-beo',
           startDate: '2026-10-05',
@@ -580,7 +690,12 @@ describe('InteractionRouter', () => {
   describe('tự động điểm danh', () => {
     const LINKED = {
       actor: { sub: '111', role: GuildRole.MEMBER, type: TOKEN_TYPE.access },
-      character: { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
+      character: {
+        guildId: GUILD,
+        id: 'meo-beo',
+        name: 'Mèo Béo',
+        discordId: '111',
+      },
     };
     const ENABLED_AT = vn('2026-10-20T08:00').toISOString();
     const OFF = { enabled: false, enabledAt: null };
@@ -614,6 +729,7 @@ describe('InteractionRouter', () => {
         {} as never,
         {} as never,
         {} as never,
+        { record: jest.fn().mockResolvedValue(undefined) } as never,
       );
     }
 
@@ -755,7 +871,12 @@ describe('InteractionRouter - khảo sát lưu phái', () => {
   const SURVEY_ID = 'cl9x0survey';
   const LINKED = {
     actor: { sub: '111', role: GuildRole.MEMBER, type: TOKEN_TYPE.access },
-    character: { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
+    character: {
+      guildId: GUILD,
+      id: 'meo-beo',
+      name: 'Mèo Béo',
+      discordId: '111',
+    },
   };
   const SURVEY = {
     id: SURVEY_ID,
@@ -817,29 +938,32 @@ describe('InteractionRouter - khảo sát lưu phái', () => {
       {} as never,
       {} as never,
       {
-        panelFor: jest.fn().mockImplementation((surveyId: string) => {
-          const { survey, members } = view as {
-            survey: typeof SURVEY | null;
-            members: ReturnType<typeof memberRow>[];
-          };
-          const member = members[0];
+        panelFor: jest
+          .fn()
+          .mockImplementation((_guildId: string, surveyId: string) => {
+            const { survey, members } = view as {
+              survey: typeof SURVEY | null;
+              members: ReturnType<typeof memberRow>[];
+            };
+            const member = members[0];
 
-          return Promise.resolve(
-            survey?.id === surveyId && member
-              ? {
-                  survey,
-                  fromClass: member.guildClass,
-                  answer: member.answer,
-                }
-              : null,
-          );
-        }),
+            return Promise.resolve(
+              survey?.id === surveyId && member
+                ? {
+                    survey,
+                    fromClass: member.guildClass,
+                    answer: member.answer,
+                  }
+                : null,
+            );
+          }),
         answer: opts.answer ?? jest.fn(),
       } as never,
       new FixedClock(vn('2026-11-01T12:00')),
       {} as never,
       {} as never,
       {} as never,
+      { record: jest.fn().mockResolvedValue(undefined) } as never,
     );
   }
 
@@ -885,7 +1009,7 @@ describe('InteractionRouter - khảo sát lưu phái', () => {
       press(encodeSurveySelectId(SURVEY_ID), ['KEEP']),
     )) as Reply;
 
-    expect(answer).toHaveBeenCalledWith(SURVEY_ID, LINKED.actor, {
+    expect(answer).toHaveBeenCalledWith(GUILD, SURVEY_ID, LINKED.actor, {
       kind: 'KEEP',
     });
     expect(reply.type).toBe(INTERACTION_RESPONSE_TYPE.updateMessage);
@@ -935,7 +1059,7 @@ describe('InteractionRouter - khảo sát lưu phái', () => {
       ),
     )) as Reply;
 
-    expect(answer).toHaveBeenCalledWith(SURVEY_ID, LINKED.actor, {
+    expect(answer).toHaveBeenCalledWith(GUILD, SURVEY_ID, LINKED.actor, {
       kind: 'CHANGE',
       targetClass: GuildClass.HUYET_HA,
       confidence: ClassChangeConfidence.CONSIDERING,

@@ -10,19 +10,22 @@ import {
 import { can, canRunCommand } from '@guild/shared/lib';
 
 describe('quyền theo vai', () => {
-  it('có ba vai: ADMIN, Quản lý và bang chúng', () => {
+  it('có bốn vai: ADMIN, Đương Gia, Quản lý và bang chúng', () => {
     expect(Object.values(GuildRole)).toEqual([
       GuildRole.ADMIN,
+      GuildRole.GUILD_LEADER,
       GuildRole.MANAGER,
       GuildRole.MEMBER,
     ]);
     expect(GUILD_ROLE_OPTIONS).toEqual([
       GuildRole.MEMBER,
       GuildRole.MANAGER,
+      GuildRole.GUILD_LEADER,
       GuildRole.ADMIN,
     ]);
     expect(GUILD_ROLE_LABEL).toEqual({
       [GuildRole.ADMIN]: 'ADMIN',
+      [GuildRole.GUILD_LEADER]: 'Đương Gia',
       [GuildRole.MANAGER]: 'Quản lý',
       [GuildRole.MEMBER]: 'Bang chúng',
     });
@@ -74,6 +77,13 @@ describe('can', () => {
   );
 
   it.each(Object.values(Capability))(
+    'Đương Gia luôn được %s, không cần Grant',
+    (capability) => {
+      expect(can({ role: GuildRole.GUILD_LEADER }, capability)).toBe(true);
+    },
+  );
+
+  it.each(Object.values(Capability))(
     'MEMBER không bao giờ được %s',
     (capability) => {
       expect(can({ role: GuildRole.MEMBER }, capability)).toBe(false);
@@ -86,6 +96,15 @@ describe('canRunCommand', () => {
     'ADMIN luôn chạy được %s',
     (command) => {
       expect(canRunCommand({ role: GuildRole.ADMIN }, command)).toBe(true);
+    },
+  );
+
+  it.each(Object.values(GrantableCommand))(
+    'Đương Gia luôn chạy được %s, không cần Grant',
+    (command) => {
+      expect(canRunCommand({ role: GuildRole.GUILD_LEADER }, command)).toBe(
+        true,
+      );
     },
   );
 

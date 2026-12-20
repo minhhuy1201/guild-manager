@@ -20,7 +20,7 @@ describe("AttendanceCta", () => {
     // "button" even though the element is an `a` carrying an href.
     expect(
       screen
-        .getByRole("button", { name: "Điểm danh ngay" })
+        .getByRole("button", { name: "Vào điểm danh" })
         .getAttribute("href")
     ).toBe(ROUTES.attendance);
   });
@@ -29,7 +29,7 @@ describe("AttendanceCta", () => {
     render(<AttendanceCta isSignedIn={false} />);
 
     const href = screen
-      .getByRole("button", { name: "Điểm danh ngay" })
+      .getByRole("button", { name: "Đăng nhập bằng Discord" })
       .getAttribute("href");
 
     expect(href).toContain("/auth/discord");

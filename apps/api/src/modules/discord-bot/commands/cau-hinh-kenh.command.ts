@@ -1,8 +1,13 @@
-import { GrantableCommand } from '@guild/shared/enums';
+import {
+  BOT_CHANNEL_PURPOSE_LABEL,
+  BOT_CHANNEL_PURPOSES,
+  BotChannelPurpose,
+  GrantableCommand,
+} from '@guild/shared/enums';
 import { Logger } from '@nestjs/common';
 
-import type { BotChannelPurpose } from '../bot-channel.service';
 import { COMMAND_OPTION_TYPE } from '../discord.constants';
+import { guildOptionDefinition } from '../guild-option';
 import { isDiscordForbidden } from '../discord-rest';
 import {
   type ApplicationCommandInteraction,
@@ -15,35 +20,49 @@ import type { CommandReply, SlashCommand } from './command.types';
 /** Name of the option, used both when registering and when reading the invocation. */
 const PURPOSE_OPTION = 'muc-dich';
 
-/** What an admin can pick for `muc-dich`. The value is the `BotChannelPurpose` itself. */
-const PURPOSE_CHOICES = [
-  { name: 'Cảnh báo admin', value: 'ADMIN_ALERT' },
-  { name: 'Thông báo chung', value: 'GENERAL_NOTI' },
-  { name: 'POV', value: 'POV' },
-] as const satisfies readonly { name: string; value: BotChannelPurpose }[];
+/**
+ * What an admin can pick for `muc-dich`: every purpose, under its shared label. The value is the
+ * `BotChannelPurpose` itself.
+ */
+const PURPOSE_CHOICES = BOT_CHANNEL_PURPOSES.map((purpose) => ({
+  name: BOT_CHANNEL_PURPOSE_LABEL[purpose],
+  value: purpose,
+}));
 
 /**
- * What each purpose posts as proof, and what the admin reads once it is saved.
- * The confirmation is posted into the channel being configured.
+ * What the bot does in a channel of each purpose, finishing "Channel này đã được đặt làm nơi …" and
+ * "Từ giờ …".
  */
-const PURPOSE_COPY: Record<
-  BotChannelPurpose,
-  { confirmation: string; saved: string }
-> = {
-  ADMIN_ALERT: {
-    confirmation: '✅ Channel này đã được đặt làm nơi bot báo lỗi cho admin.',
-    saved:
-      'Đã lưu. Từ giờ bot sẽ báo lỗi và danh sách người không nhận được tin nhắc điểm danh trong channel này.',
-  },
-  GENERAL_NOTI: {
-    confirmation: '✅ Channel này đã được đặt làm nơi bot gửi thông báo chung.',
-    saved: 'Đã lưu. Từ giờ bot sẽ gửi thông báo chung trong channel này.',
-  },
-  POV: {
-    confirmation: '✅ Channel này đã được đặt làm nơi bot đăng POV mới nộp.',
-    saved: 'Đã lưu. Từ giờ bot sẽ đăng POV mới nộp trong channel này.',
-  },
+const PURPOSE_ROLE: Record<BotChannelPurpose, string> = {
+  [BotChannelPurpose.BANG_CHIEN]:
+    'bot đăng đội hình bang chiến và tin nhắn đội hình trỏ tới',
+  [BotChannelPurpose.BAO_BAN]: 'thông báo đội hình nhắc mọi người báo bận',
+  [BotChannelPurpose.NGHICH_THUY_HAN]: 'lời chào /chao-mung chỉ tới',
+  [BotChannelPurpose.KHAM_ACC]: 'lời chào /chao-mung nhắc người mới up gear',
+  [BotChannelPurpose.GENERAL_NOTI]: 'bot gửi thông báo chung',
+  [BotChannelPurpose.ADMIN_ALERT]:
+    'bot báo lỗi và danh sách người không nhận được tin nhắc điểm danh',
+  [BotChannelPurpose.POV]: 'bot đăng POV mới nộp',
 };
+
+/**
+ * What a purpose posts as proof, and what the admin reads once it is saved. The confirmation is
+ * posted into the channel being configured.
+ * @param purpose - The purpose picked
+ * @param guildName - The Guild the channel is saved for
+ * @returns Both sentences
+ */
+function purposeCopy(
+  purpose: BotChannelPurpose,
+  guildName: string,
+): { confirmation: string; saved: string } {
+  const label = BOT_CHANNEL_PURPOSE_LABEL[purpose];
+
+  return {
+    confirmation: `✅ Channel này đã được đặt làm kênh "${label}" của ${guildName}: nơi ${PURPOSE_ROLE[purpose]}.`,
+    saved: `Đã lưu kênh "${label}" cho ${guildName}. Từ giờ đây là nơi ${PURPOSE_ROLE[purpose]}.`,
+  };
+}
 
 /** Shown when Discord refuses that confirmation post for lack of permission. */
 const CANNOT_POST =
@@ -86,8 +105,8 @@ function purposeOf(
 }
 
 /**
- * Point the admin alert, or general announcements, at the channel this command was typed in — an
- * Admin, or a Manager granted this command.
+ * Point one of the caller's Guild's seven purposes at the channel this command was typed in - an
+ * Admin, or a Manager granted this command. The same rows the "Bang hội" settings tab writes.
  *
  * No channel option: the channel is already inside the signed interaction, and asking an admin to
  * enable Developer Mode and copy an id adds three steps and a place to mistype.
@@ -101,15 +120,16 @@ export const cauHinhKenhCommand: SlashCommand = {
   definition: {
     name: 'cau-hinh-kenh',
     description:
-      'Đặt channel này làm nơi bot báo lỗi, gửi thông báo chung hoặc đăng POV (cần được cấp quyền)',
+      'Đặt channel này làm một kênh của bang bạn (cần được cấp quyền)',
     options: [
       {
         name: PURPOSE_OPTION,
-        description: 'Kênh báo lỗi cho admin, thông báo chung hay POV',
+        description: 'Channel này dùng cho việc gì',
         type: COMMAND_OPTION_TYPE.string,
         required: true,
-        choices: [...PURPOSE_CHOICES],
+        choices: PURPOSE_CHOICES,
       },
+      guildOptionDefinition,
     ],
   },
 
@@ -123,7 +143,9 @@ export const cauHinhKenhCommand: SlashCommand = {
     if (!check.ok) return check.reply;
 
     const purpose = purposeOf(interaction);
-    const copy = PURPOSE_COPY[purpose];
+    const { guildId } = check.caller;
+    const { guildName } = await deps.channels.find(guildId, purpose);
+    const copy = purposeCopy(purpose, guildName);
     const channelId = interaction.channel_id;
 
     try {
@@ -135,14 +157,14 @@ export const cauHinhKenhCommand: SlashCommand = {
         error as Error,
       );
 
-      // Every failure still aborts — see the note above on why nothing is saved until the bot has
+      // Every failure still aborts - see the note above on why nothing is saved until the bot has
       // proved it can post. Only which sentence the admin reads depends on the reason.
       return ephemeralText(
         isDiscordForbidden(error) ? CANNOT_POST : CANNOT_REACH,
       );
     }
 
-    await deps.channels.set(purpose, channelId);
+    await deps.channels.set(guildId, purpose, channelId);
 
     return ephemeralText(copy.saved);
   },

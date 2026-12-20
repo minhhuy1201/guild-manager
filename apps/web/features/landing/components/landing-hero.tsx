@@ -18,11 +18,12 @@ interface LandingHeroProps {
 }
 
 /**
- * The landing page's opening: the guild's scene, its name and what it plays for.
+ * The landing page's opening: the federation's scene, its name and what it plays for.
  *
  * Four pieces of text and no more - the seal with the game's name, the title, one sentence, the
- * button, set large so the opening is the loudest thing on the page. Everything else a visitor might want (who runs the guild, how to join) has a block of its
- * own further down; crowding it in here is what turns an opening into a leaflet.
+ * page's one login button, set large so the opening is the loudest thing on the page. Everything
+ * else a visitor might want (the two guilds, how to join) has a block of its own further down;
+ * crowding it in here is what turns an opening into a leaflet.
  *
  * `svh` rather than `vh`: on a phone `100vh` counts the address bar that is not there, so the button
  * ends up below the fold on the one screen that has to show it.
@@ -65,11 +66,11 @@ export function LandingHero({ isSignedIn }: LandingHeroProps) {
           id={HERO_HEADING_ID}
           className="font-heading text-5xl leading-[1.02] font-semibold tracking-tight text-balance text-white [text-shadow:0_2px_24px_rgb(0_0_0/0.55)] sm:text-7xl lg:text-8xl"
         >
-          Mèo Mập Giang Hồ
+          Liên đoàn Mèo Mập
         </h1>
         <p className="max-w-xl text-lg text-pretty text-white/90 sm:text-xl">
-          Bang hard PVP của Nghịch Thuỷ Hàn. Mùa này bang nhắm một chỗ trong
-          bảng A.
+          Hai bang hội, một mái nhà. Một liên đoàn, một chí hướng, chung
+          chiến trường Nghịch Thuỷ Hàn.
         </p>
         <AttendanceCta isSignedIn={isSignedIn} />
       </div>

@@ -121,7 +121,7 @@ describe(
           lintErrors(
             "proxy.ts",
             RULE.boundaries,
-            'import { isLastAdmin } from "@/features/members/lib/last-admin";\nexport const fixture = isLastAdmin;\n',
+            'import { DISCORD_COLUMN } from "@/features/members/lib/columns";\nexport const fixture = DISCORD_COLUMN;\n',
           ),
         ).toHaveLength(1);
       });

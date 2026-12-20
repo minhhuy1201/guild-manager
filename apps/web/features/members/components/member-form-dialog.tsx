@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { AtSign, Save, ShieldCheck, Swords, UserRound } from "lucide-react";
+import { AtSign, Flag, Save, ShieldCheck, Swords, UserRound } from "lucide-react";
 
 import {
   CAPABILITY_LABEL,
@@ -10,12 +10,12 @@ import {
   GUILD_CLASS_LABEL,
   GUILD_CLASS_OPTIONS,
   GUILD_ROLE_LABEL,
-  GUILD_ROLE_OPTIONS,
   Capability,
   GrantableCommand,
   GuildRole,
   type GuildClass,
 } from "@guild/shared/enums";
+import { assignableRoles } from "@guild/shared/lib";
 import type { GuildMember } from "@guild/shared/schemas";
 
 import { FieldLabel } from "@/components/shared/field-label";
@@ -35,8 +35,7 @@ import {
   useCreateMember,
   useUpdateMember,
 } from "../hooks/use-member-mutations";
-import { useMembers } from "../hooks/use-members";
-import { isLastAdmin } from "../lib/last-admin";
+import { useClassSync } from "../hooks/use-class-sync";
 import { GrantChecklist } from "./grant-checklist";
 
 interface MemberFormDialogProps {
@@ -89,6 +88,7 @@ function MemberForm({ member, onDone }: MemberFormProps) {
   );
   const [discordId, setDiscordId] = useState(member?.discordId ?? "");
   const [role, setRole] = useState<GuildRole>(member?.role ?? GuildRole.MEMBER);
+  const [guildId, setGuildId] = useState(member?.guildId ?? "");
   const [capabilities, setCapabilities] = useState<Capability[]>(
     member?.capabilities ?? [],
   );
@@ -98,23 +98,25 @@ function MemberForm({ member, onDone }: MemberFormProps) {
 
   const createMutation = useCreateMember();
   const updateMutation = useUpdateMember();
-  // Already in the cache: the table behind this dialog runs the same query.
-  const { data: members } = useMembers();
+  const { data: classSync } = useClassSync();
 
-  const isLast = member !== null && isLastAdmin(members ?? [], member);
-  // A role is meaningless without a Discord ID; nobody may demote themselves; and the guild must
-  // keep an admin. The last of those three is enforced by the API - this only shows the wall early.
+  // A role is meaningless without a Discord ID, and nobody may demote themselves. Whether this is
+  // the federation's last admin is the API's call (`LAST_ADMIN`): the list holds one guild only.
   const isRoleLocked =
-    discordId.trim() === "" ||
-    member?.discordId === session?.discordId ||
-    isLast;
-  // Only an Admin changes roles and Grants; the API refuses them from anyone else, this just keeps
-  // the controls out of a Manager's way.
-  const isViewerAdmin = session?.role === GuildRole.ADMIN;
+    discordId.trim() === "" || member?.discordId === session?.discordId;
+  // Only an Admin or a Guild Leader changes roles and Grants; the API refuses them from anyone else,
+  // this just keeps the controls out of a Manager's way.
+  const roleOptions = assignableRoles(session?.role);
+  const canSetRole = roleOptions.length > 0;
   // A locked picker leaves the member in the role they have, and a Manager's Grants stay editable.
   const effectiveRole = member && isRoleLocked ? member.role : role;
   const showsGrants =
-    isViewerAdmin && member !== null && effectiveRole === GuildRole.MANAGER;
+    canSetRole && member !== null && effectiveRole === GuildRole.MANAGER;
+  const canSetGuild = session?.role === GuildRole.ADMIN;
+  const guilds = session?.guilds ?? [];
+  const isMovingGuild = member !== null && guildId !== member.guildId;
+  const guildName = (id: string) =>
+    guilds.find((guild) => guild.id === id)?.name ?? id;
 
   return (
     <MutationForm
@@ -143,7 +145,8 @@ function MemberForm({ member, onDone }: MemberFormProps) {
             input: {
               ...input,
               // Locked means the picker could not be touched — the member keeps the role they have.
-              ...(isViewerAdmin && !isRoleLocked ? { role } : {}),
+              ...(canSetRole && !isRoleLocked ? { role } : {}),
+              ...(canSetGuild && isMovingGuild ? { guildId } : {}),
               ...(showsGrants ? { capabilities, grantedCommands } : {}),
             },
           });
@@ -179,7 +182,7 @@ function MemberForm({ member, onDone }: MemberFormProps) {
       </div>
 
       {/* Only a saved member has a role to change: a new one always starts as MEMBER. */}
-      {member && isViewerAdmin && (
+      {member && canSetRole && (
         <div className="flex flex-col gap-1.5">
           <FieldLabel htmlFor="member-role" icon={<ShieldCheck />}>
             Quyền
@@ -193,7 +196,7 @@ function MemberForm({ member, onDone }: MemberFormProps) {
               <SelectValue>{() => GUILD_ROLE_LABEL[role]}</SelectValue>
             </SelectTrigger>
             <SelectContent alignItemWithTrigger={false}>
-              {GUILD_ROLE_OPTIONS.map((option) => (
+              {roleOptions.map((option) => (
                 <SelectItem key={option} value={option}>
                   {GUILD_ROLE_LABEL[option]}
                 </SelectItem>
@@ -202,10 +205,37 @@ function MemberForm({ member, onDone }: MemberFormProps) {
           </Select>
           {isRoleLocked && (
             <p className="text-xs text-muted-foreground">
-              {roleLockReason(
-                member.discordId === session?.discordId,
-                isLast,
-              )}
+              {roleLockReason(member.discordId === session?.discordId)}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Only an Admin moves a member between Guilds; the API refuses the field from anyone else. */}
+      {member && canSetGuild && (
+        <div className="flex flex-col gap-1.5">
+          <FieldLabel htmlFor="member-guild" icon={<Flag />}>
+            Bang
+          </FieldLabel>
+          <Select
+            value={guildId}
+            onValueChange={(next) => setGuildId(String(next))}
+          >
+            <SelectTrigger id="member-guild" className="w-full">
+              <SelectValue>{() => guildName(guildId)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false}>
+              {guilds.map((guild) => (
+                <SelectItem key={guild.id} value={guild.id}>
+                  {guild.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {isMovingGuild && (
+            <p className="text-xs text-muted-foreground">
+              Chuyển bang sẽ gỡ thành viên khỏi các ô đội hình chưa đánh của bang
+              này. Điểm danh và POV đã có ở lại bang cũ.
             </p>
           )}
         </div>
@@ -255,6 +285,12 @@ function MemberForm({ member, onDone }: MemberFormProps) {
             ))}
           </SelectContent>
         </Select>
+        {classSync?.isSynced && (
+          <p className="text-xs text-muted-foreground">
+            Đồng bộ từ Discord: lưu phái sẽ được ghi đè theo role phái của thành
+            viên ở lần đăng nhập sau.
+          </p>
+        )}
       </div>
     </MutationForm>
   );
@@ -263,13 +299,10 @@ function MemberForm({ member, onDone }: MemberFormProps) {
 /**
  * Why the role picker is locked, in the order the reasons matter to the person reading.
  * @param isSelf - Whether the member being edited is the signed-in admin
- * @param isLast - Whether this is the guild's last admin
  * @returns The Vietnamese sentence under the picker
  */
-function roleLockReason(isSelf: boolean, isLast: boolean): string {
+function roleLockReason(isSelf: boolean): string {
   if (isSelf) return "Không thể tự đổi quyền của chính mình.";
-  if (isLast)
-    return "Đây là ADMIN cuối cùng. Hãy chỉ định một ADMIN khác trước.";
 
   return "Cần gán Discord ID trước khi đổi quyền.";
 }

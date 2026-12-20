@@ -42,6 +42,7 @@ describe('toGuildMember', () => {
     id: 'huy-a1',
     name: 'Huy',
     guildClass: GuildClass.THIET_Y,
+    guildId: 'lon-ton',
     discordId: null,
     discordUsername: null,
     discordAvatar: null,
@@ -53,6 +54,7 @@ describe('toGuildMember', () => {
 
   it('mang vai và cả hai nhóm Grant ra màn quản lý', () => {
     expect(toGuildMember(ROW)).toMatchObject({
+      guildId: 'lon-ton',
       role: GuildRole.MANAGER,
       capabilities: [Capability.TACTICS],
       grantedCommands: [GrantableCommand.THONG_BAO],

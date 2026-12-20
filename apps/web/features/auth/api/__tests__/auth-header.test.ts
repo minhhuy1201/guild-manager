@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { GUILD_HEADER } from "@guild/shared/schemas";
+
 import { ApiError } from "@/lib/api-client";
 
 /**
@@ -15,19 +17,44 @@ vi.mock("next/headers", () => ({
   cookies: () => Promise.resolve(cookieStore),
 }));
 
-const { authHeader } = await import("../session");
+const { authHeader, guildHeader } = await import("../session");
 
 describe("authHeader", () => {
   beforeEach(() => {
     cookieStore.get.mockReset();
   });
 
+  /**
+   * Serve cookies by name, as the real store does.
+   * @param jar - Cookie values by name
+   */
+  function setCookies(jar: Record<string, string>) {
+    cookieStore.get.mockImplementation((name: string) =>
+      name in jar ? { value: jar[name] } : undefined
+    );
+  }
+
   it("gắn Bearer token khi cookie còn access token", async () => {
-    cookieStore.get.mockReturnValue({ value: "access-token-gia" });
+    setCookies({ access_token: "access-token-gia" });
 
     await expect(authHeader()).resolves.toEqual({
       Authorization: "Bearer access-token-gia",
     });
+  });
+
+  it("Admin đã chọn bang thì mọi lời gọi mang thêm GUILD_HEADER", async () => {
+    setCookies({ access_token: "access-token-gia", active_guild: "lon-ton" });
+
+    await expect(authHeader()).resolves.toEqual({
+      Authorization: "Bearer access-token-gia",
+      [GUILD_HEADER]: "lon-ton",
+    });
+  });
+
+  it("chưa chọn bang thì không gửi header", async () => {
+    setCookies({});
+
+    await expect(guildHeader()).resolves.toEqual({});
   });
 
   it("thiếu access token thì ném ApiError 401 với câu hiện cho người dùng", async () => {

@@ -4,6 +4,7 @@ import type { ClassSurvey } from '@guild/shared/schemas';
 import type {
   ActionRow,
   CommandLinks,
+  GuildPingLinks,
   MessagePayload,
 } from './commands/command.types';
 import { encodeSurveyFillId } from './custom-id';
@@ -70,7 +71,7 @@ function surveyButtons(surveyId: string, webOrigin: string): ActionRow {
  */
 export function buildSurveyMessage(
   survey: ClassSurvey,
-  links: Pick<CommandLinks, 'webOrigin' | 'guildRoleId'>,
+  links: GuildPingLinks,
 ): MessagePayload {
   const deadline = formatVnDay(new Date(survey.closesAt));
 
@@ -115,7 +116,7 @@ export type SurveyReminderAudience = {
 export function buildSurveyReminder(
   survey: ClassSurvey,
   audience: SurveyReminderAudience,
-  links: Pick<CommandLinks, 'webOrigin'>,
+  links: CommandLinks,
 ): MessagePayload {
   const deadline = formatVnDay(new Date(survey.closesAt));
   const unlinkedNote =

@@ -6,18 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ROUTES } from "@/config/routes";
 
-const { logout, replace, refresh, contentProps } = vi.hoisted(() => ({
+const { logout, contentProps } = vi.hoisted(() => ({
   logout: vi.fn(),
-  replace: vi.fn(),
-  refresh: vi.fn(),
   // Filled by the mocked DropdownMenuContent below; the positioning config is a prop, not a DOM
   // attribute, so this is the only place a test can read it.
   contentProps: { current: null as Record<string, unknown> | null },
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace, refresh }),
-}));
 vi.mock("../../api/login-action", () => ({ logout }));
 vi.mock("@/components/ui/dropdown-menu", async (importOriginal) => {
   const actual =
@@ -55,14 +50,14 @@ import { UserMenu } from "../user-menu";
 /**
  * Render the menu and open it.
  * @param label - Display label of the signed-in user
- * @param canRaceCats - Whether the signed-in user may open the cat race screen
+ * @param variant - Header avatar or tab bar slot
  * @returns The trigger button
  */
 async function openMenu(
   label: string | null = "Mèo Mập",
-  canRaceCats = false
+  variant: "avatar" | "tab" = "avatar"
 ): Promise<HTMLElement> {
-  render(<UserMenu label={label} discordId="123456789012345678" avatarHash={null} canRaceCats={canRaceCats} />);
+  render(<UserMenu label={label} discordId="123456789012345678" avatarHash={null} variant={variant} />);
   const trigger = screen.getByRole("button");
 
   await act(async () => {
@@ -77,14 +72,12 @@ afterEach(cleanup);
 describe("UserMenu", () => {
   beforeEach(() => {
     logout.mockClear().mockResolvedValue(undefined);
-    replace.mockClear();
-    refresh.mockClear();
     contentProps.current = null;
   });
 
   it("nút avatar tự xưng tên chủ tài khoản cho trình đọc màn hình", () => {
     render(
-      <UserMenu label="Mèo Mập" discordId="123456789012345678" avatarHash={null} canRaceCats={false} />
+      <UserMenu label="Mèo Mập" discordId="123456789012345678" avatarHash={null} variant="avatar" />
     );
 
     expect(screen.getByRole("button").getAttribute("aria-label")).toBe(
@@ -94,7 +87,7 @@ describe("UserMenu", () => {
 
   it("chưa biết tên thì nhãn chỉ còn Menu tài khoản, và avatar hiện dấu hỏi", () => {
     render(
-      <UserMenu label={null} discordId="123456789012345678" avatarHash={null} canRaceCats={false} />
+      <UserMenu label={null} discordId="123456789012345678" avatarHash={null} variant="avatar" />
     );
 
     expect(screen.getByRole("button").getAttribute("aria-label")).toBe(
@@ -103,19 +96,21 @@ describe("UserMenu", () => {
     expect(screen.getByText("?")).toBeTruthy();
   });
 
-  it("admin thấy mục Đua mèo trước Đăng xuất, thành viên thì không", async () => {
-    await openMenu("Mèo Mập", true);
+  it("Đua mèo đã chuyển sang menu Quản lý nên menu tài khoản chỉ còn Đăng xuất", async () => {
+    await openMenu();
 
     const items = [...document.querySelectorAll("[role='menuitem']")].map(
       (item) => item.textContent
     );
-    expect(items.indexOf("Đua mèo")).toBeGreaterThanOrEqual(0);
-    expect(items.indexOf("Đua mèo")).toBeLessThan(items.indexOf("Đăng xuất"));
-    cleanup();
+    expect(items).toEqual(["Đăng xuất"]);
+  });
 
-    await openMenu("Mèo Mập", false);
+  it("ở thanh tab điện thoại là ô Tôi, menu mở lên phía trên", async () => {
+    const trigger = await openMenu("Mèo Mập", "tab");
 
-    expect(screen.queryByText("Đua mèo")).toBeNull();
+    expect(trigger.textContent).toContain("Tôi");
+    expect(contentProps.current?.side).toBe("top");
+    expect(screen.getByText("Đăng xuất")).toBeTruthy();
   });
 
   it("mở menu thì thấy tên ở trên và Đăng xuất ở dưới", async () => {
@@ -136,7 +131,9 @@ describe("UserMenu", () => {
     expect(labels).toEqual([]);
   });
 
-  it("bấm Đăng xuất thì xoá phiên rồi mới chuyển về trang đăng nhập", async () => {
+  it("bấm Đăng xuất thì xoá phiên rồi tải lại trang đăng nhập để xoá cache", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
     await openMenu();
 
     await act(async () => {
@@ -144,11 +141,12 @@ describe("UserMenu", () => {
     });
 
     expect(logout).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenCalledWith(ROUTES.login);
-    expect(refresh).toHaveBeenCalledTimes(1);
-    expect(replace.mock.invocationCallOrder[0]).toBeLessThan(
-      refresh.mock.invocationCallOrder[0]
+    // A full load, not router.replace + refresh: only a reload empties the TanStack Query cache.
+    expect(assign).toHaveBeenCalledWith(ROUTES.login);
+    expect(logout.mock.invocationCallOrder[0]).toBeLessThan(
+      assign.mock.invocationCallOrder[0]
     );
+    vi.unstubAllGlobals();
   });
 
   it("menu neo vào cạnh trái avatar nhưng được phép lật khi màn hình hẹp", async () => {

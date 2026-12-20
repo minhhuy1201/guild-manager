@@ -23,6 +23,8 @@
     "pretest": "pnpm --filter @guild/shared build",
     "test": "jest",
     "pretest:cov": "pnpm --filter @guild/shared build",
+    "pretest:isolation": "pnpm --filter @guild/shared build",
+    "test:isolation": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.integration.config.js",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "db:up": "docker compose -f ../../docker-compose.yml up -d db",

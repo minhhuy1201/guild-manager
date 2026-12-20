@@ -7,11 +7,12 @@ import {
   AttendanceHistoryScope,
   AttendanceLogTable,
   AttendanceSummaryDashboard,
+  AttendanceTabs,
 } from "@/features/attendance";
 import { getSession } from "@/features/auth/server";
 
 export const metadata: Metadata = {
-  title: "Lịch sử điểm danh - Mèo Mập Giang Hồ",
+  title: "Lịch sử điểm danh - Liên đoàn Mèo Mập",
   description: "Lịch sử điểm danh của các thành viên bang hội",
 };
 
@@ -36,6 +37,7 @@ export default async function AttendanceHistoryPage() {
         title="Lịch sử điểm danh"
         description="Câu trả lời của cả bang theo từng trận và từng lưu phái."
       />
+      <AttendanceTabs active="history" />
       <AttendanceHistoryScope />
       <AttendanceSummaryDashboard />
       <AttendanceLogTable />

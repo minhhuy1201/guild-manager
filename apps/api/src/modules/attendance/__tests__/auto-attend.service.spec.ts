@@ -7,6 +7,9 @@ import { CharactersService } from '../../characters/characters.public';
 import { AutoAttendService } from '../auto-attend.service';
 import { vn } from '../../../__tests__/vn-date';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 const NOW = vn('2026-10-27T12:00');
 const CHARACTER_ID = 'char-1';
 
@@ -157,18 +160,19 @@ describe('AutoAttendService', () => {
     });
 
     it('reads nothing for no sessions', async () => {
-      await expect(service.windowsForSessions([])).resolves.toEqual([]);
+      await expect(service.windowsForSessions(GUILD, [])).resolves.toEqual([]);
       expect(prisma.autoAttendPeriod.findMany).not.toHaveBeenCalled();
     });
 
-    it('asks only for periods that can reach the closing moments read', async () => {
-      await service.windowsForSessions([
+    it('asks only for the Guild’s members’ periods that can reach the closing moments read', async () => {
+      await service.windowsForSessions(GUILD, [
         session('a', '2026-10-27'),
         session('b', '2026-10-31'),
       ]);
 
       expect(prisma.autoAttendPeriod.findMany).toHaveBeenCalledWith({
         where: {
+          character: { guildId: GUILD },
           enabledAt: { lt: vn('2026-10-31T12:00') },
           OR: [
             { disabledAt: null },
@@ -182,7 +186,7 @@ describe('AutoAttendService', () => {
       prisma.autoAttendPeriod.findMany.mockResolvedValue([RUNNING]);
 
       await expect(
-        service.windowsForSessions([session('a', '2026-10-27')]),
+        service.windowsForSessions(GUILD, [session('a', '2026-10-27')]),
       ).resolves.toEqual([
         {
           id: RUNNING.id,
