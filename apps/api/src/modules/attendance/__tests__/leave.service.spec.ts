@@ -460,6 +460,29 @@ describe('LeaveService', () => {
       });
     });
 
+    it('reports whose leave it is once the caller may cancel it', async () => {
+      prisma.leave.findUnique.mockResolvedValue(
+        leaveRow({ characterId: OTHER_CHARACTER }),
+      );
+      const report = jest.fn();
+
+      await service.cancel(GUILD, 'leave-1', ADMIN, report);
+
+      expect(report).toHaveBeenCalledWith(OTHER_CHARACTER);
+    });
+
+    it('reports nothing when the caller may not cancel it', async () => {
+      prisma.leave.findUnique.mockResolvedValue(
+        leaveRow({ characterId: OTHER_CHARACTER }),
+      );
+      const report = jest.fn();
+
+      await expect(
+        service.cancel(GUILD, 'leave-1', MEMBER, report),
+      ).rejects.toThrow(ForbiddenException);
+      expect(report).not.toHaveBeenCalled();
+    });
+
     it('returns an already cancelled leave untouched', async () => {
       prisma.leave.findUnique.mockResolvedValue(
         leaveRow({ cancelledAt: vn('2026-10-03T08:00') }),

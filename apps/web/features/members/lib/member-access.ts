@@ -1,4 +1,5 @@
 import { GuildRole } from "@guild/shared/enums";
+import { ADMIN_MANAGED_ROLES } from "@guild/shared/lib";
 import type { GuildMember } from "@guild/shared/schemas";
 
 /** What the viewer may do to one member row. */
@@ -20,12 +21,6 @@ const MEMBER_ROWS_ONLY =
 
 /** Lock reason for a viewer who writes nothing. */
 const READ_ONLY = "Bạn chỉ xem được danh sách thành viên";
-
-/** Roles whose rows only an Admin writes. */
-const ADMIN_MANAGED_ROLES: readonly GuildRole[] = [
-  GuildRole.ADMIN,
-  GuildRole.GUILD_LEADER,
-];
 
 /**
  * What a viewer may do to a member's row.

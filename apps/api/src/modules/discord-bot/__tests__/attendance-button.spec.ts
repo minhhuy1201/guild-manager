@@ -1,5 +1,10 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
-import { Capability, GrantableCommand, GuildRole } from '@guild/shared/enums';
+import {
+  AuditResult,
+  Capability,
+  GrantableCommand,
+  GuildRole,
+} from '@guild/shared/enums';
 import { can } from '@guild/shared/lib';
 
 import { TOKEN_TYPE } from '../../../common';
@@ -8,6 +13,7 @@ import {
   NOT_LINKED,
   type AttendanceButtonOutcome,
 } from '../attendance-board';
+import { ATTENDANCE_ON_BEHALF_ACTION } from '../bot-audit';
 import type { CommandDeps, MessagePayload } from '../commands/command.types';
 import { INTERACTION_RESPONSE_TYPE, MESSAGE_FLAG } from '../discord.constants';
 import { InteractionRouter } from '../interaction-router';
@@ -343,6 +349,68 @@ describe('lỗi từ AttendanceService', () => {
         flags: MESSAGE_FLAG.ephemeral,
       },
     });
+  });
+});
+
+describe('Member bấm nút của người khác', () => {
+  it('bị từ chối bằng một câu, và ghi một dòng DENIED vào nhật ký', async () => {
+    const mark = jest
+      .fn()
+      .mockRejectedValue(
+        new ForbiddenException('Bạn chỉ điểm danh được cho nhân vật của mình.'),
+      );
+    const resolve = jest.fn().mockResolvedValue({
+      actor: {
+        sub: '111',
+        role: GuildRole.MEMBER,
+        type: TOKEN_TYPE.access,
+        capabilities: [],
+        grantedCommands: [],
+      },
+      guildId: GUILD,
+      character: {
+        guildId: GUILD,
+        id: 'nguoi-bam',
+        name: 'Người bấm',
+        discordId: '111',
+      },
+    });
+    const record = jest.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({ mark, resolve });
+    const router = new InteractionRouter(
+      deps.attendance,
+      deps.battleSessions,
+      deps.characters,
+      deps.actors,
+      { get: jest.fn().mockReturnValue('') } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { record } as never,
+    );
+
+    const reply = await router.route(PRESS);
+
+    expect(reply).toMatchObject({
+      data: { content: 'Bạn chỉ điểm danh được cho nhân vật của mình.' },
+    });
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: ATTENDANCE_ON_BEHALF_ACTION,
+        result: AuditResult.DENIED,
+        guildId: GUILD,
+        targetId: 'meo-beo-k7ma3x',
+        payload: { sessionId: 'session-1', isPresent: true },
+      }),
+    );
   });
 });
 

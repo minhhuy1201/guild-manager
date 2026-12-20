@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto';
 
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { GuildRole, type GuildClass } from '@guild/shared/enums';
@@ -50,6 +55,7 @@ import {
   readServerMember,
   type DiscordConfig,
   type DiscordProfile,
+  type DiscordSignIn,
 } from './discord-oauth';
 import { resolveMembership, type Membership } from './membership';
 import { safeRedirect, webUrl } from './oauth-redirect';
@@ -79,6 +85,8 @@ const CALLBACK_PATH = '/dang-nhap/discord';
  */
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     // AppConfigService is only a type alias of ConfigService<Env>, so the token must be explicit.
     @Inject(ConfigService) private readonly config: AppConfigService,
@@ -138,6 +146,28 @@ export class AuthService {
     ).catch(() => null);
     if (!signIn) return this.errorUrl(AUTH_ERROR.upstream, state.redirect);
 
+    // The database reads and writes after the exchange can reject too; the browser still needs a URL.
+    return this.signInUrl(signIn, state.redirect).catch((error: unknown) => {
+      this.logger.error(
+        'Đăng nhập Discord thất bại sau khi đổi mã',
+        error as Error,
+      );
+
+      return this.errorUrl(AUTH_ERROR.upstream, state.redirect);
+    });
+  }
+
+  /**
+   * Decide the member's standing from the Discord profile, write what the sign-in changes, and say
+   * where to send them.
+   * @param signIn - The profile and access token Discord returned
+   * @param redirect - Path to return to after login
+   * @returns The absolute URL for the Location header
+   */
+  private async signInUrl(
+    signIn: DiscordSignIn,
+    redirect: string,
+  ): Promise<string> {
     const { profile, accessToken } = signIn;
     const existing = await this.characters.findByDiscordId(profile.id);
     const isRescue = isRescueAdmin(
@@ -154,7 +184,7 @@ export class AuthService {
         )
           .then((member) => ({ member }))
           .catch(() => null);
-    if (!read) return this.errorUrl(AUTH_ERROR.upstream, state.redirect);
+    if (!read) return this.errorUrl(AUTH_ERROR.upstream, redirect);
 
     const membership = resolveMembership({
       member: read.member,
@@ -173,14 +203,14 @@ export class AuthService {
     switch (membership.kind) {
       case 'rescue':
         if (existing) await this.touchLogin(existing, profile, null);
-        return this.exchangeUrl(profile.id, state.redirect);
+        return this.exchangeUrl(profile.id, redirect);
       case 'admin':
         await this.touchLogin(
           existingOf(existing),
           profile,
           membership.syncClass,
         );
-        return this.exchangeUrl(profile.id, state.redirect);
+        return this.exchangeUrl(profile.id, redirect);
       case 'member': {
         const member = existingOf(existing);
         if (membership.moveFrom !== null) {
@@ -191,12 +221,12 @@ export class AuthService {
           );
         }
         await this.touchLogin(member, profile, membership.syncClass);
-        return this.exchangeUrl(profile.id, state.redirect);
+        return this.exchangeUrl(profile.id, redirect);
       }
       case 'register':
-        return this.startRegistration(profile, membership, state.redirect);
+        return this.startRegistration(profile, membership, redirect);
       case 'refused':
-        return this.errorUrl(membership.reason, state.redirect);
+        return this.errorUrl(membership.reason, redirect);
       default:
         return assertNever(membership);
     }

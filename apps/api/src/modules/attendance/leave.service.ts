@@ -199,6 +199,7 @@ export class LeaveService {
    * @param guildId - The active Guild, which the leave's member must belong to
    * @param id - Leave to cancel
    * @param actor - JWT payload of the caller
+   * @param reportTarget - Told whose leave it is once the caller may cancel it, for the audit log
    * @returns The leave; unchanged when it was already cancelled
    * @throws NotFoundException when no such leave exists in the active Guild
    * @throws ForbiddenException when a member cancels somebody else's leave
@@ -207,6 +208,7 @@ export class LeaveService {
     guildId: GuildId,
     id: string,
     actor: RequestActor,
+    reportTarget?: (characterId: string) => void,
   ): Promise<Leave> {
     const [found, own] = await Promise.all([
       this.prisma.leave.findUnique({ where: { id, character: { guildId } } }),
@@ -218,6 +220,7 @@ export class LeaveService {
     if (!isAdmin && found.characterId !== own) {
       throw new ForbiddenException(NOT_YOUR_LEAVE);
     }
+    reportTarget?.(found.characterId);
     if (found.cancelledAt) return toLeave(found);
 
     const cancelled = await this.prisma.leave.update({

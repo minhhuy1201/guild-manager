@@ -1,9 +1,5 @@
-import {
-  AuditResult,
-  Capability,
-  GrantableCommand,
-  GuildRole,
-} from '@guild/shared/enums';
+import { ForbiddenException } from '@nestjs/common';
+import { AuditResult, Capability, GrantableCommand } from '@guild/shared/enums';
 import { can, canRunCommand } from '@guild/shared/lib';
 import type {
   AttendanceRecord,
@@ -12,6 +8,7 @@ import type {
 } from '@guild/shared/schemas';
 
 import type { RequestActor } from '../../common';
+import { actingGuildOf } from './acting-guild';
 import { ATTENDANCE_ON_BEHALF_ACTION, botEntry } from './bot-audit';
 import type {
   ActionRow,
@@ -340,23 +337,38 @@ export async function handleAttendanceButton(
   // everyone but an Admin the read rides alongside the write instead of waiting for it.
   const rowRead = deps.characters.findById(pressed.characterId);
   // The presser's Guild, not one read off the button: `mark` then refuses a character or a day of
-  // the other Guild as missing. Only an Admin acts across Guilds, so only theirs follows the
-  // character the button names (a day of a third Guild is still refused by `mark`).
-  const guildId =
-    resolved.actor.role === GuildRole.ADMIN
-      ? ((await rowRead)?.guildId ?? resolved.guildId)
-      : resolved.guildId;
+  // the other Guild as missing (a day of a third Guild is still refused by `mark`).
+  const guildId = await actingGuildOf(resolved, () => rowRead);
 
   const [, row] = await Promise.all([
-    deps.attendance.mark(
-      guildId,
-      {
-        characterId: pressed.characterId,
-        sessionId: pressed.sessionId,
-        isPresent: pressed.isPresent,
-      },
-      actor,
-    ),
+    deps.attendance
+      .mark(
+        guildId,
+        {
+          characterId: pressed.characterId,
+          sessionId: pressed.sessionId,
+          isPresent: pressed.isPresent,
+        },
+        actor,
+      )
+      .catch(async (error: unknown) => {
+        // A refusal for missing rights is logged like the others the bot records; the router still
+        // turns the rethrown exception into the member's sentence.
+        if (error instanceof ForbiddenException) {
+          await deps.audit.record(
+            botEntry(
+              resolved,
+              callerDiscordId(interaction),
+              ATTENDANCE_ON_BEHALF_ACTION,
+              AuditResult.DENIED,
+              { sessionId: pressed.sessionId, isPresent: pressed.isPresent },
+              pressed.characterId,
+            ),
+          );
+        }
+
+        throw error;
+      }),
     rowRead,
   ]);
 

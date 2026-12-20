@@ -1,7 +1,12 @@
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { GuildRole } from '@guild/shared/enums';
 
-import { JwtAuthGuard, TOKEN_TYPE, type RequestActor } from '../../../common';
+import {
+  JwtAuthGuard,
+  TOKEN_TYPE,
+  type AuditedRequest,
+  type RequestActor,
+} from '../../../common';
 import { LeaveController } from '../leave.controller';
 import type { LeaveService } from '../leave.service';
 
@@ -54,8 +59,33 @@ describe('LeaveController', () => {
   });
 
   it('cancels by id for the caller', async () => {
-    await controller.cancel(GUILD, 'l1', USER);
+    await controller.cancel(GUILD, 'l1', USER, {} as AuditedRequest);
 
-    expect(leaves.cancel).toHaveBeenCalledWith(GUILD, 'l1', USER);
+    expect(leaves.cancel).toHaveBeenCalledWith(
+      GUILD,
+      'l1',
+      USER,
+      expect.any(Function),
+    );
+  });
+
+  it('leaves the leave’s member on the request for the audit interceptor', async () => {
+    const request = {} as AuditedRequest;
+    leaves.cancel.mockImplementation(
+      (
+        _g: string,
+        _i: string,
+        _u: RequestActor,
+        report: (id: string) => void,
+      ) => {
+        report('char-9');
+
+        return Promise.resolve({ id: 'l1' });
+      },
+    );
+
+    await controller.cancel(GUILD, 'l1', USER, request);
+
+    expect(request.auditTargetId).toBe('char-9');
   });
 });

@@ -14,7 +14,7 @@ decision model on the Vercel AI Gateway, and prints a labelled answer with the p
 choice, a score or a probability. It cannot tell you that line 42 forgot an RBAC check. Code review
 stays with the `pr-review` skill and the `pre-push-review-gate.sh` hook.
 
-**It does not gate anything.** The nine required checks in the repository ruleset are the only thing
+**It does not gate anything.** The ten required checks in the repository ruleset are the only thing
 that can block a merge. The triage job is not one of them and must never become one: its answer is a
 probability, and a probabilistic required check is a flaky required check.
 
@@ -113,7 +113,7 @@ install → lint / typecheck / test / build / Sonar → (red) → Triage → run
   that later runs edit in place rather than stacking up.
 - It is skipped entirely on a docs-only commit, because the jobs it depends on are skipped too.
 
-**It covers seven of the nine required checks.** CodeQL and Security (Trivy, dependency review)
+**It covers eight of the ten required checks.** CodeQL and Security (Trivy, dependency review)
 live in their own workflow files, and `needs:` cannot reach across workflows, so a run that is red
 *only* from one of those gets no triage. That is a known limit, not an oversight: both are security
 scanners that already report a specific finding with a file and a rule id, which is the thing

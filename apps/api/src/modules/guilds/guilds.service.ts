@@ -24,6 +24,17 @@ import {
 const ROLE_TAKEN =
   'Role này đang là role của bang khác. Mỗi bang cần một role riêng.';
 
+/** Shown when the role picked for a Guild is already the role of a class. */
+const ROLE_IS_CLASS_ROLE =
+  'Role này đang là role của một lưu phái. Role của bang phải khác role lưu phái.';
+
+/** Shown when a class role picked is already the role that marks a Guild. */
+const CLASS_ROLE_IS_GUILD_ROLE =
+  'Role này đang là role của một bang. Role lưu phái phải khác role bang.';
+
+/** Prisma error code for a unique constraint violation. */
+const UNIQUE_VIOLATION = 'P2002';
+
 /**
  * The one owner of the Guild rows and of the Discord configuration hanging off them: each Guild's
  * role and channels, and the class roles of the whole Federation. Nothing else reads or writes
@@ -108,7 +119,7 @@ export class GuildsService implements GuildDirectory {
    * @param guildId - The Guild
    * @param input - The role and every channel; null clears one
    * @returns The configuration as saved
-   * @throws ConflictException when the role already marks another Guild
+   * @throws ConflictException when the role already marks another Guild or stands for a class
    */
   async updateDiscordConfig(
     guildId: GuildId,
@@ -119,6 +130,13 @@ export class GuildsService implements GuildDirectory {
         where: { discordRoleId: input.roleId, id: { not: guildId } },
       });
       if (holder) throw new ConflictException(ROLE_TAKEN);
+
+      // A class role that also marked a Guild would put the sign-in of the other Guild's members
+      // into this one.
+      const classRole = await this.prisma.classRole.findFirst({
+        where: { discordRoleId: input.roleId },
+      });
+      if (classRole) throw new ConflictException(ROLE_IS_CLASS_ROLE);
     }
 
     const picked = Object.entries(input.channels).flatMap(
@@ -128,14 +146,22 @@ export class GuildsService implements GuildDirectory {
           : [{ guildId, purpose: purpose as BotChannelPurpose, channelId }],
     );
 
-    await this.prisma.$transaction([
-      this.prisma.guild.update({
-        where: { id: guildId },
-        data: { discordRoleId: input.roleId },
-      }),
-      this.prisma.botChannel.deleteMany({ where: { guildId } }),
-      this.prisma.botChannel.createMany({ data: picked }),
-    ]);
+    try {
+      await this.prisma.$transaction([
+        this.prisma.guild.update({
+          where: { id: guildId },
+          data: { discordRoleId: input.roleId },
+        }),
+        this.prisma.botChannel.deleteMany({ where: { guildId } }),
+        this.prisma.botChannel.createMany({ data: picked }),
+      ]);
+    } catch (error) {
+      // The check above and this write are two steps: another save can take the role in between,
+      // and `Guild_discordRoleId_key` then rejects this one. Only that constraint (or a concurrent
+      // channel save, whose retry is the caller's) reaches here as P2002.
+      if (isUniqueViolation(error)) throw new ConflictException(ROLE_TAKEN);
+      throw error;
+    }
 
     return this.discordConfig(guildId);
   }
@@ -171,6 +197,7 @@ export class GuildsService implements GuildDirectory {
    * Replace the class roles.
    * @param input - Every class; null clears one. Already checked to hold no role twice
    * @returns The class roles as saved
+   * @throws ConflictException when a picked role already marks a Guild
    */
   async setClassRoles(input: ClassRoles): Promise<ClassRoles> {
     const picked = Object.entries(input).flatMap(
@@ -179,6 +206,11 @@ export class GuildsService implements GuildDirectory {
           ? []
           : [{ guildClass: guildClass as GuildClass, discordRoleId }],
     );
+
+    const guildRole = await this.prisma.guild.findFirst({
+      where: { discordRoleId: { in: picked.map((row) => row.discordRoleId) } },
+    });
+    if (guildRole) throw new ConflictException(CLASS_ROLE_IS_GUILD_ROLE);
 
     await this.prisma.$transaction([
       this.prisma.classRole.deleteMany(),
@@ -219,4 +251,18 @@ export class GuildsService implements GuildDirectory {
       throw error;
     }
   }
+}
+
+/**
+ * Whether this error is a Prisma unique constraint violation.
+ * @param error - The caught error
+ * @returns true for P2002
+ */
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === UNIQUE_VIOLATION
+  );
 }

@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { GuildId, Leave } from '@guild/shared/schemas';
 
@@ -8,6 +16,8 @@ import {
   CurrentUser,
   JwtAuthGuard,
   characterIdOf,
+  reportedTargetOf,
+  type AuditedRequest,
   type RequestActor,
 } from '../../common';
 import { CreateLeaveDto } from './dto/create-leave.dto';
@@ -55,15 +65,20 @@ export class LeaveController {
    * @param guildId - The active Guild
    * @param id - Leave id
    * @param user - JWT payload attached by JwtAuthGuard
+   * @param request - The request; the leave's member is left on it for the audit interceptor
    * @returns The leave, unchanged when it was already cancelled
    */
   @Post(':id/cancel')
+  @AuditSelfService(reportedTargetOf)
   @ApiOperation({ summary: 'Hủy một lần nghỉ phép' })
   cancel(
     @CurrentGuild() guildId: GuildId,
     @Param('id') id: string,
     @CurrentUser() user: RequestActor,
+    @Req() request: AuditedRequest,
   ): Promise<Leave> {
-    return this.leaves.cancel(guildId, id, user);
+    return this.leaves.cancel(guildId, id, user, (characterId) => {
+      request.auditTargetId = characterId;
+    });
   }
 }

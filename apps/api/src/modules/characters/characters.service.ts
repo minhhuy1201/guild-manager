@@ -22,7 +22,12 @@ import {
   type UpdateCharacterInput,
 } from '@guild/shared/schemas';
 
-import { Clock, type JwtPayload, type RequestActor } from '../../common';
+import {
+  Clock,
+  UNKNOWN_GUILD,
+  type JwtPayload,
+  type RequestActor,
+} from '../../common';
 import { verifyResponse } from '../../config';
 import {
   PrismaService,
@@ -72,6 +77,12 @@ interface PrismaConflictMeta {
   };
 }
 
+/** A member row before and after a Guild move. */
+interface GuildMove {
+  member: GuildMemberRow;
+  moved: GuildMemberRow;
+}
+
 /** The action an automatic Guild move at sign-in is logged under. */
 const SIGN_IN_MOVE_ACTION = 'Chuyển bang lúc đăng nhập';
 
@@ -97,9 +108,6 @@ const ROW_CHANGED =
 
 /** Message when a non-Admin tries to move a member to another Guild. */
 const GUILD_FIELD_ADMIN_ONLY = 'Chỉ ADMIN được đổi bang của thành viên.';
-
-/** Message when an Admin moves a member to a Guild that does not exist. */
-const UNKNOWN_GUILD = 'Bang được chọn không tồn tại.';
 
 /** Message when appointing one more Guild Leader would pass the cap. */
 const LEADERS_FULL = `Bang này đã đủ ${MAX_GUILD_LEADERS} Đương Gia. Hãy bãi nhiệm một người trước khi phong thêm.`;
@@ -243,8 +251,9 @@ export class CharactersService {
   /**
    * Edit a member. The id never changes because other tables point at it.
    *
-   * The role, the Grants and the Guild are an Admin's alone, and Grants live only on a Manager: a
-   * member who leaves that role has both lists emptied in the same write, so promoting them again
+   * The role and the Grants belong to an Admin, or to a Guild Leader within what `memberWriteDenial`
+   * allows (Member and Manager rows only); the Guild belongs to an Admin alone. Grants live only on
+   * a Manager: a member who leaves that role has both lists emptied in the same write, so promoting them again
    * starts from nothing instead of quietly handing back what they once had.
    * @param guildId - The active Guild; a member of another Guild reads as missing
    * @param id - Member id
@@ -253,8 +262,8 @@ export class CharactersService {
    * @param onChange - Receives the member before and after, for the audit entry of the request
    * @returns The updated member
    * @throws NotFoundException when no such member exists in the active Guild
-   * @throws ForbiddenException when a non-Admin sends a role, a Grant or a Guild, or writes the row
-   * of a Manager or an Admin
+   * @throws ForbiddenException when the caller sends a role or a Grant `memberWriteDenial` refuses,
+   * a non-Admin sends a Guild, or the caller writes a row it refuses
    * @throws BadRequestException when Grants are sent for someone who is not a Manager, the Guild
    * sent does not exist, or this would demote the last admin
    * @throws ConflictException when the Discord ID already belongs to another member, or the
@@ -292,17 +301,30 @@ export class CharactersService {
     const data = withGrantInvariant(fields, currentRole);
 
     try {
-      const row = await this.write({ id, guildId }, data, currentRole);
       if (moveTo === undefined || moveTo === guildId) {
+        const row = await this.write({ id, guildId }, data, currentRole);
         onChange?.({ before, after: toMemberSnapshot(row) });
 
         return toGuildMember(row);
       }
 
-      await this.moveToGuild(id, moveTo, 'ADMIN');
-      const moved = await this.findById(id);
-      // The row was just written and moved in this call; only a concurrent delete empties it.
-      if (!moved) throw new NotFoundException(NOT_FOUND);
+      // One transaction, so a move that fails leaves the field edits unwritten too.
+      const now = this.clock.now();
+      const { row, change } = await this.prisma.$transaction(async (tx) => {
+        const written = await this.write(
+          { id, guildId },
+          data,
+          currentRole,
+          tx,
+        );
+
+        return {
+          row: written,
+          change: await this.moveInTransaction(tx, id, moveTo, now),
+        };
+      });
+      if (change) await this.afterMove(change, moveTo, 'ADMIN', now);
+      const moved = change?.moved ?? row;
       const after = toMemberSnapshot(moved);
       onChange?.({ before, after });
       // The request's own entry sits in the source Guild; the destination Guild's leader needs one too.
@@ -340,6 +362,7 @@ export class CharactersService {
    * @param data - Fields to write, already checked
    * @param judgedRole - The role the checks were made against; the write only lands while the row
    * still holds it, so the rank rule and the Grant invariant judge the row that changes
+   * @param tx - The caller's transaction to write in, when the write is one step of a larger one
    * @returns The updated Character row
    * @throws BadRequestException when this would demote the last admin, or appoint a Guild Leader
    * past the cap
@@ -348,6 +371,7 @@ export class CharactersService {
     target: { id: string; guildId: GuildId },
     data: UpdateCharacterInput,
     judgedRole: GuildRole,
+    tx?: PrismaTransactionClient,
   ): Promise<GuildMemberRow> {
     const where = { ...target, role: judgedRole };
 
@@ -356,17 +380,19 @@ export class CharactersService {
       data.role === judgedRole ||
       data.role === GuildRole.ADMIN
     ) {
-      return this.prisma.character.update({ where, data });
+      return (tx ?? this.prisma).character.update({ where, data });
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      await this.ensureNotLastAdmin(tx, target.id);
+    const guarded = async (db: PrismaTransactionClient) => {
+      await this.ensureNotLastAdmin(db, target.id);
       if (data.role === GuildRole.GUILD_LEADER) {
-        await this.ensureLeaderSeat(tx, target.guildId);
+        await this.ensureLeaderSeat(db, target.guildId);
       }
 
-      return tx.character.update({ where, data });
-    });
+      return db.character.update({ where, data });
+    };
+
+    return tx ? guarded(tx) : this.prisma.$transaction(guarded);
   }
 
   /**
@@ -494,27 +520,59 @@ export class CharactersService {
     cause: GuildMoveCause,
   ): Promise<void> {
     const now = this.clock.now();
-
-    const change = await this.prisma.$transaction(async (tx) => {
-      const member = await tx.character.findUnique({
-        where: { id: memberId },
-      });
-      if (!member) throw new NotFoundException(NOT_FOUND);
-      if (member.guildId === to) return null;
-
-      await this.releaseUnplayedCells(tx, memberId, member.guildId, now);
-      const moved = await tx.character.update({
-        where: { id: memberId },
-        data: { guildId: to, ...roleAfterMove(member.role as GuildRole) },
-      });
-
-      return { member, moved };
-    });
+    const change = await this.prisma.$transaction((tx) =>
+      this.moveInTransaction(tx, memberId, to, now),
+    );
 
     if (change === null) return;
+    await this.afterMove(change, to, cause, now);
+  }
+
+  /**
+   * The writes of a Guild move, for a caller that owns the transaction.
+   * @param tx - The transaction to write in
+   * @param memberId - The member to move
+   * @param to - The destination Guild
+   * @param now - The time the move happened
+   * @returns The row before and after, null when the member is already in `to`
+   * @throws NotFoundException when no such member exists
+   */
+  private async moveInTransaction(
+    tx: PrismaTransactionClient,
+    memberId: string,
+    to: GuildId,
+    now: Date,
+  ): Promise<GuildMove | null> {
+    const member = await tx.character.findUnique({ where: { id: memberId } });
+    if (!member) throw new NotFoundException(NOT_FOUND);
+    if (member.guildId === to) return null;
+
+    await this.releaseUnplayedCells(tx, member.id, member.guildId, now);
+    const moved = await tx.character.update({
+      where: { id: memberId },
+      data: { guildId: to, ...roleAfterMove(member.role as GuildRole) },
+    });
+
+    return { member, moved };
+  }
+
+  /**
+   * What follows a committed move: the log line, and a sign-in's own audit entries.
+   * @param change - The row before and after
+   * @param to - The destination Guild
+   * @param cause - What triggered the move
+   * @param now - The time the move happened
+   * @returns A promise resolving once the entries are written
+   */
+  private async afterMove(
+    change: GuildMove,
+    to: GuildId,
+    cause: GuildMoveCause,
+    now: Date,
+  ): Promise<void> {
     const { member, moved } = change;
     this.logger.log(
-      `Member ${memberId} moved ${member.guildId} -> ${to} (${cause}).`,
+      `Member ${member.id} moved ${member.guildId} -> ${to} (${cause}).`,
     );
     if (cause !== 'SIGN_IN') return;
 

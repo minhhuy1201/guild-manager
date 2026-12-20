@@ -1,3 +1,5 @@
+import { ConflictException } from '@nestjs/common';
+
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import type { DiscordServerClient } from '../discord-server.client';
 import { GuildsService } from '../guilds.service';
@@ -14,9 +16,17 @@ const ROWS = [
 function setup() {
   const findMany = jest.fn().mockResolvedValue(ROWS);
   const findFirst = jest.fn().mockResolvedValue(null);
+  const classRoleFindFirst = jest.fn().mockResolvedValue(null);
   const $transaction = jest.fn().mockResolvedValue([]);
   const prisma = {
-    guild: { findMany, findFirst },
+    guild: { findMany, findFirst, update: jest.fn() },
+    classRole: {
+      findFirst: classRoleFindFirst,
+      findMany: jest.fn().mockResolvedValue([]),
+      deleteMany: jest.fn(),
+      createMany: jest.fn(),
+    },
+    botChannel: { deleteMany: jest.fn(), createMany: jest.fn() },
     $transaction,
   } as unknown as PrismaService;
   const server = {
@@ -30,6 +40,7 @@ function setup() {
     service: new GuildsService(prisma, server),
     findMany,
     findFirst,
+    classRoleFindFirst,
     $transaction,
   };
 }
@@ -85,5 +96,72 @@ describe('GuildsService', () => {
       where: { discordRoleId: '111', id: { not: 'lon-ton' } },
     });
     expect($transaction).not.toHaveBeenCalled();
+  });
+
+  // Otherwise signing in with that role would also read as a class, and the other Guild's members
+  // holding it would be filed into this Guild.
+  it('updateDiscordConfig: role đang là role lưu phái thì 409, không ghi gì', async () => {
+    const { service, classRoleFindFirst, $transaction } = setup();
+    classRoleFindFirst.mockResolvedValue({ discordRoleId: '222' });
+
+    await expect(
+      service.updateDiscordConfig('lon-ton', {
+        roleId: '222',
+        channels: {} as never,
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect(classRoleFindFirst).toHaveBeenCalledWith({
+      where: { discordRoleId: '222' },
+    });
+    expect($transaction).not.toHaveBeenCalled();
+  });
+
+  it('updateDiscordConfig: hai lần lưu cùng lúc, lần thua P2002 thì 409 chứ không 500', async () => {
+    const { service, $transaction } = setup();
+    $transaction.mockRejectedValue({ code: 'P2002' });
+
+    await expect(
+      service.updateDiscordConfig('lon-ton', {
+        roleId: '333',
+        channels: {} as never,
+      }),
+    ).rejects.toThrow(
+      'Role này đang là role của bang khác. Mỗi bang cần một role riêng.',
+    );
+  });
+
+  it('updateDiscordConfig: lỗi khác P2002 giữ nguyên', async () => {
+    const { service, $transaction } = setup();
+    $transaction.mockRejectedValue(new Error('connection lost'));
+
+    await expect(
+      service.updateDiscordConfig('lon-ton', {
+        roleId: '333',
+        channels: {} as never,
+      }),
+    ).rejects.toThrow('connection lost');
+  });
+
+  it('setClassRoles: role đang đánh dấu một bang thì 409, không ghi gì', async () => {
+    const { service, findFirst, $transaction } = setup();
+    findFirst.mockResolvedValue(ROWS[0]);
+
+    await expect(
+      service.setClassRoles({ CUU_LINH: '111' } as never),
+    ).rejects.toThrow(
+      'Role này đang là role của một bang. Role lưu phái phải khác role bang.',
+    );
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { discordRoleId: { in: ['111'] } },
+    });
+    expect($transaction).not.toHaveBeenCalled();
+  });
+
+  it('setClassRoles: role không trùng role bang nào thì lưu', async () => {
+    const { service, $transaction } = setup();
+
+    await service.setClassRoles({ CUU_LINH: '444' } as never);
+
+    expect($transaction).toHaveBeenCalledTimes(1);
   });
 });

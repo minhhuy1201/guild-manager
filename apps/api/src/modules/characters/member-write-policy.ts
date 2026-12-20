@@ -1,5 +1,5 @@
 import { GuildRole } from '@guild/shared/enums';
-import { assertNever } from '@guild/shared/lib';
+import { ADMIN_MANAGED_ROLES, assertNever } from '@guild/shared/lib';
 
 /** How many Guild Leaders one Guild may have at once. */
 export const MAX_GUILD_LEADERS = 5;
@@ -22,15 +22,6 @@ const MEMBER_ROWS_ONLY =
 
 /** Message for a Member, whom the route guard already stops; kept so the rule stands on its own. */
 const NO_RIGHT = 'Bạn không có quyền thực hiện thao tác này.';
-
-/**
- * Roles only an Admin hands out, takes away, or writes the row of. A Guild Leader below them may
- * write everyone else in their Guild.
- */
-const ADMIN_MANAGED_ROLES: readonly GuildRole[] = [
-  GuildRole.ADMIN,
-  GuildRole.GUILD_LEADER,
-];
 
 /**
  * Whether a caller may write one member row: create, edit or delete it, and set its role.

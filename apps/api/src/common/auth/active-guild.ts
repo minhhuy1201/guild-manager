@@ -8,7 +8,7 @@ import type { CurrentActor } from './actor-lookup';
 export const DEFAULT_GUILD_ID: GuildId = 'giang-ho';
 
 /** Message when an Admin asks for a Guild that does not exist. */
-const UNKNOWN_GUILD = 'Bang được chọn không tồn tại.';
+export const UNKNOWN_GUILD = 'Bang được chọn không tồn tại.';
 
 /** Message for someone with no member row and no Guild; same sentence as `MemberGuard`. */
 const NO_GUILD =

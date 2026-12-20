@@ -273,9 +273,12 @@ describe('CharactersService', () => {
     });
 
     it('ADMIN chuyển bang: bang đích có dòng nhật ký riêng, bang nguồn dùng dòng của request', async () => {
-      // Reads in order: the member in the active Guild, inside the move, then after it.
+      // Reads in order: the member in the active Guild, then inside the move.
       prisma.character.findUnique
         .mockResolvedValueOnce(ROW)
+        .mockResolvedValueOnce(ROW);
+      // Writes in order: the field edit, then the move; both in one transaction.
+      prisma.character.update
         .mockResolvedValueOnce(ROW)
         .mockResolvedValueOnce({ ...ROW, guildId: 'lon-ton' });
 
@@ -286,6 +289,7 @@ describe('CharactersService', () => {
         { ...ADMIN, memberId: 'admin-row' },
       );
 
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(audit.record).toHaveBeenCalledTimes(1);
       const [[entry]] = audit.record.mock.calls as [[AuditEntryInput]];
       expect(entry).toMatchObject({

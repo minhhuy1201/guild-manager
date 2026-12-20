@@ -342,7 +342,7 @@ pnpm --filter api lint && pnpm --filter api typecheck && pnpm --filter api test
 pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web test
 ```
 
-That is the whole of what the six *code* checks run, minus the two builds. Three more run on a pull request without a local equivalent — the SonarQube quality gate, dependency review and Trivy — for nine required checks in total; see [`production.md`](production.md) §6.
+That is the whole of what the six *code* checks run, minus the two builds; the seventh, the Guild isolation test, is `pnpm --filter api test:isolation` above. Three more run on a pull request without a local equivalent - the SonarQube quality gate, dependency review and Trivy - for ten required checks in total; see [`production.md`](production.md) §6.
 
 Never commit: `.env*` (except `.env.example`), `apps/api/src/generated/`, `dist/`, `.next/`.
 

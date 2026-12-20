@@ -1,6 +1,6 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AuditResult, Capability, GuildRole } from '@guild/shared/enums';
+import { AuditResult, Capability } from '@guild/shared/enums';
 import { can } from '@guild/shared/lib';
 import { waitUntil } from '@vercel/functions';
 
@@ -17,6 +17,7 @@ import { CharactersService } from '../characters/characters.public';
 import { ClassSurveyService } from '../class-survey/class-survey.public';
 import { PovService } from '../pov/pov.public';
 import { ActorResolver } from './actor-resolver';
+import { actingGuildOf } from './acting-guild';
 import { botEntry, TEAM_NOTICE_RETRY_ACTION } from './bot-audit';
 import {
   buildOwnBoard,
@@ -423,14 +424,9 @@ export class InteractionRouter {
       return ephemeralText(NOT_TEAM_BUILDER);
     }
 
-    // Same rule as the attendance button: only an Admin acts across Guilds, so only theirs follows
-    // the member the alert names. Anyone else stays in their own Guild, where a foreign day is
-    // refused as missing.
-    const guildId =
-      resolved.actor.role === GuildRole.ADMIN
-        ? ((await this.characters.findById(retry.characterId))?.guildId ??
-          resolved.guildId)
-        : resolved.guildId;
+    const guildId = await actingGuildOf(resolved, () =>
+      this.characters.findById(retry.characterId),
+    );
 
     return deferredEphemeral(async () => {
       const report = await this.teamNotices.notifyMembers(

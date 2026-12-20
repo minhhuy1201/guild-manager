@@ -15,6 +15,7 @@ import {
   GuildRole,
   type GuildClass,
 } from "@guild/shared/enums";
+import { assignableRoles } from "@guild/shared/lib";
 import type { GuildMember } from "@guild/shared/schemas";
 
 import { FieldLabel } from "@/components/shared/field-label";
@@ -35,7 +36,6 @@ import {
   useUpdateMember,
 } from "../hooks/use-member-mutations";
 import { useClassSync } from "../hooks/use-class-sync";
-import { roleOptionsFor } from "../lib/role-options";
 import { GrantChecklist } from "./grant-checklist";
 
 interface MemberFormDialogProps {
@@ -106,7 +106,7 @@ function MemberForm({ member, onDone }: MemberFormProps) {
     discordId.trim() === "" || member?.discordId === session?.discordId;
   // Only an Admin or a Guild Leader changes roles and Grants; the API refuses them from anyone else,
   // this just keeps the controls out of a Manager's way.
-  const roleOptions = roleOptionsFor(session?.role);
+  const roleOptions = assignableRoles(session?.role);
   const canSetRole = roleOptions.length > 0;
   // A locked picker leaves the member in the role they have, and a Manager's Grants stay editable.
   const effectiveRole = member && isRoleLocked ? member.role : role;

@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { Logger, UnauthorizedException } from '@nestjs/common';
 import {
   Capability,
   GrantableCommand,
@@ -313,6 +313,26 @@ describe('AuthService.handleCallback', () => {
       now,
       GuildClass.CUU_LINH,
     );
+  });
+
+  it('ghi đăng nhập lỗi thì vẫn trả URL báo lỗi, không ném', async () => {
+    const { service, jwt, characters } = makeService({
+      characters: {
+        findByDiscordId: jest.fn().mockResolvedValue(ROW),
+        moveToGuild: jest.fn().mockRejectedValue(new Error('db down')),
+      },
+    });
+    jwt.verifyAsync.mockResolvedValue(validState);
+    mockDiscord(
+      { id: '123456789012345678', username: 'meobeo', avatar: null },
+      { roles: [LON_TON_ROLE, KIEM_ROLE] },
+    );
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+
+    const url = await service.handleCallback({ code: 'c', state: 's' });
+
+    expect(url).toContain(`error=${AUTH_ERROR.upstream}`);
+    expect(characters.touchLogin).not.toHaveBeenCalled();
   });
 
   it('không chuyển bang khi role bang khớp bang hiện tại', async () => {

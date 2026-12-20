@@ -572,7 +572,7 @@ rule does not appear there, so during any migration between the two, both endpoi
 | Restrict deletions, block force pushes | `main` cannot be deleted or rewritten |
 | Require a pull request | No direct push. 0 approvals required — a solo repository cannot self-approve, and a rule that always needs a bypass teaches the habit of bypassing |
 | Require conversation resolution | Every review thread answered before merge |
-| Require status checks (9) | The seven from CI, plus `Dependency review` and `Trivy scan`. Branches must be up to date with `main` first |
+| Require status checks (10) | The eight from CI (including `Guild isolation test`, the real-PostgreSQL suite, which joins the required checks with this change), plus `Dependency review` and `Trivy scan`. Branches must be up to date with `main` first |
 | **Require code scanning results** | `CodeQL` and `Trivy`, security alerts at `all`, other alerts at `errors`. This is the rule branch protection had no equivalent for |
 | Require signed commits | SSH signing; GitHub signs its own squash/rebase commits |
 | Require linear history | Merge commits are refused, so `squash` and `rebase` are the only methods offered |
@@ -743,7 +743,7 @@ gate.
 one Security tab holds everything rather than dependency findings living somewhere else. The part
 that does not overlap is `misconfig` and `secret` over files no other tool here opens.
 
-A Dependabot PR is an ordinary PR: `main` is protected, so the same nine required checks must pass
+A Dependabot PR is an ordinary PR: `main` is protected, so the same ten required checks must pass
 before it can be merged. Nothing reaches production without going through the pipeline in section 4.
 
 **Why there is a root `package.json`.** Security updates do not read the `directories` list in
