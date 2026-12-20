@@ -115,4 +115,19 @@ describe("SessionFormDialog", () => {
         .value
     ).toBe("11:00");
   });
+
+  it("lịch không cho chọn ngày trước hôm nay, hôm nay vẫn chọn được", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-10T09:00:00+07:00"));
+    renderDialog(null);
+
+    fireEvent.click(document.querySelector("#session-date-time")!);
+    const dayButton = (day: number) =>
+      document.querySelector<HTMLButtonElement>(
+        `[data-day="${new Date(2026, 8, day).toLocaleDateString("vi")}"]`
+      )!;
+
+    expect(dayButton(9).disabled).toBe(true);
+    expect(dayButton(10).disabled).toBe(false);
+  });
 });

@@ -4,6 +4,8 @@ import { useState, type ReactNode } from "react";
 import { CalendarDays, ChevronDown, Clock } from "lucide-react";
 import { vi } from "date-fns/locale";
 
+import { vnDateKey } from "@guild/shared/lib";
+
 import { FieldLabel } from "@/components/shared/field-label";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -28,6 +30,17 @@ const DATE_PLACEHOLDER = "Chọn ngày";
 /** Room for the icon in front plus "20:30", with air to spare; below `sm` the field takes its own row. */
 const TIME_INPUT_CLASS = "w-full pl-9 sm:w-32";
 
+/**
+ * Local midnight of today in Vietnam, the earliest day the calendar offers. Read in the guild's
+ * calendar, as every battle time is; the picker matches days against the viewer's local midnight.
+ * @returns The date
+ */
+function vnToday(): Date {
+  const [year, month, day] = vnDateKey(new Date()).split("-").map(Number);
+
+  return new Date(year, month - 1, day);
+}
+
 interface DateTimeFieldProps {
   /** Id of the date trigger, for its label */
   id: string;
@@ -47,6 +60,7 @@ interface DateTimeFieldProps {
 
 /**
  * A date/time field: the day is picked on a calendar popover, the time typed as 24h HH:mm.
+ * Days before today cannot be picked.
  * The time is a masked text input rather than `<input type="time">`, which an English browser draws
  * with an AM/PM field — its format follows the browser's locale and cannot be forced to 24h.
  * Not `<input type="datetime-local">`, because browsers render that in the machine's locale and an
@@ -138,6 +152,8 @@ export function DateTimeField({
               defaultMonth={parseDisplayDate(parts.date)}
               selected={parseDisplayDate(parts.date)}
               onSelect={handlePick}
+              // A battle or a deadline only ever lies ahead; today stays open for a battle tonight.
+              disabled={{ before: vnToday() }}
             />
           </PopoverContent>
         </Popover>
