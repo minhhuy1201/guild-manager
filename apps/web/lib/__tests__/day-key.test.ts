@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fromDayKey, toDayKey } from "../leave-date";
+import { fromDayKey, toDayKey } from "../day-key";
 
 describe("leave day keys", () => {
   it("toDayKey đọc ngày theo lịch của người chọn, không lệch múi giờ", () => {

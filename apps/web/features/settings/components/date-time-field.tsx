@@ -15,6 +15,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { fromDayKey } from "@/lib/day-key";
 import { cn } from "@/lib/utils";
 import {
   joinLocalValue,
@@ -29,17 +30,6 @@ const DATE_PLACEHOLDER = "Chọn ngày";
 
 /** Room for the icon in front plus "20:30", with air to spare; below `sm` the field takes its own row. */
 const TIME_INPUT_CLASS = "w-full pl-9 sm:w-32";
-
-/**
- * Local midnight of today in Vietnam, the earliest day the calendar offers. Read in the guild's
- * calendar, as every battle time is; the picker matches days against the viewer's local midnight.
- * @returns The date
- */
-function vnToday(): Date {
-  const [year, month, day] = vnDateKey(new Date()).split("-").map(Number);
-
-  return new Date(year, month - 1, day);
-}
 
 interface DateTimeFieldProps {
   /** Id of the date trigger, for its label */
@@ -153,7 +143,8 @@ export function DateTimeField({
               selected={parseDisplayDate(parts.date)}
               onSelect={handlePick}
               // A battle or a deadline only ever lies ahead; today stays open for a battle tonight.
-              disabled={{ before: vnToday() }}
+              // Today is the guild's (Vietnam) day, the one every battle time is read in.
+              disabled={{ before: fromDayKey(vnDateKey(new Date())) }}
             />
           </PopoverContent>
         </Popover>
