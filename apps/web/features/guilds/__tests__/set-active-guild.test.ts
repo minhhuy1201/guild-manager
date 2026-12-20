@@ -9,7 +9,7 @@ const auth = vi.hoisted(() => ({
 
 vi.mock("@/features/auth/server", () => auth);
 
-const { setActiveGuild } = await import("../api/switch-guild-action");
+const { setActiveGuild } = await import("../api/set-active-guild");
 
 const ME = {
   ok: true,

@@ -80,3 +80,10 @@ Spec: [`docs/specs/federation.md`](../specs/federation.md) (approved 2026-12-20)
 - **Decision:** (a) Ticket 16: a failed Team notice retry writes no audit entry, because `AuditResult` has only `SUCCESS` and `DENIED`; no `FAILED` value or migration is added. (b) Ticket 19: for an Admin move on the web, the source-guild and destination-guild lines may differ by a few milliseconds; they stay recognisable as one event through the shared `{fromGuildId, toGuildId}` payload and before/after. (c) Ticket 18: the `LAST_ADMIN` message shows inline in the dialog through the existing mutation error path, not as a toast. (d) Ticket 16: if the member's character row is gone, the Admin path falls back to the Admin's home guild, as the attendance button does.
 - **Reason:** each is the smallest change that keeps the existing protocol; a new enum value would need a shared enum change and a Prisma migration for little gain.
 - **Changes:** ticket 16 criterion "gửi thất bại ghi đúng kết quả thất bại"; ticket 19 criterion on one recognisable event; ticket 18 wording "toast".
+
+## 2026-12-20 - Guild switch writes its cookie through a Route Handler
+
+- **Decided by:** user (chủ app), approving the fix for the "This page couldn't load" flash
+- **Decision:** the header's Guild picker posts `{ guildId }` to the web app's own `POST /chon-bang` Route Handler, which runs the same Admin-list check and writes the `active_guild` cookie, answering 204 or `{ message }`. The `setActiveGuild` Server Action is gone; the check is a server-only function. The picker still reloads the page after a success.
+- **Reason:** a Server Action that writes a cookie makes Next stream a re-render of the open page back in its response. The reload started before that stream ended, and in production the cut-off stream (`TypeError: Error in input stream`) showed Next's global error screen until the reload landed.
+- **Changes:** `docs/plans/federation/architecture.md` line "setActiveGuild (server action)"; `features/guilds/api/switch-guild.ts` is exempt from the fetch lint rule because it calls the app's own route, not the backend.

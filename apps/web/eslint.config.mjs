@@ -133,7 +133,8 @@ const REACT_QUERY_MESSAGE =
 /**
  * `lib/api-client.ts` is the only caller of `fetch`: it prefixes the API URL, unwraps the envelope
  * and turns error statuses into `ApiError`. Tests stub fetch with `vi.stubGlobal("fetch", ...)`, a
- * string, so they need no exemption.
+ * string, so they need no exemption. `features/guilds/api/switch-guild.ts` is exempt because it
+ * posts to the app's own `/chon-bang` Route Handler, not the backend.
  *
  * @returns The ESLint config blocks that keep fetch inside the API client
  */
@@ -141,7 +142,7 @@ function apiClientRules() {
   return [
     {
       files: ["**/*.{ts,tsx}"],
-      ignores: ["lib/api-client.ts"],
+      ignores: ["lib/api-client.ts", "features/guilds/api/switch-guild.ts"],
       rules: {
         "no-restricted-globals": [
           "error",
