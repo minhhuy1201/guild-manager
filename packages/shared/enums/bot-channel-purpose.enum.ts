@@ -32,3 +32,35 @@ export const BOT_CHANNEL_PURPOSE_LABEL: Record<BotChannelPurpose, string> = {
 
 /** Purposes in display order. */
 export const BOT_CHANNEL_PURPOSES: BotChannelPurpose[] = Object.values(BotChannelPurpose);
+
+/** What kind of Discord channel a dropdown option is. */
+export const DISCORD_CHANNEL_KINDS = ["text", "announcement", "forum", "media"] as const;
+
+export type DiscordChannelKind = (typeof DISCORD_CHANNEL_KINDS)[number];
+
+/** Kinds treated as not accepting a plain bot message (unverified, see decision log); they are only mentioned with `<#id>`. */
+const MENTION_ONLY_KINDS: ReadonlySet<DiscordChannelKind> = new Set(["forum", "media"]);
+
+/**
+ * Purposes where the bot only mentions the channel (`<#id>`) and never posts into it, so a forum or
+ * media channel is allowed. The one place this rule lives; the other purposes get text and
+ * announcement channels only.
+ */
+const MENTION_ONLY_PURPOSES: ReadonlySet<BotChannelPurpose> = new Set([
+  BotChannelPurpose.KHAM_ACC,
+  BotChannelPurpose.NGHICH_THUY_HAN,
+  BotChannelPurpose.BAO_BAN,
+]);
+
+/**
+ * Whether a channel of this kind may be picked for this purpose.
+ * @param purpose - What the channel is for
+ * @param kind - The channel's kind
+ * @returns False for a forum or media channel on a purpose where the bot posts
+ */
+export function purposeAcceptsChannelKind(
+  purpose: BotChannelPurpose,
+  kind: DiscordChannelKind
+): boolean {
+  return !MENTION_ONLY_KINDS.has(kind) || MENTION_ONLY_PURPOSES.has(purpose);
+}

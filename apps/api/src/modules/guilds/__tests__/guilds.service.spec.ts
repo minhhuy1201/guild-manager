@@ -47,7 +47,9 @@ function setup() {
     roles: jest.fn().mockResolvedValue([{ id: '1', name: 'Giang Hồ' }]),
     channels: jest
       .fn()
-      .mockResolvedValue([{ id: '2', name: 'bang-chien', category: null }]),
+      .mockResolvedValue([
+        { id: '2', name: 'bang-chien', kind: 'text', category: null },
+      ]),
   } as unknown as DiscordServerClient;
 
   return {
@@ -93,7 +95,7 @@ describe('GuildsService', () => {
 
     await expect(service.serverOptions()).resolves.toEqual({
       roles: [{ id: '1', name: 'Giang Hồ' }],
-      channels: [{ id: '2', name: 'bang-chien', category: null }],
+      channels: [{ id: '2', name: 'bang-chien', kind: 'text', category: null }],
     });
   });
 

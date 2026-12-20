@@ -171,7 +171,11 @@ function GuildDiscordForm({ config, classRoles, server }: GuildDiscordFormProps)
               label={`Kênh ${BOT_CHANNEL_PURPOSE_LABEL[purpose]}`}
               icon={<Hash />}
               value={guildPicks.channels[purpose]}
-              options={channelPickOptions(server.channels, guildPicks.channels[purpose])}
+              options={channelPickOptions(
+                purpose,
+                server.channels,
+                guildPicks.channels[purpose]
+              )}
               onChange={(channelId) =>
                 setGuildDraft({
                   ...guildPicks,

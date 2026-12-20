@@ -1,3 +1,4 @@
+import type { DiscordChannelKind } from '@guild/shared/enums';
 import type {
   DiscordChannelOption,
   DiscordRoleOption,
@@ -27,12 +28,20 @@ export const serverChannelSchema = z.object({
 export type ServerChannel = z.infer<typeof serverChannelSchema>;
 
 /** Discord channel types (https://docs.discord.com/developers/resources/channel). */
-const CHANNEL_TYPE = { text: 0, category: 4, announcement: 5 } as const;
+const CHANNEL_TYPE = {
+  text: 0,
+  category: 4,
+  announcement: 5,
+  forum: 15,
+  media: 16,
+} as const;
 
-/** The channel types the bot posts to: a text channel and an announcement channel. */
-const POSTABLE_TYPES: ReadonlySet<number> = new Set([
-  CHANNEL_TYPE.text,
-  CHANNEL_TYPE.announcement,
+/** The channel types a dropdown can offer, by the kind the web filters on. */
+const KIND_BY_TYPE: ReadonlyMap<number, DiscordChannelKind> = new Map([
+  [CHANNEL_TYPE.text, 'text'],
+  [CHANNEL_TYPE.announcement, 'announcement'],
+  [CHANNEL_TYPE.forum, 'forum'],
+  [CHANNEL_TYPE.media, 'media'],
 ]);
 
 /**
@@ -55,7 +64,7 @@ export function toRoleOptions(
 }
 
 /**
- * The channels the bot can post to, in the order Discord shows them: top-level channels first, then
+ * The text, announcement, forum and media channels, in the order Discord shows them: top-level channels first, then
  * by category, then by position inside it.
  * @param channels - Every channel of the server the bot can see
  * @returns The options for a channel dropdown
@@ -81,16 +90,27 @@ export function toChannelOptions(
   };
 
   return channels
-    .filter((channel) => POSTABLE_TYPES.has(channel.type))
+    .filter((channel) => KIND_BY_TYPE.has(channel.type))
     .toSorted(
       (a, b) =>
         categoryPosition(a) - categoryPosition(b) ||
         (a.position ?? 0) - (b.position ?? 0),
     )
-    .map((channel) => ({
-      id: channel.id,
-      name: channel.name ?? channel.id,
-      category:
-        (channel.parent_id && categories.get(channel.parent_id)?.name) || null,
-    }));
+    .flatMap((channel) => {
+      const kind = KIND_BY_TYPE.get(channel.type);
+
+      return kind
+        ? [
+            {
+              id: channel.id,
+              name: channel.name ?? channel.id,
+              kind,
+              category:
+                (channel.parent_id &&
+                  categories.get(channel.parent_id)?.name) ||
+                null,
+            },
+          ]
+        : [];
+    });
 }

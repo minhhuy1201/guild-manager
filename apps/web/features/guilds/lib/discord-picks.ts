@@ -1,3 +1,7 @@
+import {
+  purposeAcceptsChannelKind,
+  type BotChannelPurpose,
+} from "@guild/shared/enums";
 import type {
   DiscordChannelOption,
   DiscordRoleOption,
@@ -47,22 +51,27 @@ export function rolePickOptions(
 }
 
 /**
- * The entries of a channel dropdown.
+ * The entries of a channel dropdown for one purpose; forum and media channels are listed only where
+ * the purpose accepts them.
+ * @param purpose - What the dropdown picks a channel for
  * @param channels - The channels the bot can see, in the server's order
  * @param current - The saved channel id, null when none
  * @returns One entry per channel, plus the saved one when the bot no longer sees it
  */
 export function channelPickOptions(
+  purpose: BotChannelPurpose,
   channels: readonly DiscordChannelOption[],
   current: string | null
 ): PickOption[] {
   return withCurrent(
-    channels.map((channel) => ({
-      id: channel.id,
-      label: channel.category
-        ? `#${channel.name} · ${channel.category}`
-        : `#${channel.name}`,
-    })),
+    channels
+      .filter((channel) => purposeAcceptsChannelKind(purpose, channel.kind))
+      .map((channel) => ({
+        id: channel.id,
+        label: channel.category
+          ? `#${channel.name} · ${channel.category}`
+          : `#${channel.name}`,
+      })),
     current,
     (id) => `Kênh bot không thấy (${id})`
   );
