@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   NotFoundException,
   PreconditionFailedException,
@@ -9,6 +10,7 @@ import { FixedClock } from '../../../common';
 import { BattleSessionsService } from '../../battle-sessions/battle-sessions.public';
 import { CharactersService } from '../../characters/characters.public';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import type { GuestsService } from '../guests.service';
 import { TeamBuilderService } from '../team-builder.service';
 import { guestsStub } from './guests-stub';
 import { vn } from '../../../__tests__/vn-date';
@@ -831,6 +833,82 @@ describe('TeamBuilderService.saveFormation', () => {
 
       expect(saved.matches).toHaveLength(1);
       expect(saved.matchCount).toBe(2);
+    });
+  });
+
+  describe('khách', () => {
+    /**
+     * Rebuild the service with a Guild that owns the given Guests.
+     * @param guestIds - Ids the Guild's Guest list holds
+     */
+    function withGuests(guestIds: string[]): void {
+      service = new TeamBuilderService(
+        prisma as unknown as PrismaService,
+        battleSessions as unknown as BattleSessionsService,
+        characters as unknown as CharactersService,
+        {
+          listIds: jest.fn().mockResolvedValue(new Set(guestIds)),
+        } as unknown as GuestsService,
+        new FixedClock(WEDNESDAY),
+      );
+    }
+
+    it('lưu khách của bang vào guestId, không vào characterId', async () => {
+      withGuests(['g1']);
+
+      await service.saveFormation(GUILD, 'session-thu', {
+        matches: [{ slots: { 'team-1-pos-1': 'guest:g1' }, notes: {} }],
+        version: 0,
+      });
+
+      expect(
+        tx.formationMatch.create.mock.calls[0][0].data.slots.create,
+      ).toEqual([
+        {
+          slotId: 'team-1-pos-1',
+          characterId: null,
+          guestId: 'g1',
+          note: null,
+        },
+      ]);
+    });
+
+    it('bỏ khách không thuộc bang', async () => {
+      withGuests(['g1']);
+
+      const result = await service.saveFormation(GUILD, 'session-thu', {
+        matches: [{ slots: { 'team-1-pos-1': 'guest:g-khac' }, notes: {} }],
+        version: 0,
+      });
+
+      expect(result.matches).toEqual([{ slots: {}, notes: {} }]);
+    });
+
+    it('bỏ ô "guest:" không có id', async () => {
+      withGuests(['g1']);
+
+      const result = await service.saveFormation(GUILD, 'session-thu', {
+        matches: [{ slots: { 'team-1-pos-1': 'guest:' }, notes: {} }],
+        version: 0,
+      });
+
+      expect(result.matches).toEqual([{ slots: {}, notes: {} }]);
+    });
+
+    it('từ chối khách ở ngày Bang Chiến và không ghi gì', async () => {
+      withGuests(['g1']);
+      battleSessions.findById.mockResolvedValue({
+        ...SAVED_DAY,
+        isGuildWar: true,
+      });
+
+      await expect(
+        service.saveFormation(GUILD, 'session-thu', {
+          matches: [{ slots: { 'team-1-pos-1': 'guest:g1' }, notes: {} }],
+          version: 0,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 });

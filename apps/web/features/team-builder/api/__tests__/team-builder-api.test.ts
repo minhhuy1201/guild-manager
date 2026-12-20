@@ -8,7 +8,11 @@ vi.mock("@/features/auth/server", () => ({
 
 const {
   announceFormation,
+  createGuest,
+  deleteGuest,
   fetchFormationWeeks,
+  fetchGuests,
+  updateGuest,
   fetchFormations,
   fetchTeamSettings,
   notifyTeamMembers,
@@ -66,6 +70,64 @@ describe("team builder API", () => {
     await expect(
       saveFormation({ sessionId: "s1", matches: [], version: 1 })
     ).resolves.toEqual({ ok: false, message: "Đội hình đã đổi", statusCode: 412 });
+  });
+
+  it("lists the Guild's Guests with the session's token", async () => {
+    const guests = [{ id: "g1", name: "Khách", guildClass: "TO_VAN" }];
+    const fetchMock = mockFetch({ status: 200, body: { data: guests } });
+
+    await expect(fetchGuests()).resolves.toEqual({ ok: true, data: guests });
+
+    const { url, init } = requestOf(fetchMock);
+    expect(url).toContain("/team-builder/guests");
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      "Bearer access-token-gia"
+    );
+  });
+
+  it("posts a new Guest", async () => {
+    const fetchMock = mockFetch({ status: 200, body: { data: {} } });
+    const input = { name: "Khách", guildClass: "TO_VAN" };
+
+    await createGuest(input as never);
+
+    const { url, init } = requestOf(fetchMock);
+    expect(url).toContain("/team-builder/guests");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual(input);
+  });
+
+  it("returns a taken Guest name as a value", async () => {
+    mockFetch({ status: 409, body: { message: "Bang đã có khách trùng tên này." } });
+
+    await expect(
+      createGuest({ name: "Khách", guildClass: "TO_VAN" } as never)
+    ).resolves.toEqual({
+      ok: false,
+      message: "Bang đã có khách trùng tên này.",
+      statusCode: 409,
+    });
+  });
+
+  it("patches a Guest under the escaped id", async () => {
+    const fetchMock = mockFetch({ status: 200, body: { data: {} } });
+
+    await updateGuest("a b", { name: "Mới" });
+
+    const { url, init } = requestOf(fetchMock);
+    expect(url).toContain("/team-builder/guests/a%20b");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({ name: "Mới" });
+  });
+
+  it("deletes a Guest under the escaped id", async () => {
+    const fetchMock = mockFetch({ status: 204, body: undefined });
+
+    await deleteGuest("a b");
+
+    const { url, init } = requestOf(fetchMock);
+    expect(url).toContain("/team-builder/guests/a%20b");
+    expect(init.method).toBe("DELETE");
   });
 
   it("reads the team settings", async () => {

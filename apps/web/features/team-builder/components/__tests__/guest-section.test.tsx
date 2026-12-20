@@ -125,6 +125,26 @@ describe("GuestSection", () => {
     );
   });
 
+  it("saves the class picked in the select", async () => {
+    m.update.mockResolvedValue(GUEST);
+    render(<GuestSection isGuildWar={false} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sửa khách Khách Một" }));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Lưu phái" }));
+    const option = await screen.findByRole("option", { name: "Cửu Linh" });
+    // Base UI commits an option on a click that follows a pointer press on it.
+    fireEvent.pointerDown(option);
+    fireEvent.click(option);
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+
+    await waitFor(() =>
+      expect(m.update).toHaveBeenCalledWith({
+        id: "g1",
+        input: { name: "Khách Một", guildClass: GuildClass.CUU_LINH },
+      })
+    );
+  });
+
   it("deletes a Guest only after the confirmation", async () => {
     m.remove.mockResolvedValue(undefined);
     render(<GuestSection isGuildWar={false} />);
