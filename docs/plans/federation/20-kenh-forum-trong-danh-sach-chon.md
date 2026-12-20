@@ -21,7 +21,7 @@ Spec: [`docs/specs/federation.md`](../../specs/federation.md) · Decisions: [`do
 **Quyết định cần chủ app chốt** (đề xuất kèm theo):
 - Cho forum ở những mục đích nào? Đề xuất: ba mục đích chỉ được nhắc (Khám acc, Nghịch Thuỷ Hàn, Báo bận). Ở bốn mục đích còn lại bot gửi tin thật, và gửi vào forum sẽ lỗi lúc chạy, ở chỗ không ai theo dõi.
 - Kênh media (loại 16) có đi cùng forum không? Đề xuất: có, cùng quy tắc, vì theo hiểu biết về Discord hai loại này cùng không nhận tin thường (chưa kiểm chứng).
-- API lưu có kiểm tra loại kênh không? Hôm nay `updateDiscordConfig` ghi mọi id nhận được, không đối chiếu danh sách kênh của server (`guilds.service.ts:140-152`). Đề xuất: không thêm kiểm tra ở server, vì dropdown là đường duy nhất đặt kênh trên web và `/cau-hinh-kenh` đã tự kiểm tra bot gửi được tin; một kiểm tra thêm là một chỗ nữa phải theo kịp danh sách loại kênh.
+- API lưu có kiểm tra loại kênh không? Hôm nay `updateDiscordConfig` ghi mọi id nhận được, không đối chiếu danh sách kênh của server (`guilds.service.ts:140-154`). Đề xuất: không thêm kiểm tra ở server, vì dropdown là đường duy nhất đặt kênh trên web và `/cau-hinh-kenh` đã tự kiểm tra bot gửi được tin; một kiểm tra thêm là một chỗ nữa phải theo kịp danh sách loại kênh.
 
 - [ ] `DiscordChannelOption` mang loại kênh (text, announcement, forum, media) và `toChannelOptions` liệt kê thêm forum, media; có test API cho cả bốn loại, kênh thoại vẫn bị loại
 - [ ] Ở tab Bang hội, dropdown Khám acc, Nghịch Thuỷ Hàn và Báo bận liệt kê forum và media; bốn dropdown còn lại không liệt kê (test web); quy tắc "mục đích nào nhận forum" nằm ở một chỗ, trong `packages/shared`
