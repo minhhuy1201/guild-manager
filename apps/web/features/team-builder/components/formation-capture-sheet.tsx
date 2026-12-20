@@ -39,7 +39,7 @@ interface FormationCaptureSheetProps {
   session: SessionFormation;
   /** Matches of that day, in order; one image is captured per entry */
   matches: MatchDraft[];
-  /** Full roster indexed by character id */
+  /** Members and Guests indexed by occupant id */
   occupantsById: Map<string, PoolCandidate>;
   /** Ids of members who are placed but marked absent for this battle */
   absentIds: Set<string>;
@@ -67,7 +67,7 @@ interface FormationCaptureSheetProps {
  *
  * @param session - The battle day being announced
  * @param matches - Matches of that day, in order
- * @param occupantsById - Full roster indexed by character id
+ * @param occupantsById - Members and Guests indexed by occupant id
  * @param absentIds - Ids of placed members who dropped out
  * @param names - Team names, keyed by team number
  * @param colors - Chosen team colours, keyed by team number

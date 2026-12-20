@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import type { Character, Guest, SessionFormation } from "@guild/shared/schemas";
 
 import type { RosterFilter } from "@/lib/roster-filter";
-import { toGuestCandidates, toMemberCandidates } from "../lib/guest-candidates";
+import { toGuestCandidates, toMemberCandidates } from "../lib/candidates";
 import { FORMATION } from "../lib/mock-formation";
 import {
   countByGuildClass,

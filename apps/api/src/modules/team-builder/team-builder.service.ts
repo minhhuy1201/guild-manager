@@ -7,11 +7,11 @@ import {
 } from '@nestjs/common';
 import type { TeamColor, TeamIcon } from '@guild/shared/enums';
 import {
-  GUEST_OCCUPANT_PREFIX,
   assertNever,
+  isGuestOccupantId,
   numberedTeamLabel,
-  occupantOf,
   parseSlotId,
+  tryOccupantOf,
 } from '@guild/shared/lib';
 import {
   formationWeekSchema,
@@ -616,9 +616,7 @@ interface KnownOccupants {
  * @returns true when some occupant id carries the Guest prefix
  */
 function hasGuest(match: MatchFormation): boolean {
-  return Object.values(match.slots).some((occupantId) =>
-    occupantId.startsWith(GUEST_OCCUPANT_PREFIX),
-  );
+  return Object.values(match.slots).some(isGuestOccupantId);
 }
 
 /**
@@ -629,9 +627,9 @@ function hasGuest(match: MatchFormation): boolean {
  */
 function isKnownOccupant(occupantId: string, known: KnownOccupants): boolean {
   // `guest:` with no id names nobody, so it drops like an unknown Guest.
-  if (occupantId === GUEST_OCCUPANT_PREFIX) return false;
+  const occupant = tryOccupantOf(occupantId);
+  if (occupant === null) return false;
 
-  const occupant = occupantOf(occupantId);
   switch (occupant.kind) {
     case 'member':
       return known.memberIds.has(occupant.characterId);

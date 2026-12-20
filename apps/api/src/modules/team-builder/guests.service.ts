@@ -13,11 +13,15 @@ import type {
 } from '@guild/shared/schemas';
 
 import { verifyResponse } from '../../config';
+import { isRecordNotFound } from '../../infrastructure/prisma/is-record-not-found';
 import { isUniqueViolation } from '../../infrastructure/prisma/is-unique-violation';
 import {
   PrismaService,
   type PrismaTransactionClient,
 } from '../../infrastructure/prisma/prisma.service';
+
+/** Keys the per-Guild advisory lock that serialises Guest creation. */
+const GUEST_LOCK_PREFIX = 'guest-create:';
 
 const GUEST_NOT_FOUND = 'Không tìm thấy khách.';
 
@@ -88,22 +92,28 @@ export class GuestsService {
    * @throws ConflictException when the name is taken or the list is full
    */
   async create(guildId: GuildId, input: CreateGuestInput): Promise<Guest> {
-    const count = await this.prisma.guest.count({ where: { guildId } });
-    if (count >= GUESTS_PER_GUILD_MAX)
-      throw new ConflictException(GUEST_LIMIT_REACHED);
-
     try {
-      const row = await this.prisma.guest.create({
-        data: {
-          guildId,
-          name: input.name,
-          nameKey: nameKeyOf(input.name),
-          guildClass: input.guildClass,
-        },
-        select: GUEST_SELECT,
-      });
+      // The count and the insert must not interleave, or two adds at 49 Guests both pass the cap.
+      return await this.prisma.$transaction(async (tx) => {
+        const lockKey = `${GUEST_LOCK_PREFIX}${guildId}`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
 
-      return toGuest(row);
+        const count = await tx.guest.count({ where: { guildId } });
+        if (count >= GUESTS_PER_GUILD_MAX)
+          throw new ConflictException(GUEST_LIMIT_REACHED);
+
+        const row = await tx.guest.create({
+          data: {
+            guildId,
+            name: input.name,
+            nameKey: nameKeyOf(input.name),
+            guildClass: input.guildClass,
+          },
+          select: GUEST_SELECT,
+        });
+
+        return toGuest(row);
+      });
     } catch (error) {
       // `(guildId, nameKey)` is the only unique key besides the generated id.
       if (isUniqueViolation(error))
@@ -143,6 +153,8 @@ export class GuestsService {
 
       return toGuest(row);
     } catch (error) {
+      // Deleted between the lookup above and this write.
+      if (isRecordNotFound(error)) throw new NotFoundException(GUEST_NOT_FOUND);
       if (isUniqueViolation(error))
         throw new ConflictException(GUEST_NAME_TAKEN);
 

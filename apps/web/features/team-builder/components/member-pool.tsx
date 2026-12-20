@@ -117,7 +117,7 @@ export function MemberPool({
           <EmptyState
             message={
               isFiltering
-                ? "Không có thành viên nào khớp bộ lọc."
+                ? "Không có ai khớp bộ lọc."
                 : "Không còn ai để xếp cho trận này."
             }
           />
@@ -149,7 +149,7 @@ export function MemberPool({
   if (isColumn) {
     return (
       <div className="flex h-full min-h-0 flex-col gap-4 p-4">
-        <SectionTitle count={pool.length}>Thành viên chưa xếp</SectionTitle>
+        <SectionTitle count={pool.length}>Chưa xếp</SectionTitle>
         {filters}
         {list}
         {guests}
@@ -160,7 +160,7 @@ export function MemberPool({
   return (
     <Card variant="inset">
       <CardHeader>
-        <SectionTitle count={pool.length}>Thành viên chưa xếp</SectionTitle>
+        <SectionTitle count={pool.length}>Chưa xếp</SectionTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {filters}

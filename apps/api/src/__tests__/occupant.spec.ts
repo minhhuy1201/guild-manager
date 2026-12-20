@@ -2,6 +2,7 @@ import {
   GUEST_OCCUPANT_PREFIX,
   guestOccupantId,
   occupantOf,
+  tryOccupantOf,
 } from '@guild/shared/lib';
 
 describe('occupant id của ô đội hình', () => {
@@ -26,5 +27,19 @@ describe('occupant id của ô đội hình', () => {
 
   it('từ chối guest: không kèm id', () => {
     expect(() => occupantOf('guest:')).toThrow();
+  });
+});
+
+describe('tryOccupantOf', () => {
+  it('returns null for a guest prefix with no id', () => {
+    expect(tryOccupantOf('guest:')).toBeNull();
+  });
+
+  it('parses a member and a guest like occupantOf', () => {
+    expect(tryOccupantOf('meo-beo-k7ma3x')).toEqual({
+      kind: 'member',
+      characterId: 'meo-beo-k7ma3x',
+    });
+    expect(tryOccupantOf('guest:g1')).toEqual({ kind: 'guest', guestId: 'g1' });
   });
 });
