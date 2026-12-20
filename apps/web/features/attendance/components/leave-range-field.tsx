@@ -13,7 +13,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { fromDayKey, toDayKey } from "../lib/leave-date";
+import { fromDayKey, toDayKey } from "@/lib/day-key";
 
 /** Shown on the trigger while no day has been picked. */
 const RANGE_PLACEHOLDER = "Chọn ngày nghỉ";
