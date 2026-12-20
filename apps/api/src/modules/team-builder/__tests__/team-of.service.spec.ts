@@ -3,6 +3,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { BattleSessionsService } from '../../battle-sessions/battle-sessions.public';
 import { CharactersService } from '../../characters/characters.public';
 import { TeamBuilderService } from '../team-builder.service';
+import { guestsStub } from './guests-stub';
 
 const GUILD = 'lon-ton';
 
@@ -22,6 +23,7 @@ describe('TeamBuilderService.teamOf', () => {
       prisma as unknown as PrismaService,
       {} as BattleSessionsService,
       {} as CharactersService,
+      guestsStub(),
       new FixedClock(new Date('2026-12-15T12:00:00+07:00')),
     );
   });

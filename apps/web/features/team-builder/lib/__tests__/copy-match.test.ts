@@ -68,3 +68,25 @@ describe("copyMatch", () => {
     expect(source.notes).toEqual({ "team-1-pos-1": "note" });
   });
 });
+
+describe("copyMatch - Khách", () => {
+  const WITH_GUEST: MatchDraft = {
+    assignment: { "team-1-pos-1": "guest:g1", "team-1-pos-2": "char-2", "team-1-pos-3": null },
+    notes: { "team-1-pos-1": "giữ cửa" },
+  };
+
+  it("sang scrim: giữ Khách và vị trí khi Khách đủ điều kiện", () => {
+    const result = copyMatch(WITH_GUEST, new Set(["guest:g1", "char-2"]), SLOTS);
+
+    expect(result.assignment["team-1-pos-1"]).toBe("guest:g1");
+    expect(result.droppedCount).toBe(0);
+  });
+
+  it("sang bang chiến: ô Khách trống, đếm vào số bị bỏ, ghi chú giữ nguyên", () => {
+    const result = copyMatch(WITH_GUEST, new Set(["char-2"]), SLOTS);
+
+    expect(result.assignment["team-1-pos-1"]).toBeNull();
+    expect(result.droppedCount).toBe(1);
+    expect(result.notes).toEqual({ "team-1-pos-1": "giữ cửa" });
+  });
+});

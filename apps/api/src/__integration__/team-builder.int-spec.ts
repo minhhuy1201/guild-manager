@@ -33,6 +33,11 @@ const SCRIM_B = 'tb-scrim-b';
 
 const SLOT_1 = 'team-1-pos-1';
 const SLOT_2 = 'team-1-pos-2';
+const SLOT_3 = 'team-1-pos-3';
+
+const GUEST_A_ID = 'tb-guest-a';
+const GUEST_B_ID = 'tb-guest-b';
+const WAR_A = 'tb-war-a';
 
 /** A Thursday scrim of the open week, open for attendance until 11:00 that day. */
 const SCRIM = {
@@ -109,6 +114,7 @@ describe('formations and team settings across Guilds (real Postgres)', () => {
   async function cleanUp(): Promise<void> {
     // Formations cascade with their battle day; Guild Wars are generated at read time.
     await prisma.battleSession.deleteMany({});
+    await prisma.guest.deleteMany({ where: { id: { startsWith: 'tb-' } } });
     await prisma.character.deleteMany({
       where: { id: { startsWith: 'tb-' } },
     });
@@ -251,6 +257,128 @@ describe('formations and team settings across Guilds (real Postgres)', () => {
         where: { id: SCRIM_A },
       });
       expect(day.formationVersion).toBe(2);
+    });
+  });
+
+  describe('Guests in formations', () => {
+    beforeEach(async () => {
+      const base = { guildClass: GuildClass.TO_VAN };
+      await prisma.guest.createMany({
+        data: [
+          {
+            ...base,
+            id: GUEST_A_ID,
+            guildId: GUILD_A,
+            name: 'Khách A',
+            nameKey: 'khách a',
+          },
+          {
+            ...base,
+            id: GUEST_B_ID,
+            guildId: GUILD_B,
+            name: 'Khách B',
+            nameKey: 'khách b',
+          },
+        ],
+      });
+    });
+
+    /**
+     * Save one match of a battle day as Admin A.
+     * @param sessionId - Id of the battle day
+     * @param match - The match's slots and notes
+     * @returns The status and the body
+     */
+    function saveMatch(
+      sessionId: string,
+      match: { slots: Record<string, string>; notes: Record<string, string> },
+    ): ReturnType<IsolationApp['send']> {
+      return harness.send(
+        ADMIN_A,
+        'PUT',
+        `/team-builder/formations/${sessionId}`,
+        { matches: [match], version: 0 },
+      );
+    }
+
+    it('saves and reads back a scrim with a Guest of the active Guild, dropping any other Guest', async () => {
+      const { status, json } = await saveMatch(SCRIM_A, {
+        slots: {
+          [SLOT_1]: MEMBER_A_ID,
+          [SLOT_2]: `guest:${GUEST_A_ID}`,
+          [SLOT_3]: `guest:${GUEST_B_ID}`,
+          'team-1-pos-4': 'guest:tb-guest-unknown',
+        },
+        notes: { [SLOT_3]: 'mượn bang bạn' },
+      });
+
+      const saved = {
+        slots: { [SLOT_1]: MEMBER_A_ID, [SLOT_2]: `guest:${GUEST_A_ID}` },
+        notes: { [SLOT_3]: 'mượn bang bạn' },
+      };
+      expect(status).toBe(200);
+      expect((json as { matches: unknown[] }).matches).toEqual([saved]);
+
+      const read = await harness.send(
+        ADMIN_A,
+        'GET',
+        '/team-builder/formations',
+      );
+      const day = (
+        read.json as { sessionId: string; matches: unknown[] }[]
+      ).find((formation) => formation.sessionId === SCRIM_A);
+      expect(day?.matches).toEqual([saved]);
+    });
+
+    it('refuses a Guild War formation holding a Guest and writes nothing', async () => {
+      await prisma.battleSession.create({
+        data: { ...SCRIM, id: WAR_A, guildId: GUILD_A, isGuildWar: true },
+      });
+
+      const { status, json } = await saveMatch(WAR_A, {
+        slots: { [SLOT_1]: MEMBER_A_ID, [SLOT_2]: `guest:${GUEST_A_ID}` },
+        notes: {},
+      });
+
+      expect(status).toBe(400);
+      expect((json as { message: string }).message).toMatch(/Khách/);
+      expect(await storedSlots(WAR_A)).toEqual({});
+      const day = await prisma.battleSession.findUniqueOrThrow({
+        where: { id: WAR_A },
+      });
+      expect(day.formationVersion).toBe(0);
+    });
+
+    it('deleting a Guest empties their slots, keeps the notes and leaves the version alone', async () => {
+      await saveMatch(SCRIM_A, {
+        slots: {
+          [SLOT_1]: `guest:${GUEST_A_ID}`,
+          [SLOT_2]: `guest:${GUEST_A_ID}`,
+          [SLOT_3]: MEMBER_A_ID,
+        },
+        notes: { [SLOT_2]: 'giữ buồng' },
+      });
+
+      const { status } = await harness.send(
+        ADMIN_A,
+        'DELETE',
+        `/team-builder/guests/${GUEST_A_ID}`,
+      );
+
+      expect(status).toBe(204);
+      const rows = await prisma.formationSlot.findMany({
+        where: { match: { sessionId: SCRIM_A } },
+        select: { slotId: true, characterId: true, guestId: true, note: true },
+        orderBy: { slotId: 'asc' },
+      });
+      expect(rows).toEqual([
+        { slotId: SLOT_2, characterId: null, guestId: null, note: 'giữ buồng' },
+        { slotId: SLOT_3, characterId: MEMBER_A_ID, guestId: null, note: null },
+      ]);
+      const day = await prisma.battleSession.findUniqueOrThrow({
+        where: { id: SCRIM_A },
+      });
+      expect(day.formationVersion).toBe(1);
     });
   });
 

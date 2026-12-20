@@ -10,6 +10,7 @@ import { BattleSessionsService } from '../../battle-sessions/battle-sessions.pub
 import { CharactersService } from '../../characters/characters.public';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { TeamBuilderService } from '../team-builder.service';
+import { guestsStub } from './guests-stub';
 import { vn } from '../../../__tests__/vn-date';
 
 /** The active Guild every call in this spec acts in. */
@@ -52,14 +53,31 @@ const FORMATION_MATCH_ROWS = [
     sessionId: 'session-sat',
     matchIndex: 1,
     slots: [
-      { slotId: 'team-1-pos-1', characterId: 'char-1', note: 'giữ buồng' },
-      { slotId: 'team-1-pos-4', characterId: null, note: 'chừa cho X' },
+      {
+        slotId: 'team-1-pos-1',
+        characterId: 'char-1',
+        guestId: null,
+        note: 'giữ buồng',
+      },
+      {
+        slotId: 'team-1-pos-4',
+        characterId: null,
+        guestId: null,
+        note: 'chừa cho X',
+      },
     ],
   },
   {
     sessionId: 'session-sat',
     matchIndex: 2,
-    slots: [{ slotId: 'team-1-pos-1', characterId: 'char-2', note: null }],
+    slots: [
+      {
+        slotId: 'team-1-pos-1',
+        characterId: 'char-2',
+        guestId: null,
+        note: null,
+      },
+    ],
   },
 ];
 
@@ -102,6 +120,7 @@ describe('TeamBuilderService.getFormations', () => {
       prisma as unknown as PrismaService,
       battleSessions as unknown as BattleSessionsService,
       characters as unknown as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });
@@ -282,6 +301,7 @@ describe('TeamBuilderService.getWeeks', () => {
       prisma as unknown as PrismaService,
       battleSessions as unknown as BattleSessionsService,
       characters as unknown as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });
@@ -356,6 +376,7 @@ describe('TeamBuilderService.purgeExpiredFormations', () => {
       prisma as unknown as PrismaService,
       {} as unknown as BattleSessionsService,
       {} as unknown as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });
@@ -450,6 +471,7 @@ describe('TeamBuilderService.saveFormation', () => {
       prisma as unknown as PrismaService,
       battleSessions as unknown as BattleSessionsService,
       characters as unknown as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });
@@ -468,7 +490,14 @@ describe('TeamBuilderService.saveFormation', () => {
       sessionId: 'session-thu',
       matchIndex: 1,
       slots: {
-        create: [{ slotId: 'team-1-pos-1', characterId: 'char-1', note: null }],
+        create: [
+          {
+            slotId: 'team-1-pos-1',
+            characterId: 'char-1',
+            guestId: null,
+            note: null,
+          },
+        ],
       },
     });
     expect(tx.formationMatch.create.mock.calls[1][0].data.matchIndex).toBe(2);
@@ -506,7 +535,14 @@ describe('TeamBuilderService.saveFormation', () => {
     });
 
     expect(tx.formationMatch.create.mock.calls[0][0].data.slots.create).toEqual(
-      [{ slotId: 'team-1-pos-1', characterId: 'char-1', note: null }],
+      [
+        {
+          slotId: 'team-1-pos-1',
+          characterId: 'char-1',
+          guestId: null,
+          note: null,
+        },
+      ],
     );
     expect(result.matches).toEqual([
       { slots: { 'team-1-pos-1': 'char-1' }, notes: {} },
@@ -520,7 +556,14 @@ describe('TeamBuilderService.saveFormation', () => {
     });
 
     expect(tx.formationMatch.create.mock.calls[0][0].data.slots.create).toEqual(
-      [{ slotId: 'team-1-pos-4', characterId: null, note: 'chừa cho X' }],
+      [
+        {
+          slotId: 'team-1-pos-4',
+          characterId: null,
+          guestId: null,
+          note: 'chừa cho X',
+        },
+      ],
     );
   });
 
@@ -536,7 +579,14 @@ describe('TeamBuilderService.saveFormation', () => {
     });
 
     expect(tx.formationMatch.create.mock.calls[0][0].data.slots.create).toEqual(
-      [{ slotId: 'team-1-pos-1', characterId: 'char-1', note: 'giữ buồng' }],
+      [
+        {
+          slotId: 'team-1-pos-1',
+          characterId: 'char-1',
+          guestId: null,
+          note: 'giữ buồng',
+        },
+      ],
     );
   });
 
@@ -552,7 +602,14 @@ describe('TeamBuilderService.saveFormation', () => {
     });
 
     expect(tx.formationMatch.create.mock.calls[0][0].data.slots.create).toEqual(
-      [{ slotId: 'team-1-pos-2', characterId: null, note: 'vào sau' }],
+      [
+        {
+          slotId: 'team-1-pos-2',
+          characterId: null,
+          guestId: null,
+          note: 'vào sau',
+        },
+      ],
     );
     expect(result.matches).toEqual([
       { slots: {}, notes: { 'team-1-pos-2': 'vào sau' } },
@@ -812,6 +869,7 @@ describe('TeamBuilderService.releaseCharacterFromSession', () => {
       prisma as unknown as PrismaService,
       {} as unknown as BattleSessionsService,
       { listIds: jest.fn() } as unknown as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });
@@ -929,6 +987,7 @@ describe('TeamBuilderService.getSavedFormation', () => {
       prisma as unknown as PrismaService,
       {} as BattleSessionsService,
       {} as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });

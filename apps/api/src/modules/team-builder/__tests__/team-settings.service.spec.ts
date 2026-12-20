@@ -6,6 +6,7 @@ import { BattleSessionsService } from '../../battle-sessions/battle-sessions.pub
 import { CharactersService } from '../../characters/characters.public';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { TeamBuilderService } from '../team-builder.service';
+import { guestsStub } from './guests-stub';
 
 const NOW = new Date('2026-07-22T12:00:00+07:00');
 const GUILD = 'lon-ton';
@@ -82,6 +83,7 @@ describe('TeamBuilderService — cài đặt đội', () => {
       prisma as unknown as PrismaService,
       battleSessions as unknown as BattleSessionsService,
       characters as unknown as CharactersService,
+      guestsStub(),
       new FixedClock(NOW),
     );
   });

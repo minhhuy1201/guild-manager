@@ -1,15 +1,15 @@
 "use client";
 
 import { useDraggable } from "@dnd-kit/core";
-import type { Character } from "@guild/shared/schemas";
 
 import { cn } from "@/lib/utils";
 import type { MemberDragData } from "../lib/dnd-data";
+import type { PoolCandidate } from "../lib/pool";
 import { MemberCard } from "./member-card";
 
 interface DraggableMemberProps {
   /** Character to display */
-  character: Character;
+  character: PoolCandidate;
   /** Slot id the character currently sits in, or POOL_DROPPABLE_ID */
   from: string;
   /** Why this placement needs attention, e.g. the member dropped out */

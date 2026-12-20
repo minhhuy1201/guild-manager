@@ -30,6 +30,7 @@ import { FocusModeOverlay } from "./focus-mode-overlay";
 import { FormationCaptureSheet } from "./formation-capture-sheet";
 import { FormationGrid } from "./formation-grid";
 import { FormationToolbar } from "./formation-toolbar";
+import { GuestSection } from "./guest-section";
 import { MemberCard } from "./member-card";
 import { MemberPool, type MemberPoolLayout } from "./member-pool";
 import { MatchTabs } from "./match-tabs";
@@ -227,7 +228,7 @@ export function TeamBuilderScreen() {
       icons={screen.teamSettings.icons}
       onIconChange={screen.teamSettings.setIcon}
       saving={saving}
-      charactersById={screen.pool.charactersById}
+      occupantsById={screen.pool.occupantsById}
       readOnly={!editable}
       absentIds={screen.pool.absentIds}
       layout={layout}
@@ -241,6 +242,7 @@ export function TeamBuilderScreen() {
       otherMatchIds={screen.pool.otherMatchIds}
       activeMatchIndex={screen.draft.activeMatchIndex}
       layout={layout}
+      guests={<GuestSection isGuildWar={activeSession.isGuildWar} />}
     />
   );
 
@@ -332,7 +334,7 @@ export function TeamBuilderScreen() {
           <FormationCaptureSheet
             session={activeSession}
             matches={screen.draft.matches}
-            charactersById={screen.pool.charactersById}
+            occupantsById={screen.pool.occupantsById}
             absentIds={screen.pool.absentIds}
             names={screen.teamSettings.names}
             colors={screen.teamSettings.colors}

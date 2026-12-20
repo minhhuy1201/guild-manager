@@ -10,6 +10,7 @@ import {
 import {
   fetchFormations,
   fetchFormationWeeks,
+  fetchGuests,
   fetchTeamSettings,
 } from "../../api/team-builder-api";
 import { useTeamSettingsStore } from "../../store/team-settings-store";
@@ -19,6 +20,7 @@ import { makeSession, renderFormationHook } from "./render-formation-hook";
 vi.mock("../../api/team-builder-api", () => ({
   fetchFormationWeeks: vi.fn(),
   fetchFormations: vi.fn(),
+  fetchGuests: vi.fn(),
   fetchTeamSettings: vi.fn(),
   saveFormation: vi.fn(),
   saveTeamSettings: vi.fn(),
@@ -45,6 +47,7 @@ beforeEach(() => {
     { weekStart: "2026-08-17T00:00:00.000Z", weekEnd: "x", isActive: true },
   ] });
   vi.mocked(fetchFormations).mockResolvedValue({ ok: true, data: [makeSession("thu-7")] });
+  vi.mocked(fetchGuests).mockResolvedValue({ ok: true, data: [] });
   vi.mocked(fetchCharacters).mockResolvedValue({ ok: true, data: [] });
   vi.mocked(fetchAttendanceRecords).mockResolvedValue({ ok: true, data: {} });
 });

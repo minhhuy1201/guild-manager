@@ -1,7 +1,6 @@
 "use client";
 
 import type {
-  Character,
   SessionFormation,
   TeamColors,
   TeamIcons,
@@ -9,6 +8,7 @@ import type {
 } from "@guild/shared/schemas";
 
 import { buildBannerTitle } from "../lib/banner-title";
+import type { PoolCandidate } from "../lib/pool";
 import type { MatchDraft } from "../types/formation";
 import { FormationGrid } from "./formation-grid";
 
@@ -40,7 +40,7 @@ interface FormationCaptureSheetProps {
   /** Matches of that day, in order; one image is captured per entry */
   matches: MatchDraft[];
   /** Full roster indexed by character id */
-  charactersById: Map<string, Character>;
+  occupantsById: Map<string, PoolCandidate>;
   /** Ids of members who are placed but marked absent for this battle */
   absentIds: Set<string>;
   /** Team names, keyed by team number */
@@ -67,7 +67,7 @@ interface FormationCaptureSheetProps {
  *
  * @param session - The battle day being announced
  * @param matches - Matches of that day, in order
- * @param charactersById - Full roster indexed by character id
+ * @param occupantsById - Full roster indexed by character id
  * @param absentIds - Ids of placed members who dropped out
  * @param names - Team names, keyed by team number
  * @param colors - Chosen team colours, keyed by team number
@@ -77,7 +77,7 @@ interface FormationCaptureSheetProps {
 export function FormationCaptureSheet({
   session,
   matches,
-  charactersById,
+  occupantsById,
   absentIds,
   names,
   colors,
@@ -107,7 +107,7 @@ export function FormationCaptureSheet({
             isGuildWar={session.isGuildWar}
             locked={false}
             assignment={match.assignment}
-            charactersById={charactersById}
+            occupantsById={occupantsById}
             readOnly
             absentIds={absentIds}
             notes={match.notes}

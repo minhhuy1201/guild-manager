@@ -2,7 +2,9 @@
 
 import type {
   AnnouncementResult,
+  CreateGuestInput,
   FormationWeek,
+  Guest,
   GuildAnnouncementLinks,
   MatchFormation,
   NotifyMembersInput,
@@ -10,6 +12,7 @@ import type {
   SessionFormation,
   TeamSettingsState,
   TeamNoticeReport,
+  UpdateGuestInput,
 } from "@guild/shared/schemas";
 
 import { authHeader } from "@/features/auth/server";
@@ -202,6 +205,68 @@ export async function fetchAnnouncementLinks(): Promise<
 > {
   return toActionResult(async () =>
     apiFetch<GuildAnnouncementLinks>("/team-builder/announcement-links", {
+      headers: await authHeader(),
+    })
+  );
+}
+
+/**
+ * Get the active Guild's Guests: non-members a team builder places on a scrim formation.
+ * @returns Guests ordered by name; a failure value (`ok: false`) when signed out or the backend rejects it
+ */
+export async function fetchGuests(): Promise<ActionResult<Guest[]>> {
+  return toActionResult(async () =>
+    apiFetch<Guest[]>("/team-builder/guests", {
+      headers: await authHeader(),
+    })
+  );
+}
+
+/**
+ * Add a Guest to the active Guild's list. Saved at once, apart from any formation draft.
+ * @param input - Name and class
+ * @returns The created Guest; a failure value (`ok: false`) when the name is taken or the list is full (409)
+ */
+export async function createGuest(
+  input: CreateGuestInput
+): Promise<ActionResult<Guest>> {
+  return toActionResult(async () =>
+    apiFetch<Guest>("/team-builder/guests", {
+      method: "POST",
+      body: JSON.stringify(input),
+      headers: await authHeader(),
+    })
+  );
+}
+
+/**
+ * Rename a Guest, change their class, or both.
+ * @param id - Guest id
+ * @param input - The fields to change
+ * @returns The Guest after the change; a failure value (`ok: false`) when it is gone (404) or the name is taken (409)
+ */
+export async function updateGuest(
+  id: string,
+  input: UpdateGuestInput
+): Promise<ActionResult<Guest>> {
+  return toActionResult(async () =>
+    apiFetch<Guest>(`/team-builder/guests/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+      headers: await authHeader(),
+    })
+  );
+}
+
+/**
+ * Delete a Guest from the active Guild's list.
+ * @param id - Guest id
+ * @returns Nothing; a failure value (`ok: false`) when it is gone (404) or the backend rejects it
+ */
+export async function deleteGuest(id: string): Promise<ActionResult<void>> {
+  return toActionResult(async () =>
+    apiFetch<void>(`/team-builder/guests/${encodeURIComponent(id)}`, {
+      method: "DELETE",
       headers: await authHeader(),
     })
   );

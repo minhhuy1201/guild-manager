@@ -2,17 +2,18 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { GuildClass } from "@guild/shared/enums";
-import type { Character } from "@guild/shared/schemas";
-
+import type { PoolCandidate } from "../../lib/pool";
 import { MemberCard } from "../member-card";
 
 afterEach(cleanup);
 
-const CHARACTER: Character = {
+const CHARACTER: PoolCandidate = {
   id: "char-1",
   name: "Tiểu Long Nữ Cổ Mộ Phái",
   guildClass: GuildClass.CUU_LINH,
+  isGuest: false,
 };
+
 
 const WARNING = "Đã báo nghỉ trận này";
 
@@ -39,5 +40,19 @@ describe("MemberCard - không phụ thuộc hover", () => {
 
     expect(name.className).toContain("line-clamp-2");
     expect(name.className).not.toContain("truncate");
+  });
+});
+
+describe("MemberCard - nhãn Khách", () => {
+  it("Khách có nhãn Khách trên thẻ", () => {
+    render(<MemberCard character={{ ...CHARACTER, isGuest: true }} />);
+
+    expect(screen.getByText("Khách")).toBeTruthy();
+  });
+
+  it("Member không có nhãn Khách", () => {
+    render(<MemberCard character={CHARACTER} />);
+
+    expect(screen.queryByText("Khách")).toBeNull();
   });
 });

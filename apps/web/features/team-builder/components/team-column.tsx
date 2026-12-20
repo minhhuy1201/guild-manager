@@ -1,9 +1,10 @@
 import type { TeamColor, TeamIcon } from "@guild/shared/enums";
-import type { Character, TeamColors, TeamIcons } from "@guild/shared/schemas";
+import type { TeamColors, TeamIcons } from "@guild/shared/schemas";
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { resolveTeamColor, TEAM_COLOR_STYLES } from "@/lib/team-color";
 import { cn } from "@/lib/utils";
+import type { PoolCandidate } from "../lib/pool";
 import {
   TEAM_CAPTURE_MATCH_ATTRIBUTE,
   TEAM_CAPTURE_MEMBERS_ATTRIBUTE,
@@ -32,7 +33,7 @@ interface TeamColumnProps {
   /** The six slots of this team, already sorted by position */
   slots: Slot[];
   /** Occupant of each slot, keyed by slot id. A missing key means the slot is empty. */
-  occupants: Map<string, Character>;
+  occupants: Map<string, PoolCandidate>;
   /** Render without drag handles */
   readOnly?: boolean;
   /** Ids of members who are placed but marked absent for this battle */

@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import type { Character } from "@guild/shared/schemas";
 import { StickyNote } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SlotDropData } from "../lib/dnd-data";
+import type { PoolCandidate } from "../lib/pool";
 import type { Slot } from "../types/formation";
 import { DraggableMember } from "./draggable-member";
 import { MemberCard } from "./member-card";
@@ -18,7 +18,7 @@ interface SlotCellProps {
   /** Slot this cell renders */
   slot: Slot;
   /** Character currently standing here, if any */
-  character?: Character;
+  character?: PoolCandidate;
   /** Render without drag handles — a past week or a battle already fought */
   readOnly?: boolean;
   /** Why the occupant needs attention, e.g. they dropped out of this battle */

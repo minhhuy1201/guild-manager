@@ -1,11 +1,18 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
   PreconditionFailedException,
 } from '@nestjs/common';
 import type { TeamColor, TeamIcon } from '@guild/shared/enums';
-import { numberedTeamLabel, parseSlotId } from '@guild/shared/lib';
+import {
+  GUEST_OCCUPANT_PREFIX,
+  assertNever,
+  numberedTeamLabel,
+  occupantOf,
+  parseSlotId,
+} from '@guild/shared/lib';
 import {
   formationWeekSchema,
   sessionFormationSchema,
@@ -40,6 +47,7 @@ import {
 } from '../battle-sessions/battle-sessions.public';
 import { CharactersService } from '../characters/characters.public';
 import { decodeMatch, encodeMatch } from './formation-grid';
+import { GuestsService } from './guests.service';
 
 /** Prisma error code for a foreign key violation (here, a slot pointing at a deleted member). */
 const FOREIGN_KEY_VIOLATION = 'P2003';
@@ -47,6 +55,10 @@ const FOREIGN_KEY_VIOLATION = 'P2003';
 /** A save based on a version someone else has already moved past. */
 const FORMATION_STALE =
   'Đội hình ngày này vừa được lưu ở nơi khác (ADMIN khác, hoặc có người báo vắng). Tải bản mới nhất hoặc ghi đè.';
+
+/** A Guild War formation sent with a Guest in it, by an old or broken client. */
+const GUESTS_IN_GUILD_WAR =
+  'Ngày bang chiến không xếp Khách được. Bỏ Khách khỏi đội hình rồi lưu lại.';
 
 /** A team settings save based on a version someone else has already moved past. */
 const TEAM_SETTINGS_STALE =
@@ -80,6 +92,7 @@ export class TeamBuilderService {
     private readonly prisma: PrismaService,
     private readonly battleSessions: BattleSessionsService,
     private readonly characters: CharactersService,
+    private readonly guests: GuestsService,
     private readonly clock: Clock,
   ) {}
 
@@ -292,9 +305,10 @@ export class TeamBuilderService {
    *   save is based on
    * @returns The battle day with the formation just written
    * @throws NotFoundException when no battle day of the active Guild carries that sessionId
+   * @throws BadRequestException when a Guild War formation holds a Guest
    * @throws PreconditionFailedException when the stored version is no longer `input.version`
-   * @throws ConflictException when the battle day is past its battle time, or when a member is deleted
-   *   mid-write and the foreign key breaks
+   * @throws ConflictException when the battle day is past its battle time, or when a member or a
+   *   Guest is deleted mid-write and the foreign key breaks
    */
   async saveFormation(
     guildId: GuildId,
@@ -320,6 +334,11 @@ export class TeamBuilderService {
       throw new ConflictException(
         `Ngày này chỉ đánh ${session.matchCount} trận, không xếp được nhiều đội hình hơn.`,
       );
+    }
+
+    // Checked before anything is written, so a refused save leaves the day and its version alone.
+    if (session.isGuildWar && matches.some(hasGuest)) {
+      throw new BadRequestException(GUESTS_IN_GUILD_WAR);
     }
 
     // Retention runs on the WRITE path, not the read path: data only grows when someone saves, and
@@ -349,11 +368,15 @@ export class TeamBuilderService {
         // insert to within one transaction. Under READ COMMITTED this is not an absolute guarantee -
         // a DELETE committing at just the wrong moment still breaks the foreign key - but reading
         // outside the transaction would widen that window to the whole request.
-        const knownIds = await this.characters.listIds(tx, guildId);
+        // A Guest outside the Guild's list follows the same rule as a deleted member.
+        const known: KnownOccupants = {
+          memberIds: await this.characters.listIds(tx, guildId),
+          guestIds: await this.guests.listIds(tx, guildId),
+        };
         const cleaned: MatchFormation[] = matches.map((match) => ({
           slots: Object.fromEntries(
-            Object.entries(match.slots).filter(([, characterId]) =>
-              knownIds.has(characterId),
+            Object.entries(match.slots).filter(([, occupantId]) =>
+              isKnownOccupant(occupantId, known),
             ),
           ),
           notes: match.notes,
@@ -379,7 +402,7 @@ export class TeamBuilderService {
         // Turn it into a readable message instead of a 500 - the right move is to reload and save again.
         if (isForeignKeyViolation(error)) {
           throw new ConflictException(
-            'Có thành viên vừa bị xoá khỏi bang, vui lòng tải lại trang rồi lưu lại.',
+            'Có thành viên hoặc khách vừa bị xoá khỏi bang, vui lòng tải lại trang rồi lưu lại.',
           );
         }
 
@@ -578,6 +601,44 @@ export class TeamBuilderService {
       icons: input.icons,
       version: input.version + 1,
     } satisfies TeamSettingsState);
+  }
+}
+
+/** The occupants a save may keep: the active Guild's members and Guests. */
+interface KnownOccupants {
+  memberIds: Set<string>;
+  guestIds: Set<string>;
+}
+
+/**
+ * Whether a match places any Guest.
+ * @param match - One match of the payload
+ * @returns true when some occupant id carries the Guest prefix
+ */
+function hasGuest(match: MatchFormation): boolean {
+  return Object.values(match.slots).some((occupantId) =>
+    occupantId.startsWith(GUEST_OCCUPANT_PREFIX),
+  );
+}
+
+/**
+ * Whether a save keeps this occupant.
+ * @param occupantId - A value of the payload's `slots`
+ * @param known - The active Guild's members and Guests
+ * @returns true for a member or a Guest of the active Guild
+ */
+function isKnownOccupant(occupantId: string, known: KnownOccupants): boolean {
+  // `guest:` with no id names nobody, so it drops like an unknown Guest.
+  if (occupantId === GUEST_OCCUPANT_PREFIX) return false;
+
+  const occupant = occupantOf(occupantId);
+  switch (occupant.kind) {
+    case 'member':
+      return known.memberIds.has(occupant.characterId);
+    case 'guest':
+      return known.guestIds.has(occupant.guestId);
+    default:
+      return assertNever(occupant);
   }
 }
 

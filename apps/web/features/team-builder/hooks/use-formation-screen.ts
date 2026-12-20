@@ -28,6 +28,7 @@ import {
   useTeamSettingsDraft,
   type TeamSettingsDraftState,
 } from "./use-team-settings-draft";
+import { useGuests } from "./use-guests";
 import { useTeamSettings } from "./use-team-settings";
 
 /** Stable stand-in while the settings are still loading, so memos do not rerun. */
@@ -79,11 +80,13 @@ export function useFormationScreen(): FormationScreenState {
     week.refetchFormations,
     week.fetchFormationVersion
   );
+  const guests = useGuests();
   const pool = useFormationPool(
     selection.sessions,
     selection.activeSessionId,
     selection.editable,
     week.characters,
+    guests.isPending ? undefined : (guests.data ?? []),
     week.records,
     draft.assignment,
     draft.matches,
@@ -97,10 +100,10 @@ export function useFormationScreen(): FormationScreenState {
     week.weeks,
     week.weekStart,
     draft.matchesBySession,
-    pool.presentIds,
+    pool.eligibleIds,
     draft.copyIntoActiveMatch
   );
-  const dnd = useFormationDnd(draft.applyDrop, pool.charactersById);
+  const dnd = useFormationDnd(draft.applyDrop, pool.occupantsById);
   const teamSettingsQuery = useTeamSettings();
   const { refetch: refetchTeamSettingsQuery } = teamSettingsQuery;
   const refetchTeamSettings = useCallback(async () => {

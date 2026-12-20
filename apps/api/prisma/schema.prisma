@@ -110,6 +110,7 @@ model Guild {
   catRaceEvents    CatRaceEvent[]
   classSurveys     ClassSurvey[]
   botChannels      BotChannel[]
+  guests           Guest[]
 }
 
 /// A character in the guild.
@@ -292,8 +293,11 @@ model FormationSlot {
   /// "team-1-pos-1". The format and the grid size (`buildSlotId`, `parseSlotId`, `TEAM_COUNT`,
   /// `SLOTS_PER_TEAM`) live in `@guild/shared/lib`, which both apps read; the column stays a free string.
   slotId      String
-  /// Null when the slot only carries a note and nobody is placed yet ("reserved for X").
+  /// Null when the slot only carries a note, or when a Guest stands here ("reserved for X").
   characterId String?
+  /// The Guest standing here, when the occupant is not a Member. A slot holds a Member OR a Guest,
+  /// never both: a CHECK written by hand in migration `20261221020000_guest_slot` holds that rule.
+  guestId     String?
   /// The team builder's note for this slot. Null when there is none.
   note        String?
 
@@ -302,9 +306,12 @@ model FormationSlot {
   /// the note belongs to the position. `CharactersService.remove` deletes the note-less ones in the
   /// same transaction, which is what keeps the "empty and note-less has NO row" rule above true.
   character Character?     @relation(fields: [characterId], references: [id], onDelete: SetNull)
+  /// SetNull for the same reason as `character`: `GuestsService.remove` deletes the note-less ones.
+  guest     Guest?         @relation(fields: [guestId], references: [id], onDelete: SetNull)
 
   @@id([matchId, slotId])
   @@index([characterId])
+  @@index([guestId])
 }
 
 /// Display name of one team column in the war formation. Configuration of one Guild: the same
@@ -390,6 +397,27 @@ model TeamNameVersion {
   guildId String @id
   guild   Guild  @relation(fields: [guildId], references: [id], onDelete: Restrict)
   version Int    @default(0)
+}
+
+/// A non-member a team builder borrows to fill a scrim formation. Configuration of one Guild like
+/// TeamName: kept across every scrim day, at most `GUESTS_PER_GUILD_MAX` (`@guild/shared/schemas`)
+/// per Guild. Never a Character: a Guest has no login, no attendance and no Discord ID.
+model Guest {
+  id         String     @id @default(cuid())
+  /// The Guild whose list holds this Guest. Restrict: a Guild is never deleted.
+  guildId    String
+  guild      Guild      @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  name       String     @db.VarChar(50)
+  /// Trim + lower-case of `name`: the unique key that makes duplicate names case-insensitive, so
+  /// the database holds the rule and not only the service.
+  nameKey    String     @db.VarChar(50)
+  guildClass GuildClass
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  formationSlots FormationSlot[]
+
+  @@unique([guildId, nameKey])
 }
 
 /// A Discord channel one Guild's bot messages go to, keyed `(guildId, purpose)`.

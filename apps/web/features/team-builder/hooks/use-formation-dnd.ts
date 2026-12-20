@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
-import type { Character } from "@guild/shared/schemas";
 
+import type { PoolCandidate } from "../lib/pool";
 import { isMemberDragData, toDragSource, toDropTarget } from "../lib/dnd-data";
 import type { DragSource, DropTarget } from "../types/formation";
 
 /** The drag gesture in flight, translated from dnd-kit events. */
 export interface FormationDndState {
   /** Character being dragged right now, for the DragOverlay preview */
-  activeCharacter: Character | null;
+  activeCharacter: PoolCandidate | null;
   /** dnd-kit onDragStart handler */
   handleDragStart: (event: DragStartEvent) => void;
   /** dnd-kit onDragEnd handler */
@@ -24,7 +24,7 @@ export interface FormationDndState {
  * the gesture — what a drop means to the formation is decided by `applyDrop`,
  * which it never inspects.
  * @param applyDrop - Draft handler that resolves one finished gesture
- * @param charactersById - Roster by id, to preview the card being dragged
+ * @param occupantsById - Members and Guests by occupant id, to preview the card being dragged
  * @returns The dragged character plus the three dnd-kit handlers
  */
 export function useFormationDnd(
@@ -33,9 +33,9 @@ export function useFormationDnd(
     characterId: string,
     target: DropTarget
   ) => void,
-  charactersById: Map<string, Character>
+  occupantsById: Map<string, PoolCandidate>
 ): FormationDndState {
-  const [activeCharacter, setActiveCharacter] = useState<Character | null>(null);
+  const [activeCharacter, setActiveCharacter] = useState<PoolCandidate | null>(null);
 
   /**
    * Remember which character is moving so DragOverlay can preview it.
@@ -44,7 +44,7 @@ export function useFormationDnd(
   function handleDragStart(event: DragStartEvent) {
     const data = event.active.data.current;
     if (!isMemberDragData(data)) return;
-    setActiveCharacter(charactersById.get(data.characterId) ?? null);
+    setActiveCharacter(occupantsById.get(data.characterId) ?? null);
   }
 
   /**

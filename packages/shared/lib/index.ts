@@ -10,6 +10,7 @@ export * from './battle-session';
 export * from './class-outlook';
 export * from './formation-announcement';
 export * from './member-rank';
+export * from './occupant';
 export * from './permissions';
 export * from './pov';
 export * from './safe-redirect';

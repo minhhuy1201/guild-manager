@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { DndContext } from "@dnd-kit/core";
+import { GuildClass } from "@guild/shared/enums";
 import { TEAM_COUNT } from "@guild/shared/lib";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { PoolCandidate } from "../../lib/pool";
 import { useTeamViewStore } from "../../store/team-view-store";
 
 // The banner title reads the attendance barrel, which carries `server-only`; no action runs here.
@@ -22,14 +24,17 @@ beforeEach(() => {
  * @param layout - "screen" for the page, "capture" for the image sent to Discord, "focus" for the fullscreen mode
  * @returns The rendered container
  */
-function renderGrid(layout: "screen" | "capture" | "focus") {
+function renderGrid(
+  layout: "screen" | "capture" | "focus",
+  extra: { assignment?: Record<string, string | null>; occupantsById?: Map<string, PoolCandidate> } = {}
+) {
   return render(
     <DndContext>
       <FormationGrid
         bannerTitle="BANG CHIẾN 20:00 19/09"
         isGuildWar
         locked={false}
-        assignment={{}}
+        assignment={extra.assignment ?? {}}
         notes={{}}
         onNoteChange={() => {}}
         names={{}}
@@ -38,7 +43,7 @@ function renderGrid(layout: "screen" | "capture" | "focus") {
         icons={{}}
         onIconChange={() => {}}
         onColorChange={() => {}}
-        charactersById={new Map()}
+        occupantsById={extra.occupantsById ?? new Map()}
         absentIds={new Set()}
         layout={layout}
       />
@@ -104,5 +109,23 @@ describe("FormationGrid - layout focus", () => {
     renderGrid("screen");
 
     expect(screen.getByRole("button", { name: /^Đội 1-5/ })).toBeTruthy();
+  });
+});
+
+describe("FormationGrid - Khách", () => {
+  it("ô Khách hiện tên và nhãn Khách, ở cả ảnh thông báo", () => {
+    const guest: PoolCandidate = {
+      id: "guest:g1",
+      name: "Khách Một",
+      guildClass: GuildClass.THIET_Y,
+      isGuest: true,
+    };
+    renderGrid("capture", {
+      assignment: { "team-1-pos-1": "guest:g1" },
+      occupantsById: new Map([[guest.id, guest]]),
+    });
+
+    expect(screen.getAllByText("Khách Một").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Khách").length).toBeGreaterThan(0);
   });
 });

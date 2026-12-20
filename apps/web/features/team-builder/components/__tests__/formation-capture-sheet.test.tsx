@@ -3,7 +3,9 @@ import { DndContext } from "@dnd-kit/core";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GuildClass } from "@guild/shared/enums";
-import type { Character, SessionFormation } from "@guild/shared/schemas";
+import type { SessionFormation } from "@guild/shared/schemas";
+
+import type { PoolCandidate } from "../../lib/pool";
 
 import type { MatchDraft } from "../../types/formation";
 
@@ -44,14 +46,14 @@ const EMPTY_MATCH: MatchDraft = { assignment: {}, notes: {} };
  */
 function renderSheet(
   matches: MatchDraft[],
-  charactersById: Map<string, Character> = new Map()
+  occupantsById: Map<string, PoolCandidate> = new Map()
 ) {
   return render(
     <DndContext>
       <FormationCaptureSheet
         session={SESSION}
         matches={matches}
-        charactersById={charactersById}
+        occupantsById={occupantsById}
         absentIds={new Set()}
         names={{}}
         colors={{}}
@@ -104,8 +106,8 @@ describe("FormationCaptureSheet", () => {
 });
 
 describe("FormationCaptureSheet - card từng team", () => {
-  const KIRITO: Character = { id: "kirito", name: "Kirito", guildClass: GuildClass.THIET_Y };
-  const ASUNA: Character = { id: "asuna", name: "Asuna", guildClass: GuildClass.THIET_Y };
+  const KIRITO: PoolCandidate = { id: "kirito", name: "Kirito", guildClass: GuildClass.THIET_Y, isGuest: false };
+  const ASUNA: PoolCandidate = { id: "asuna", name: "Asuna", guildClass: GuildClass.THIET_Y, isGuest: false };
   const CHARACTERS = new Map([
     ["kirito", KIRITO],
     ["asuna", ASUNA],

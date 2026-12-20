@@ -32,6 +32,8 @@ vi.mock("../../api/team-builder-api", () => ({
   fetchFormationWeeks: vi.fn(),
   fetchFormations: vi.fn(),
   fetchTeamSettings: vi.fn(),
+  // The pool's Guest list; this suite is about team settings, so the Guild has none.
+  fetchGuests: vi.fn(async () => ({ ok: true, data: [] })),
   saveFormation: vi.fn(),
   saveTeamSettings: vi.fn(),
 }));
