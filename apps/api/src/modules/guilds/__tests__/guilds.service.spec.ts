@@ -18,15 +18,28 @@ function setup() {
   const findFirst = jest.fn().mockResolvedValue(null);
   const classRoleFindFirst = jest.fn().mockResolvedValue(null);
   const $transaction = jest.fn().mockResolvedValue([]);
+  const classRoleFindMany = jest.fn().mockResolvedValue([]);
+  const guildFindUniqueOrThrow = jest.fn();
+  const botChannelCreateMany = jest.fn();
+  const upsert = jest.fn();
   const prisma = {
-    guild: { findMany, findFirst, update: jest.fn() },
+    guild: {
+      findMany,
+      findFirst,
+      update: jest.fn(),
+      findUniqueOrThrow: guildFindUniqueOrThrow,
+    },
     classRole: {
       findFirst: classRoleFindFirst,
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: classRoleFindMany,
       deleteMany: jest.fn(),
       createMany: jest.fn(),
     },
-    botChannel: { deleteMany: jest.fn(), createMany: jest.fn() },
+    botChannel: {
+      deleteMany: jest.fn(),
+      createMany: botChannelCreateMany,
+      upsert,
+    },
     $transaction,
   } as unknown as PrismaService;
   const server = {
@@ -41,6 +54,10 @@ function setup() {
     findMany,
     findFirst,
     classRoleFindFirst,
+    classRoleFindMany,
+    guildFindUniqueOrThrow,
+    botChannelCreateMany,
+    upsert,
     $transaction,
   };
 }
@@ -155,6 +172,108 @@ describe('GuildsService', () => {
       where: { discordRoleId: { in: ['111'] } },
     });
     expect($transaction).not.toHaveBeenCalled();
+  });
+
+  it('roleMarks: mỗi bang với role đánh dấu, theo id', async () => {
+    const { service, findMany } = setup();
+
+    await service.roleMarks();
+
+    expect(findMany).toHaveBeenCalledWith({
+      select: { id: true, discordRoleId: true },
+      orderBy: { id: 'asc' },
+    });
+  });
+
+  it('classOfRole: role Discord -> phái', async () => {
+    const { service, classRoleFindMany } = setup();
+    classRoleFindMany.mockResolvedValue([
+      { discordRoleId: '444', guildClass: 'CUU_LINH' },
+    ]);
+
+    await expect(service.classOfRole()).resolves.toEqual(
+      new Map([['444', 'CUU_LINH']]),
+    );
+  });
+
+  it('discordConfig: role và kênh của một bang, mục đích chưa chọn là null', async () => {
+    const { service, guildFindUniqueOrThrow } = setup();
+    guildFindUniqueOrThrow.mockResolvedValue({
+      ...ROWS[0],
+      discordRoleId: '11111111111111111',
+      botChannels: [{ purpose: 'BATTLE', channelId: '99999999999999999' }],
+    });
+
+    const config = await service.discordConfig('giang-ho');
+
+    expect(guildFindUniqueOrThrow).toHaveBeenCalledWith({
+      where: { id: 'giang-ho' },
+      include: { botChannels: true },
+    });
+    expect(config).toMatchObject({
+      guildId: 'giang-ho',
+      roleId: '11111111111111111',
+    });
+  });
+
+  it('updateDiscordConfig: lưu role, thay toàn bộ kênh, bỏ kênh null', async () => {
+    const {
+      service,
+      guildFindUniqueOrThrow,
+      botChannelCreateMany,
+      $transaction,
+    } = setup();
+    guildFindUniqueOrThrow.mockResolvedValue({ ...ROWS[1], botChannels: [] });
+
+    await service.updateDiscordConfig('lon-ton', {
+      roleId: '333',
+      channels: { BATTLE: '999', ATTENDANCE: null } as never,
+    });
+
+    expect($transaction).toHaveBeenCalledTimes(1);
+    expect(botChannelCreateMany).toHaveBeenCalledWith({
+      data: [{ guildId: 'lon-ton', purpose: 'BATTLE', channelId: '999' }],
+    });
+  });
+
+  it('updateDiscordConfig: roleId null gỡ liên kết mà không kiểm trùng role', async () => {
+    const { service, findFirst, guildFindUniqueOrThrow } = setup();
+    guildFindUniqueOrThrow.mockResolvedValue({ ...ROWS[1], botChannels: [] });
+
+    await service.updateDiscordConfig('lon-ton', {
+      roleId: null,
+      channels: {} as never,
+    });
+
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it('setChannel: upsert theo bang và mục đích', async () => {
+    const { service, upsert } = setup();
+
+    await service.setChannel('giang-ho', 'BATTLE' as never, '999');
+
+    expect(upsert).toHaveBeenCalledWith({
+      where: { guildId_purpose: { guildId: 'giang-ho', purpose: 'BATTLE' } },
+      create: { guildId: 'giang-ho', purpose: 'BATTLE', channelId: '999' },
+      update: { channelId: '999' },
+    });
+  });
+
+  it('classRoles: đủ mọi phái, phái chưa chọn là null', async () => {
+    const { service } = setup();
+
+    const roles = await service.classRoles();
+
+    expect(Object.values(roles).every((id) => id === null)).toBe(true);
+  });
+
+  it('ids: đọc lỗi thì không nhớ, lần sau thử lại', async () => {
+    const { service, findMany } = setup();
+    findMany.mockRejectedValueOnce(new Error('db down'));
+
+    await expect(service.ids()).rejects.toThrow('db down');
+    await expect(service.ids()).resolves.toEqual(['giang-ho', 'lon-ton']);
   });
 
   it('setClassRoles: role không trùng role bang nào thì lưu', async () => {

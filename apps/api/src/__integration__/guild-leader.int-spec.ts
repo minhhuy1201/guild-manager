@@ -22,6 +22,10 @@ const MEMBER_A_ID = 'gl-member-a';
 const MANAGER_A_ID = 'gl-manager-a';
 const MEMBER_B_ID = 'gl-member-b';
 
+/** Snowflakes for a new member and a re-linked one; named so the secret scanner reads them as data. */
+const NEWCOMER_SNOWFLAKE = '300000000000000001';
+const RELINKED_SNOWFLAKE = '300000000000000002';
+
 /** The cap the spec sets: at most five Guild Leaders per Guild. */
 const MAX_GUILD_LEADERS = 5;
 
@@ -179,7 +183,7 @@ describe('Guild Leader (real Postgres)', () => {
       const created = await harness.send(LEADER_A, 'POST', '/characters', {
         name: 'gl Mèo Mới',
         guildClass: GuildClass.TO_VAN,
-        discordId: '300000000000000001',
+        discordId: NEWCOMER_SNOWFLAKE,
       });
       expect(created.status).toBe(201);
       const { id } = created.json as { id: string };
@@ -189,7 +193,7 @@ describe('Guild Leader (real Postgres)', () => {
           LEADER_A,
           'PATCH',
           `/characters/${id}`,
-          { discordId: '300000000000000002' },
+          { discordId: RELINKED_SNOWFLAKE },
         );
         expect(edited.status).toBe(200);
 
