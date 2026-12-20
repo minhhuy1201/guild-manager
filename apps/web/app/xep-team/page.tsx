@@ -9,7 +9,7 @@ import { getActor } from "@/features/auth/server";
 import { TeamBuilderScreen } from "@/features/team-builder";
 
 export const metadata: Metadata = {
-  title: "Xếp team - Mèo Mập Giang Hồ",
+  title: "Xếp team - Liên đoàn Mèo Mập",
   description: "Xếp team cho bang hội (cần được cấp quyền)",
 };
 

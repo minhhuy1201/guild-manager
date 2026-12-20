@@ -1,70 +1,66 @@
+import { BotChannelPurpose } from '@guild/shared/enums';
+import type { GuildDiscordConfig } from '@guild/shared/schemas';
+
+import type { GuildsService } from '../../guilds/guilds.public';
 import { BotChannelService } from '../bot-channel.service';
+import { guildDiscordConfig } from './guild-discord.fixture';
 
 /**
- * A Prisma stub exposing only the botChannel model the service touches.
- * @param row - What findUnique resolves to
- * @returns The stub plus its jest mocks, for assertions
+ * A service over a fake GuildsService holding one Guild's configuration.
+ * @param config - What `discordConfig` resolves to
+ * @returns The service and the fake's mocks
  */
-function makePrisma(row: { channelId: string } | null) {
-  const findUnique = jest.fn().mockResolvedValue(row);
-  const upsert = jest.fn().mockResolvedValue(undefined);
+function setup(config: GuildDiscordConfig) {
+  const discordConfig = jest.fn().mockResolvedValue(config);
+  const setChannel = jest.fn().mockResolvedValue(undefined);
+  const guilds = { discordConfig, setChannel } as unknown as GuildsService;
 
-  return { prisma: { botChannel: { findUnique, upsert } }, findUnique, upsert };
+  return { service: new BotChannelService(guilds), discordConfig, setChannel };
 }
 
 describe('BotChannelService', () => {
-  it('trả về channel đã cấu hình', async () => {
-    const { prisma, findUnique } = makePrisma({ channelId: '424242' });
-    const service = new BotChannelService(prisma as never);
+  it('find: kênh của đúng bang, kèm tên bang', async () => {
+    const { service, discordConfig } = setup(
+      guildDiscordConfig({ POV: '424242424242424242' }),
+    );
 
-    await expect(service.get('GENERAL_NOTI')).resolves.toBe('424242');
-    expect(findUnique).toHaveBeenCalledWith({
-      where: { purpose: 'GENERAL_NOTI' },
+    await expect(
+      service.find('lon-ton', BotChannelPurpose.POV),
+    ).resolves.toEqual({
+      channelId: '424242424242424242',
+      guildName: 'Mèo Mập Giang Hồ',
     });
+    expect(discordConfig).toHaveBeenCalledWith('lon-ton');
   });
 
-  // Not a failure: an admin may simply not have run /cau-hinh-kenh yet.
-  it('trả về null khi chưa ai cấu hình', async () => {
-    const { prisma } = makePrisma(null);
-    const service = new BotChannelService(prisma as never);
+  // Not a failure: the caller decides (the admin alert logs, the POV reports NO_CHANNEL).
+  it('find: null khi bang chưa chọn kênh đó', async () => {
+    const { service } = setup(guildDiscordConfig({}));
 
-    await expect(service.get('GENERAL_NOTI')).resolves.toBeNull();
+    await expect(
+      service.find('giang-ho', BotChannelPurpose.POV),
+    ).resolves.toEqual({ channelId: null, guildName: 'Mèo Mập Giang Hồ' });
   });
 
-  it('ghi đè dòng cũ thay vì thêm dòng thứ hai', async () => {
-    const { prisma, upsert } = makePrisma(null);
-    const service = new BotChannelService(prisma as never);
+  it('channelFor: báo lỗi nêu tên bang và tên kênh khi chưa chọn', async () => {
+    const { service } = setup(guildDiscordConfig({}));
 
-    await service.set('GENERAL_NOTI', '999');
-
-    expect(upsert).toHaveBeenCalledWith({
-      where: { purpose: 'GENERAL_NOTI' },
-      create: { purpose: 'GENERAL_NOTI', channelId: '999' },
-      update: { channelId: '999' },
-    });
+    await expect(
+      service.channelFor('giang-ho', BotChannelPurpose.GENERAL_NOTI),
+    ).rejects.toThrow(
+      'Mèo Mập Giang Hồ chưa chọn kênh "Thông báo chung". ADMIN chọn trong /thiet-lap, tab "Bang hội".',
+    );
   });
 
-  it('đọc theo đúng purpose', async () => {
-    const { prisma, findUnique } = makePrisma({ channelId: '777' });
-    const service = new BotChannelService(prisma as never);
+  it('set: ghi kênh cho đúng bang qua GuildsService', async () => {
+    const { service, setChannel } = setup(guildDiscordConfig({}));
 
-    await service.get('ADMIN_ALERT');
+    await service.set('lon-ton', BotChannelPurpose.KHAM_ACC, '999');
 
-    expect(findUnique).toHaveBeenCalledWith({
-      where: { purpose: 'ADMIN_ALERT' },
-    });
-  });
-
-  it('ghi theo đúng purpose, không đụng purpose khác', async () => {
-    const { prisma, upsert } = makePrisma(null);
-    const service = new BotChannelService(prisma as never);
-
-    await service.set('ADMIN_ALERT', '777');
-
-    expect(upsert).toHaveBeenCalledWith({
-      where: { purpose: 'ADMIN_ALERT' },
-      create: { purpose: 'ADMIN_ALERT', channelId: '777' },
-      update: { channelId: '777' },
-    });
+    expect(setChannel).toHaveBeenCalledWith(
+      'lon-ton',
+      BotChannelPurpose.KHAM_ACC,
+      '999',
+    );
   });
 });

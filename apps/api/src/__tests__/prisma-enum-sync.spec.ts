@@ -36,9 +36,6 @@ function enumDrift(
  * Compares against the **generated** client, not `schema.prisma`: after a schema edit, run
  * `pnpm --filter api prisma:generate` (or `prisma:migrate`) before trusting a green run locally.
  * CI installs from scratch, and `postinstall` regenerates, so CI always compares the real schema.
- *
- * `BotChannel.purpose` is a `String` on purpose, not an enum (schema.prisma:206), so it is out of
- * scope here.
  */
 describe('enum Prisma khớp @guild/shared/enums', () => {
   it('mỗi enum Prisma có bản cùng tên, cùng tập giá trị ở shared', () => {

@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 
 import { AttendanceModule } from '../attendance/attendance.module';
+import { AuditModule } from '../audit/audit.module';
 import { BattleSessionsModule } from '../battle-sessions/battle-sessions.module';
 import { CatRaceModule } from '../cat-race/cat-race.module';
 import { CharactersModule } from '../characters/characters.module';
 import { ClassSurveyModule } from '../class-survey/class-survey.module';
+import { GuildsModule } from '../guilds/guilds.module';
 import { PovModule } from '../pov/pov.module';
 import { TeamBuilderModule } from '../team-builder/team-builder.module';
 import { ActorResolver } from './actor-resolver';
@@ -41,10 +43,13 @@ import { TeamNoticeService } from './team-notice.service';
 @Module({
   imports: [
     AttendanceModule,
+    AuditModule,
     BattleSessionsModule,
     CatRaceModule,
     CharactersModule,
     ClassSurveyModule,
+    // Each Guild's channels and role, read and written through GuildsService.
+    GuildsModule,
     PovModule,
     TeamBuilderModule,
   ],

@@ -6,6 +6,9 @@ import { nhacDiemDanhCommand } from '../commands/nhac-diem-danh.command';
 import { INTERACTION_RESPONSE_TYPE, MESSAGE_FLAG } from '../discord.constants';
 import type { ReminderOutcome } from '../reminder.service';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 const INTERACTION = {
   type: 2 as const,
   channel_id: '424242',
@@ -23,7 +26,13 @@ const INTERACTION = {
 function actor(role: GuildRole): unknown {
   return {
     actor: { sub: '111', role, type: TOKEN_TYPE.access },
-    character: { id: 'meo-beo-k7ma3x', name: 'Mèo Béo', discordId: '111' },
+    guildId: GUILD,
+    character: {
+      guildId: GUILD,
+      id: 'meo-beo-k7ma3x',
+      name: 'Mèo Béo',
+      discordId: '111',
+    },
   };
 }
 
@@ -41,6 +50,7 @@ function makeDeps(resolved: unknown, outcome: ReminderOutcome) {
   const run = jest.fn().mockResolvedValue(outcome);
 
   const deps = {
+    audit: { record: jest.fn().mockResolvedValue(undefined) },
     actors: { resolve: jest.fn().mockResolvedValue(resolved) },
     reminders: { run },
   } as never as CommandDeps;
@@ -107,7 +117,7 @@ describe('/nhac-diem-danh', () => {
 
     await finalMessage(deps);
 
-    expect(run).toHaveBeenCalledWith('today');
+    expect(run).toHaveBeenCalledWith(GUILD, 'today');
   });
 
   it('chọn cả tuần thì chạy phạm vi cả tuần', async () => {
@@ -123,7 +133,7 @@ describe('/nhac-diem-danh', () => {
       },
     });
 
-    expect(run).toHaveBeenCalledWith('week');
+    expect(run).toHaveBeenCalledWith(GUILD, 'week');
   });
 
   // Discord only sends values from choices, so an unknown value means the registered definition has

@@ -4,6 +4,8 @@ import { BattleSessionsService } from '../../battle-sessions/battle-sessions.pub
 import { CharactersService } from '../../characters/characters.public';
 import { TeamBuilderService } from '../team-builder.service';
 
+const GUILD = 'lon-ton';
+
 describe('TeamBuilderService.teamOf', () => {
   let prisma: {
     formationSlot: { findFirst: jest.Mock };
@@ -25,7 +27,7 @@ describe('TeamBuilderService.teamOf', () => {
   });
 
   it('tìm ô của thành viên trong đúng trận của ngày đánh', async () => {
-    await service.teamOf('s1', 2, 'meo');
+    await service.teamOf(GUILD, 's1', 2, 'meo');
 
     expect(prisma.formationSlot.findFirst).toHaveBeenCalledWith({
       where: { characterId: 'meo', match: { sessionId: 's1', matchIndex: 2 } },
@@ -39,12 +41,12 @@ describe('TeamBuilderService.teamOf', () => {
     });
     prisma.teamName.findUnique.mockResolvedValue({ team: 3, name: 'Hổ' });
 
-    await expect(service.teamOf('s1', 1, 'meo')).resolves.toEqual({
+    await expect(service.teamOf(GUILD, 's1', 1, 'meo')).resolves.toEqual({
       teamNumber: 3,
       teamName: 'Hổ',
     });
     expect(prisma.teamName.findUnique).toHaveBeenCalledWith({
-      where: { team: 3 },
+      where: { guildId_team: { guildId: GUILD, team: 3 } },
     });
   });
 
@@ -53,14 +55,14 @@ describe('TeamBuilderService.teamOf', () => {
       slotId: 'team-7-pos-1',
     });
 
-    await expect(service.teamOf('s1', 1, 'meo')).resolves.toEqual({
+    await expect(service.teamOf(GUILD, 's1', 1, 'meo')).resolves.toEqual({
       teamNumber: 7,
       teamName: 'Đội 7',
     });
   });
 
   it('không có ô trong trận đó thì trả null', async () => {
-    await expect(service.teamOf('s1', 1, 'meo')).resolves.toBeNull();
+    await expect(service.teamOf(GUILD, 's1', 1, 'meo')).resolves.toBeNull();
     expect(prisma.teamName.findUnique).not.toHaveBeenCalled();
   });
 
@@ -69,7 +71,7 @@ describe('TeamBuilderService.teamOf', () => {
       slotId: 'team-11-pos-1',
     });
 
-    await expect(service.teamOf('s1', 1, 'meo')).rejects.toThrow(
+    await expect(service.teamOf(GUILD, 's1', 1, 'meo')).rejects.toThrow(
       'team-11-pos-1',
     );
   });

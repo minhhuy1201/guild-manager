@@ -7,7 +7,7 @@ import { MAX_CUSTOM_ID_LENGTH } from './discord.constants';
 /** Marks a custom_id as belonging to the attendance board, so other components can share the route. */
 const PREFIX = 'dd';
 
-/** Safe because ids are cuids, `gw-<date>` markers, or name slugs — none of them contain a colon. */
+/** Safe because ids are cuids, `gw-<guildId>-<date>` markers, or name slugs - none of them contain a colon. */
 const SEPARATOR = ':';
 
 /** How many parts a well-formed attendance custom_id has, prefix included. */
@@ -18,9 +18,9 @@ const PART_COUNT = 4;
  * attendance reminder.
  *
  * A fixed string rather than an encoded value: the button always means "open the presser's own
- * board", and who is pressing arrives inside the signed interaction — so the same id works on any
- * message the bot sends. Two parts behind an `ann` prefix, so `decodeAttendanceButtonId` — which
- * wants four parts behind `dd` — can never take it for an attendance button.
+ * board", and who is pressing arrives inside the signed interaction - so the same id works on any
+ * message the bot sends. Two parts behind an `ann` prefix, so `decodeAttendanceButtonId` - which
+ * wants four parts behind `dd` - can never take it for an attendance button.
  */
 export const ANNOUNCEMENT_ATTENDANCE_ID = 'ann:diem-danh';
 
@@ -49,12 +49,12 @@ export interface AttendanceButtonId {
 /**
  * Build the custom_id for one attendance button.
  *
- * The value is client data on the way back — `decodeAttendanceButtonId` returns it, and the write
+ * The value is client data on the way back - `decodeAttendanceButtonId` returns it, and the write
  * path still re-checks who may mark whom. It is a convenience, never a proof.
  *
  * @param value - Session, character and the answer the button records
  * @returns The custom_id string
- * @throws Error when the result exceeds Discord's 100-character limit — Discord rejects the entire
+ * @throws Error when the result exceeds Discord's 100-character limit - Discord rejects the entire
  *   message in that case, so it must surface here rather than as a failed reply
  */
 export function encodeAttendanceButtonId(value: AttendanceButtonId): string {

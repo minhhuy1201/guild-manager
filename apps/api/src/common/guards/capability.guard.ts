@@ -16,8 +16,8 @@ import {
 import type { AuthenticatedRequest } from './jwt-auth.guard';
 
 /**
- * Rejects every request whose caller lacks what the route declared with `@RequireCapability(...)`
- * or `@RequireAdmin()`.
+ * Rejects every request whose caller lacks what the route declared with `@RequireCapability(...)`,
+ * `@RequireGuildLeader()` or `@RequireAdmin()`.
  *
  * Always sits **after** `JwtAuthGuard` (`@UseGuards(JwtAuthGuard, CapabilityGuard)`): it only reads
  * the `request.user` that guard set, it does not verify a token itself. A route that declares nothing
@@ -71,6 +71,10 @@ export class CapabilityGuard implements CanActivate {
         return can(user, requirement.capability);
       case 'admin':
         return user.role === GuildRole.ADMIN;
+      case 'guildLeader':
+        return (
+          user.role === GuildRole.ADMIN || user.role === GuildRole.GUILD_LEADER
+        );
       default:
         return assertNever(requirement, 'access requirement');
     }

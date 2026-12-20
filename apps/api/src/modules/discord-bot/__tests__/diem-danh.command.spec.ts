@@ -5,6 +5,9 @@ import type { CommandDeps } from '../commands/command.types';
 import { diemDanhCommand } from '../commands/diem-danh.command';
 import { MESSAGE_FLAG } from '../discord.constants';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 const INTERACTION = {
   type: 2 as const,
   channel_id: '424242',
@@ -40,7 +43,12 @@ describe('/diem-danh', () => {
     const { deps, characters } = makeDeps({
       resolved: {
         actor: { sub: '111', role: GuildRole.MEMBER, type: TOKEN_TYPE.access },
-        character: { id: 'meo-beo-k7ma3x', name: 'Mèo Béo', discordId: '111' },
+        character: {
+          guildId: GUILD,
+          id: 'meo-beo-k7ma3x',
+          name: 'Mèo Béo',
+          discordId: '111',
+        },
       },
     });
 

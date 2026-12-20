@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { AutoAttendStatus } from '@guild/shared/schemas';
+import type { AutoAttendStatus, GuildId } from '@guild/shared/schemas';
 
 import { Clock, type RequestActor } from '../../common';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
@@ -87,10 +87,12 @@ export class AutoAttendService {
   /**
    * Periods that can cover some of these sessions, ended ones included: a period turned off after a
    * day closed still covers that day.
+   * @param guildId - The Guild the sessions belong to; only its members' periods can cover them
    * @param sessions - Sessions being read
    * @returns The periods as the coverage rule reads them
    */
   async windowsForSessions(
+    guildId: GuildId,
     sessions: CoverageSession[],
   ): Promise<AutoAttendWindow[]> {
     if (sessions.length === 0) return [];
@@ -100,6 +102,7 @@ export class AutoAttendService {
     );
     const rows = await this.prisma.autoAttendPeriod.findMany({
       where: {
+        character: { guildId },
         enabledAt: { lt: new Date(Math.max(...closings)) },
         OR: [
           { disabledAt: null },

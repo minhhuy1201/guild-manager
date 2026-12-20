@@ -6,7 +6,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import type { Actor } from "@guild/shared/lib";
 
-import { navItemsFor } from "@/components/shared/nav-items";
+import { ManageMenu } from "@/components/shared/manage-menu";
+import { isNavItemActive, navItemsFor } from "@/components/shared/nav-items";
 import { buttonVariants } from "@/components/ui/button";
 import { PAGE_NAV_TRANSITION } from "@/lib/page-transition";
 import { cn } from "@/lib/utils";
@@ -31,9 +32,9 @@ interface MainNavProps {
  * Items needing a Capability only render for a viewer who holds one - the actual access control is the proxy's and the
  * server layout's job.
  *
- * From `sm` up only: on a phone four icons without words were hard to tell apart, so there the
- * same entries move to `MobileTabBar` at the bottom of the screen, each with its name. Up to `lg`
- * the entries show their short names, which is what leaves room for the rest of the header.
+ * From `sm` up only: on a phone the same entries move to `MobileTabBar` at the bottom of the
+ * screen, each with its name. The management pages sit behind one "Quản lý" menu so the row is three
+ * links and a menu, which is what fits the header from 640px.
  * @param props.actor - Whose entries to show
  * @returns The navigation bar
  */
@@ -45,9 +46,10 @@ export function MainNav({ actor }: MainNavProps) {
   // from the left edge on every full page load.
   const [isSettled, setIsSettled] = useState(false);
   const items = navItemsFor(actor);
-  const activeHref = items.find(({ href }) => href === pathname)?.href;
+  const activeHref = items.find((item) => isNavItemActive(item, pathname))
+    ?.href;
 
-  // Layout, not just the route, moves the bar: the labels switch between short and full at `lg`,
+  // Layout, not just the route, moves the bar: the links' padding changes at `lg`,
   // which changes every link's width, so the nav is observed as well.
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -103,9 +105,8 @@ export function MainNav({ actor }: MainNavProps) {
             : undefined
         }
       />
-      {items.map(({ href, label, shortLabel, icon: Icon }) => {
+      {items.map(({ href, label, icon: Icon }) => {
         const isActive = href === activeHref;
-        const hasShortLabel = shortLabel !== label;
         return (
           // A plain link styled as a button: rendered through `Button`, Base UI gave the anchor
           // `role="button"`, so a screen reader announced navigation as buttons.
@@ -114,8 +115,6 @@ export function MainNav({ actor }: MainNavProps) {
             href={href}
             transitionTypes={PAGE_NAV_TRANSITION}
             aria-current={isActive ? "page" : undefined}
-            // Only when the visible name can be the short one, so it never repeats the text.
-            aria-label={hasShortLabel ? label : undefined}
             // Navigation is not an in-page selection, so it does not take the navy surface of a
             // selected tab: the current page gets full-strength text, a jade icon and the nav's
             // sliding jade bar under it. Only colour changes, never the width, so the row never
@@ -132,19 +131,11 @@ export function MainNav({ actor }: MainNavProps) {
             )}
           >
             <Icon />
-            {/* From `sm` to `lg` (a phone turned sideways, a tablet) the four full names squeezed
-                the guild's name out of the header, so there the short names show. */}
-            {hasShortLabel ? (
-              <>
-                <span className="lg:hidden">{shortLabel}</span>
-                <span className="max-lg:hidden">{label}</span>
-              </>
-            ) : (
-              label
-            )}
+            {label}
           </Link>
         );
       })}
+      <ManageMenu actor={actor} />
     </nav>
   );
 }

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
 import {
+  GUILD,
   buildService,
   createPrisma,
   NOW,
@@ -21,6 +22,7 @@ describe('CatRaceService events and rosters', () => {
     const service = buildService(prisma);
 
     await service.create(
+      GUILD,
       {
         mode: 'STANDARD' as never,
         participants: [
@@ -53,7 +55,7 @@ describe('CatRaceService events and rosters', () => {
     const service = buildService(prisma);
 
     await expect(
-      service.setParticipants('e1', {
+      service.setParticipants(GUILD, 'e1', {
         participants: [
           { characterId: 'a', tickets: 1 },
           { characterId: 'ghost', tickets: 1 },
@@ -70,7 +72,7 @@ describe('CatRaceService events and rosters', () => {
     const service = buildService(prisma);
 
     await expect(
-      service.setParticipants('e1', {
+      service.setParticipants(GUILD, 'e1', {
         participants: [{ characterId: 'a', tickets: 2 }],
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
@@ -83,7 +85,7 @@ describe('CatRaceService events and rosters', () => {
     const service = buildService(prisma);
 
     await expect(
-      service.update('e1', { mode: 'STANDARD' as never }),
+      service.update(GUILD, 'e1', { mode: 'STANDARD' as never }),
     ).rejects.toThrow('Không đổi chế độ khi đợt đã đua.');
   });
 
@@ -93,7 +95,7 @@ describe('CatRaceService events and rosters', () => {
     prisma.catRaceRound.count.mockResolvedValue(0);
     const service = buildService(prisma);
 
-    await service.update('e1', { mode: 'STANDARD' as never });
+    await service.update(GUILD, 'e1', { mode: 'STANDARD' as never });
 
     expect(prisma.catRaceParticipant.updateMany).toHaveBeenCalledWith({
       where: { eventId: 'e1' },
@@ -109,16 +111,16 @@ describe('CatRaceService events and rosters', () => {
     const service = buildService(prisma);
 
     await expect(
-      service.updatePrize('e1', 'p1', { quantity: 2 }),
+      service.updatePrize(GUILD, 'e1', 'p1', { quantity: 2 }),
     ).rejects.toThrow('Số lượng không được thấp hơn số giải đã trao (3).');
   });
 
   it.each([
     [
       'removePrize',
-      (s: ReturnType<typeof buildService>) => s.removePrize('e1', 'p1'),
+      (s: ReturnType<typeof buildService>) => s.removePrize(GUILD, 'e1', 'p1'),
     ],
-    ['remove', (s: ReturnType<typeof buildService>) => s.remove('e1')],
+    ['remove', (s: ReturnType<typeof buildService>) => s.remove(GUILD, 'e1')],
   ])('%s refuses once any round exists, voided or not', async (_name, call) => {
     const prisma = createPrisma();
     prisma.catRaceEvent.findUnique.mockResolvedValue(openEvent());
@@ -140,7 +142,7 @@ describe('CatRaceService events and rosters', () => {
     const service = buildService(prisma);
 
     await expect(
-      service.setEntrants('e1', 'p1', { characterIds: ['a', 'x'] }),
+      service.setEntrants(GUILD, 'e1', 'p1', { characterIds: ['a', 'x'] }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -151,10 +153,10 @@ describe('CatRaceService events and rosters', () => {
     );
     const service = buildService(prisma);
 
-    await expect(service.update('e1', { name: 'x' })).rejects.toThrow(
+    await expect(service.update(GUILD, 'e1', { name: 'x' })).rejects.toThrow(
       'Đợt đua đã kết thúc.',
     );
-    await expect(service.addPrize('e1', prize as never)).rejects.toThrow(
+    await expect(service.addPrize(GUILD, 'e1', prize as never)).rejects.toThrow(
       'Đợt đua đã kết thúc.',
     );
   });
@@ -172,7 +174,7 @@ describe('CatRaceService events and rosters', () => {
     ]);
     const service = buildService(prisma);
 
-    await service.setParticipants('e1', {
+    await service.setParticipants(GUILD, 'e1', {
       participants: [
         { characterId: 'a', tickets: 3 },
         { characterId: 'x', tickets: 1 },

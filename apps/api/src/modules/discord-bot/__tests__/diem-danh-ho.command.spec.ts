@@ -6,6 +6,9 @@ import { diemDanhHoCommand } from '../commands/diem-danh-ho.command';
 import { MESSAGE_FLAG } from '../discord.constants';
 import { NOT_GRANTED } from '../require-command';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 const INTERACTION = {
   type: 2 as const,
   channel_id: '424242',
@@ -24,6 +27,7 @@ const TARGET_ROW = {
   name: 'Mèo Béo',
   discordId: '999',
   role: GuildRole.MEMBER,
+  guildId: GUILD,
 };
 
 /**
@@ -58,6 +62,7 @@ function makeDeps(options: {
     findById: jest.fn().mockResolvedValue(null),
   };
   const deps = {
+    audit: { record: jest.fn().mockResolvedValue(undefined) },
     actors: {
       resolve: jest.fn().mockResolvedValue({
         actor: {
@@ -68,7 +73,9 @@ function makeDeps(options: {
           grantedCommands: [],
           ...options.callerGrants,
         },
+        guildId: GUILD,
         character: {
+          guildId: GUILD,
           id: options.callerCharacterId ?? 'admin-abc123',
           name: 'Admin',
           discordId: '111',
@@ -89,7 +96,21 @@ describe('/diem-danh-ho', () => {
     // silently.
     expect(diemDanhHoCommand.definition.options).toEqual([
       expect.objectContaining({ name: 'nguoi', type: 6, required: true }),
+      expect.objectContaining({ name: 'bang', type: 3, required: false }),
     ]);
+  });
+
+  it('người được mention thuộc bang khác thì từ chối ngay, không dựng bảng', async () => {
+    const { deps } = makeDeps({
+      callerRole: GuildRole.ADMIN,
+      target: { ...TARGET_ROW, guildId: 'lon-ton' },
+    });
+
+    const reply = await diemDanhHoCommand.execute(INTERACTION, deps);
+
+    expect(reply.data.content).toContain('thuộc bang khác');
+    expect(reply.data.components).toBeUndefined();
+    expect(reply.data.flags).toBe(MESSAGE_FLAG.ephemeral);
   });
 
   it('admin thấy bảng của người được mention', async () => {

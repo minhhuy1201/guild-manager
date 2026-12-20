@@ -3,11 +3,18 @@ const AUTHORIZE_URL = 'https://discord.com/oauth2/authorize';
 const TOKEN_URL = 'https://discord.com/api/oauth2/token';
 const PROFILE_URL = 'https://discord.com/api/users/@me';
 
+/** The user's member object in one server; needs the `guilds.members.read` scope. */
+const serverMemberUrl = (serverId: string): string =>
+  `https://discord.com/api/users/@me/guilds/${encodeURIComponent(serverId)}/member`;
+
 /**
- * Only `identify` is requested: membership is decided by the Character table, not by Discord.
- * Asking for more scopes is asking for data we never use.
+ * `identify` reads who the user is; `guilds.members.read` reads their roles and nickname in the
+ * Federation's server, which decide their Guild and class. Nothing else is asked for.
  */
-const SCOPE = 'identify';
+const SCOPE = 'identify guilds.members.read';
+
+/** Discord answers 404 for "not a member of this guild" (error 10004 or 10007). */
+const NOT_FOUND = 404;
 
 /** Discord Application config, read from environment variables. */
 export interface DiscordConfig {
@@ -27,6 +34,24 @@ export interface DiscordProfile {
    * A hash rather than a URL because the CDN URL format is Discord's business.
    */
   avatar: string | null;
+}
+
+/** What the Discord server says about the user: the part of the member object the sign-in uses. */
+export interface DiscordServerMember {
+  /** Ids of the roles the user holds */
+  roleIds: string[];
+  /** Server nickname, null when none is set */
+  nick: string | null;
+}
+
+/** The result of trading the code: the profile, and the user token for the member read right after. */
+export interface DiscordSignIn {
+  profile: DiscordProfile;
+  /**
+   * The user's Discord access token. Never stored or logged: it lives in the callback's local
+   * variables just long enough for `readServerMember`.
+   */
+  accessToken: string;
 }
 
 /**
@@ -52,17 +77,18 @@ export function buildAuthorizeUrl(
 /**
  * Trade `code` for a Discord access token, then read the user's profile.
  *
- * That access token is **never stored**: it serves only the `/users/@me` call right below. A future
- * bot uses its own bot token, so keeping the user token would just be one more thing to protect.
+ * That access token is **never stored**: it serves the `/users/@me` call right below and the member
+ * read the caller makes next. The bot uses its own token, so keeping the user token would just be
+ * one more thing to protect.
  * @param config - Discord Application config
  * @param code - Authorization code Discord sent with the callback
- * @returns The minimal Discord profile
+ * @returns The minimal Discord profile and the user token
  * @throws Error when Discord refuses the code exchange or the profile read
  */
 export async function exchangeCodeForProfile(
   config: DiscordConfig,
   code: string,
-): Promise<DiscordProfile> {
+): Promise<DiscordSignIn> {
   const tokenResponse = await fetch(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -105,8 +131,44 @@ export async function exchangeCodeForProfile(
 
   // `avatar` may be absent: an account on the default picture has no hash at all.
   return {
-    id: profile.id,
-    username: profile.username,
-    avatar: profile.avatar ?? null,
+    accessToken,
+    profile: {
+      id: profile.id,
+      username: profile.username,
+      avatar: profile.avatar ?? null,
+    },
+  };
+}
+
+/**
+ * Read the user's roles and nickname in the Federation's Discord server.
+ * @param accessToken - The user's token from `exchangeCodeForProfile`
+ * @param serverId - Id of the Discord server
+ * @returns The member, or null when the user is not in the server
+ * @throws Error when Discord answers anything but the member or a 404, so an outage is not read as
+ * "not in the server"
+ */
+export async function readServerMember(
+  accessToken: string,
+  serverId: string,
+): Promise<DiscordServerMember | null> {
+  const response = await fetch(serverMemberUrl(serverId), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  if (response.status === NOT_FOUND) return null;
+  if (!response.ok) {
+    throw new Error(`Không đọc được thành viên server (${response.status}).`);
+  }
+
+  const member = (await response.json()) as {
+    roles: string[];
+    nick?: string | null;
+  };
+
+  // `nick` is absent or null without a server nickname; an empty one carries nothing to prefill.
+  return {
+    roleIds: member.roles,
+    nick: member.nick?.trim() || null,
   };
 }

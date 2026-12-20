@@ -16,8 +16,8 @@ import {
   type CatRacePrizeInput,
   type CreateCatRaceEventInput,
   type DrawCatRaceRoundInput,
+  type GuildId,
   type SetCatRaceEntrantsInput,
-  type SetCatRaceFeaturedInput,
   type SetCatRaceParticipantsInput,
   type UpdateCatRaceEventInput,
   type UpdateCatRacePrizeInput,
@@ -68,9 +68,6 @@ const ROUND_ALREADY_VOID = 'Vòng này đã huỷ.';
 const UNKNOWN_MEMBER = 'Có thành viên không tồn tại.';
 const DUPLICATE_MEMBER = 'Danh sách có người trùng nhau.';
 const STANDARD_TICKETS = 'Chế độ Thường chỉ có 1 vé mỗi người.';
-const FEATURE_NOT_ENDED = 'Kết thúc đợt trước khi hiện ở trang chủ.';
-const FEATURE_NO_ROUND =
-  'Đợt chưa có vòng nào còn hiệu lực để hiện ở trang chủ.';
 const NOT_A_PARTICIPANT = 'Có người không thuộc đợt đua này.';
 
 /** What the Discord summary needs of an ended event: prizes in order, each with its winners. */
@@ -103,11 +100,13 @@ export class CatRaceService {
   ) {}
 
   /**
-   * Every event, newest first.
+   * Every event of one Guild, newest first.
+   * @param guildId - The active Guild
    * @returns Event summaries
    */
-  async list(): Promise<CatRaceEventSummary[]> {
+  async list(guildId: GuildId): Promise<CatRaceEventSummary[]> {
     const rows = await this.prisma.catRaceEvent.findMany({
+      where: { guildId },
       orderBy: { createdAt: 'desc' },
       include: EVENT_SUMMARY_INCLUDE,
     });
@@ -116,11 +115,13 @@ export class CatRaceService {
   }
 
   /**
-   * The prizes of the latest event, to start a new one from.
-   * @returns Prize lines in display order; empty before the first event
+   * The prizes of the Guild's latest event, to start a new one from.
+   * @param guildId - The active Guild
+   * @returns Prize lines in display order; empty before the Guild's first event
    */
-  async prefill(): Promise<CatRacePrizeInput[]> {
+  async prefill(guildId: GuildId): Promise<CatRacePrizeInput[]> {
     const latest = await this.prisma.catRaceEvent.findFirst({
+      where: { guildId },
       orderBy: { createdAt: 'desc' },
       select: {
         prizes: {
@@ -135,31 +136,35 @@ export class CatRaceService {
 
   /**
    * One event with its roster, prizes and rounds.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @returns The event
-   * @throws NotFoundException when no event carries that id
+   * @throws NotFoundException when the Guild has no event with that id
    */
-  detail(id: string): Promise<CatRaceEventDetail> {
-    return this.detailOf(this.prisma, id);
+  detail(guildId: GuildId, id: string): Promise<CatRaceEventDetail> {
+    return this.detailOf(this.prisma, guildId, id);
   }
 
   /**
-   * Create an event; every prize starts with the whole roster as its entrants.
+   * Create an event in a Guild; every prize starts with the whole roster as its entrants.
+   * @param guildId - The active Guild
    * @param input - name, mode, roster and prizes
    * @param actorId - Who creates it
    * @returns The event just created
-   * @throws BadRequestException when the roster is invalid
+   * @throws BadRequestException when the roster is invalid or holds someone outside the Guild
    */
   async create(
+    guildId: GuildId,
     input: CreateCatRaceEventInput,
     actorId: string,
   ): Promise<CatRaceEventDetail> {
     const now = this.clock.now();
 
     return this.prisma.$transaction(async (tx) => {
-      await this.assertRoster(tx, input.mode, input.participants);
+      await this.assertRoster(tx, guildId, input.mode, input.participants);
       const event = await tx.catRaceEvent.create({
         data: {
+          guildId,
           name: input.name || defaultEventName(now),
           mode: input.mode,
           createdById: actorId,
@@ -183,23 +188,25 @@ export class CatRaceService {
         ),
       });
 
-      return this.detailOf(tx, event.id);
+      return this.detailOf(tx, guildId, event.id);
     });
   }
 
   /**
    * Rename an event, or switch its mode before the first round.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @param input - new name and/or mode
    * @returns The event after the change
    * @throws ConflictException when the event ended, or the mode changes after a round
    */
   update(
+    guildId: GuildId,
     id: string,
     input: UpdateCatRaceEventInput,
   ): Promise<CatRaceEventDetail> {
     return this.prisma.$transaction(async (tx) => {
-      const event = await this.lockOpenEvent(tx, id);
+      const event = await this.lockOpenEvent(tx, guildId, id);
       // Both sides as plain strings: the database enum and the shared enum are different types.
       const nextMode: string | undefined = input.mode;
       const modeChanges = nextMode !== undefined && nextMode !== event.mode;
@@ -220,18 +227,19 @@ export class CatRaceService {
         data: { name: input.name, mode: input.mode },
       });
 
-      return this.detailOf(tx, id);
+      return this.detailOf(tx, guildId, id);
     });
   }
 
   /**
    * Delete an event that has not drawn a round yet.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @throws ConflictException when any round exists, voided or not
    */
-  async remove(id: string): Promise<void> {
+  async remove(guildId: GuildId, id: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      await this.lockOpenEvent(tx, id);
+      await this.lockOpenEvent(tx, guildId, id);
       const rounds = await tx.catRaceRound.count({
         where: { prize: { eventId: id } },
       });
@@ -243,18 +251,20 @@ export class CatRaceService {
   /**
    * Replace the roster and ticket counts. Newcomers join every prize that is not full, unless they
    * already hold an active win there; people who leave drop out of every prize.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @param input - The new roster
    * @returns The event after the change
    * @throws BadRequestException when the roster is invalid for the event's mode
    */
   setParticipants(
+    guildId: GuildId,
     id: string,
     input: SetCatRaceParticipantsInput,
   ): Promise<CatRaceEventDetail> {
     return this.prisma.$transaction(async (tx) => {
-      const event = await this.lockOpenEvent(tx, id);
-      await this.assertRoster(tx, event.mode, input.participants);
+      const event = await this.lockOpenEvent(tx, guildId, id);
+      await this.assertRoster(tx, guildId, event.mode, input.participants);
 
       const current = await tx.catRaceParticipant.findMany({
         where: { eventId: id },
@@ -310,19 +320,24 @@ export class CatRaceService {
         skipDuplicates: true,
       });
 
-      return this.detailOf(tx, id);
+      return this.detailOf(tx, guildId, id);
     });
   }
 
   /**
    * Add a prize; its entrants are the whole roster.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @param input - name, quantity and tier
    * @returns The event after the change
    */
-  addPrize(id: string, input: CatRacePrizeInput): Promise<CatRaceEventDetail> {
+  addPrize(
+    guildId: GuildId,
+    id: string,
+    input: CatRacePrizeInput,
+  ): Promise<CatRaceEventDetail> {
     return this.prisma.$transaction(async (tx) => {
-      await this.lockOpenEvent(tx, id);
+      await this.lockOpenEvent(tx, guildId, id);
       const sortOrder = await tx.catRacePrize.count({ where: { eventId: id } });
       const prize = await tx.catRacePrize.create({
         data: { ...input, eventId: id, sortOrder },
@@ -337,12 +352,13 @@ export class CatRaceService {
         })),
       });
 
-      return this.detailOf(tx, id);
+      return this.detailOf(tx, guildId, id);
     });
   }
 
   /**
    * Edit a prize. The quantity may grow freely but never drops below the rounds already won.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @param prizeId - Prize id
    * @param input - fields to change
@@ -350,12 +366,13 @@ export class CatRaceService {
    * @throws ConflictException when the quantity falls below the active wins
    */
   updatePrize(
+    guildId: GuildId,
     id: string,
     prizeId: string,
     input: UpdateCatRacePrizeInput,
   ): Promise<CatRaceEventDetail> {
     return this.prisma.$transaction(async (tx) => {
-      await this.lockOpenEvent(tx, id);
+      await this.lockOpenEvent(tx, guildId, id);
       await this.findPrize(tx, id, prizeId);
       if (input.quantity !== undefined) {
         const awarded = await tx.catRaceRound.count({
@@ -369,31 +386,37 @@ export class CatRaceService {
       }
       await tx.catRacePrize.update({ where: { id: prizeId }, data: input });
 
-      return this.detailOf(tx, id);
+      return this.detailOf(tx, guildId, id);
     });
   }
 
   /**
    * Delete a prize that has no round, voided ones included.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @param prizeId - Prize id
    * @returns The event after the change
    * @throws ConflictException when a round exists
    */
-  removePrize(id: string, prizeId: string): Promise<CatRaceEventDetail> {
+  removePrize(
+    guildId: GuildId,
+    id: string,
+    prizeId: string,
+  ): Promise<CatRaceEventDetail> {
     return this.prisma.$transaction(async (tx) => {
-      await this.lockOpenEvent(tx, id);
+      await this.lockOpenEvent(tx, guildId, id);
       await this.findPrize(tx, id, prizeId);
       const rounds = await tx.catRaceRound.count({ where: { prizeId } });
       if (rounds > 0) throw new ConflictException(PRIZE_HAS_ROUNDS);
       await tx.catRacePrize.delete({ where: { id: prizeId } });
 
-      return this.detailOf(tx, id);
+      return this.detailOf(tx, guildId, id);
     });
   }
 
   /**
    * Replace who may win a prize.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @param prizeId - Prize id
    * @param input - the new entrant ids
@@ -401,12 +424,13 @@ export class CatRaceService {
    * @throws BadRequestException when someone is not a participant of the event
    */
   setEntrants(
+    guildId: GuildId,
     id: string,
     prizeId: string,
     input: SetCatRaceEntrantsInput,
   ): Promise<CatRaceEventDetail> {
     return this.prisma.$transaction(async (tx) => {
-      await this.lockOpenEvent(tx, id);
+      await this.lockOpenEvent(tx, guildId, id);
       await this.findPrize(tx, id, prizeId);
       const ids = [...new Set(input.characterIds)];
       const roster = await tx.catRaceParticipant.findMany({
@@ -421,12 +445,13 @@ export class CatRaceService {
         data: ids.map((characterId) => ({ prizeId, characterId })),
       });
 
-      return this.detailOf(tx, id);
+      return this.detailOf(tx, guildId, id);
     });
   }
 
   /**
    * Draw one round for a prize. The winner is chosen and stored here, before the client animates.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @param input - the prize to draw for
    * @param actorId - Who draws
@@ -434,13 +459,14 @@ export class CatRaceService {
    * @throws ConflictException when the prize is full or fewer than two people can race
    */
   draw(
+    guildId: GuildId,
     id: string,
     input: DrawCatRaceRoundInput,
     actorId: string,
   ): Promise<CatRaceDrawResult> {
     return this.prisma.$transaction(async (tx) => {
       // The row lock comes first: the count below is only trustworthy once concurrent draws wait.
-      await this.lockOpenEvent(tx, id);
+      await this.lockOpenEvent(tx, guildId, id);
       const prize = await this.findPrize(tx, id, input.prizeId);
       const awarded = await tx.catRaceRound.count({
         where: { prizeId: prize.id, voidedAt: null },
@@ -500,6 +526,7 @@ export class CatRaceService {
 
   /**
    * Void a round: the slot goes back to the prize and the winner can race for it again.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @param roundId - Round id
    * @param input - the reason
@@ -507,12 +534,13 @@ export class CatRaceService {
    * @throws ConflictException when the round is already void
    */
   voidRound(
+    guildId: GuildId,
     id: string,
     roundId: string,
     input: VoidCatRaceRoundInput,
   ): Promise<CatRaceEventDetail> {
     return this.prisma.$transaction(async (tx) => {
-      await this.lockOpenEvent(tx, id);
+      await this.lockOpenEvent(tx, guildId, id);
       const round = await tx.catRaceRound.findFirst({
         where: { id: roundId, prize: { eventId: id } },
       });
@@ -542,19 +570,22 @@ export class CatRaceService {
         }
       }
 
-      return this.detailOf(tx, id);
+      return this.detailOf(tx, guildId, id);
     });
   }
 
   /**
    * End an event. Calling it again on an ended event changes nothing.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @returns The event
    */
-  end(id: string): Promise<CatRaceEventDetail> {
+  end(guildId: GuildId, id: string): Promise<CatRaceEventDetail> {
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT 1 FROM "CatRaceEvent" WHERE "id" = ${id} FOR NO KEY UPDATE`;
-      const event = await tx.catRaceEvent.findUnique({ where: { id } });
+      await this.lockEvent(tx, guildId, id);
+      const event = await tx.catRaceEvent.findUnique({
+        where: { id, guildId },
+      });
       if (!event) throw new NotFoundException(EVENT_NOT_FOUND);
       if (!event.endedAt) {
         await tx.catRaceEvent.update({
@@ -563,59 +594,23 @@ export class CatRaceService {
         });
       }
 
-      return this.detailOf(tx, id);
-    });
-  }
-
-  /**
-   * Show or hide an ended event on the landing page. Hiding always works; showing an event that is
-   * already shown keeps its original `featuredAt`.
-   * @param id - Event id
-   * @param input - whether the event should be featured
-   * @returns The event after the change
-   * @throws ConflictException when featuring an open event, or one whose every round is void
-   */
-  setFeatured(
-    id: string,
-    input: SetCatRaceFeaturedInput,
-  ): Promise<CatRaceEventDetail> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT 1 FROM "CatRaceEvent" WHERE "id" = ${id} FOR NO KEY UPDATE`;
-      const event = await tx.catRaceEvent.findUnique({ where: { id } });
-      if (!event) throw new NotFoundException(EVENT_NOT_FOUND);
-      if (!input.featured) {
-        await tx.catRaceEvent.update({
-          where: { id },
-          data: { featuredAt: null },
-        });
-
-        return this.detailOf(tx, id);
-      }
-      if (!event.endedAt) throw new ConflictException(FEATURE_NOT_ENDED);
-      const activeRounds = await tx.catRaceRound.count({
-        where: { prize: { eventId: id }, voidedAt: null },
-      });
-      if (activeRounds === 0) throw new ConflictException(FEATURE_NO_ROUND);
-      if (!event.featuredAt) {
-        await tx.catRaceEvent.update({
-          where: { id },
-          data: { featuredAt: this.clock.now() },
-        });
-      }
-
-      return this.detailOf(tx, id);
+      return this.detailOf(tx, guildId, id);
     });
   }
 
   /**
    * The ended event's winners, shaped for the Discord summary.
+   * @param guildId - The active Guild
    * @param id - Event id
    * @returns Prize names with each active winner's Discord id (null once unlinked or deleted) and name
    * @throws ConflictException when the event is still open, or already posted
    */
-  async announcement(id: string): Promise<CatRaceAnnouncement> {
+  async announcement(
+    guildId: GuildId,
+    id: string,
+  ): Promise<CatRaceAnnouncement> {
     const event = await this.prisma.catRaceEvent.findUnique({
-      where: { id },
+      where: { id, guildId },
       include: {
         prizes: {
           orderBy: { sortOrder: 'asc' },
@@ -647,30 +642,54 @@ export class CatRaceService {
 
   /**
    * Record that the summary reached Discord.
+   * @param guildId - The active Guild
    * @param id - Event id
    */
-  async markAnnounced(id: string): Promise<void> {
+  async markAnnounced(guildId: GuildId, id: string): Promise<void> {
     await this.prisma.catRaceEvent.update({
-      where: { id },
+      where: { id, guildId },
       data: { discordPostedAt: this.clock.now() },
     });
   }
 
   /**
-   * Lock the event row, then require it to exist and be open. Every write starts here so two
-   * admins' writes on one event run one after the other.
+   * Lock the event row, then require it to belong to the Guild and be open. Every write starts
+   * here so two admins' writes on one event run one after the other.
    * @param tx - Open transaction
+   * @param guildId - The active Guild
    * @param id - Event id
    * @returns The event row
-   * @throws NotFoundException / ConflictException
+   * @throws NotFoundException when the Guild has no event with that id
+   * @throws ConflictException when the event has ended
    */
-  private async lockOpenEvent(tx: PrismaTransactionClient, id: string) {
-    await tx.$queryRaw`SELECT 1 FROM "CatRaceEvent" WHERE "id" = ${id} FOR NO KEY UPDATE`;
-    const event = await tx.catRaceEvent.findUnique({ where: { id } });
+  private async lockOpenEvent(
+    tx: PrismaTransactionClient,
+    guildId: GuildId,
+    id: string,
+  ) {
+    await this.lockEvent(tx, guildId, id);
+    const event = await tx.catRaceEvent.findUnique({
+      where: { id, guildId },
+    });
     if (!event) throw new NotFoundException(EVENT_NOT_FOUND);
     if (event.endedAt) throw new ConflictException(EVENT_ENDED);
 
     return event;
+  }
+
+  /**
+   * Take the event's row lock. Matching on the Guild too means another Guild's event is never
+   * locked, not even for the length of a request that ends in 404.
+   * @param tx - Open transaction
+   * @param guildId - The active Guild
+   * @param id - Event id
+   */
+  private async lockEvent(
+    tx: PrismaTransactionClient,
+    guildId: GuildId,
+    id: string,
+  ): Promise<void> {
+    await tx.$queryRaw`SELECT 1 FROM "CatRaceEvent" WHERE "id" = ${id} AND "guildId" = ${guildId} FOR NO KEY UPDATE`;
   }
 
   private async findPrize(
@@ -686,9 +705,13 @@ export class CatRaceService {
     return prize;
   }
 
-  /** Reject a roster with repeats, unknown members, or tickets other than 1 in STANDARD mode. */
+  /**
+   * Reject a roster with repeats, anyone who is not a member of the Guild, or tickets other than 1
+   * in STANDARD mode.
+   */
   private async assertRoster(
     tx: PrismaTransactionClient,
+    guildId: GuildId,
     mode: string,
     roster: readonly RosterEntry[],
   ): Promise<void> {
@@ -699,16 +722,19 @@ export class CatRaceService {
     if (mode === STANDARD_MODE && roster.some((p) => p.tickets !== 1)) {
       throw new BadRequestException(STANDARD_TICKETS);
     }
-    const known = await tx.character.count({ where: { id: { in: ids } } });
+    const known = await tx.character.count({
+      where: { id: { in: ids }, guildId },
+    });
     if (known !== ids.length) throw new BadRequestException(UNKNOWN_MEMBER);
   }
 
   private async detailOf(
     client: PrismaTransactionClient | PrismaService,
+    guildId: GuildId,
     id: string,
   ): Promise<CatRaceEventDetail> {
     const row = await client.catRaceEvent.findUnique({
-      where: { id },
+      where: { id, guildId },
       include: EVENT_DETAIL_INCLUDE,
     });
     if (!row) throw new NotFoundException(EVENT_NOT_FOUND);

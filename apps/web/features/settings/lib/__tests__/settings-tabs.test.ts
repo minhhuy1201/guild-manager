@@ -8,12 +8,28 @@ import { grantedTabs, resolveTab } from "../settings-tabs";
 const MANAGER = { role: GuildRole.MANAGER };
 
 describe("grantedTabs", () => {
-  it("Admin thấy cả ba tab, theo thứ tự hiển thị", () => {
+  it("Admin thấy cả bốn tab, theo thứ tự hiển thị", () => {
     expect(grantedTabs({ role: GuildRole.ADMIN })).toEqual([
       SETTINGS_TAB.battles,
       SETTINGS_TAB.members,
       SETTINGS_TAB.leaves,
+      SETTINGS_TAB.guild,
     ]);
+  });
+
+  it("Đương Gia thấy cả bốn tab, kể cả Bang hội", () => {
+    expect(grantedTabs({ role: GuildRole.GUILD_LEADER })).toEqual([
+      SETTINGS_TAB.battles,
+      SETTINGS_TAB.members,
+      SETTINGS_TAB.leaves,
+      SETTINGS_TAB.guild,
+    ]);
+  });
+
+  it("tab Bang hội chỉ Admin và Đương Gia thấy: không Grant nào mở được", () => {
+    expect(
+      grantedTabs({ ...MANAGER, capabilities: Object.values(Capability) })
+    ).not.toContain(SETTINGS_TAB.guild);
   });
 
   it("Member không thấy tab nào", () => {

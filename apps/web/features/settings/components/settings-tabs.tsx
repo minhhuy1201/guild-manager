@@ -2,8 +2,9 @@
 
 import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Plane, Swords, Users } from "lucide-react";
+import { Castle, Plane, Swords, Users } from "lucide-react";
 
+import { GuildRole } from "@guild/shared/enums";
 import type { Actor } from "@guild/shared/lib";
 
 import { PageHeader } from "@/components/shared/page-header";
@@ -11,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SETTINGS_TAB as TAB } from "@/config/settings-capabilities";
 import { LeavePanel } from "@/features/attendance";
+import { GuildDiscordPanel } from "@/features/guilds";
 import { MembersPanel } from "@/features/members";
 import { grantedTabs, resolveTab } from "../lib/settings-tabs";
 import { SettingsScreen } from "./settings-screen";
@@ -25,17 +27,17 @@ interface SettingsTabsProps {
 const TAB_PARAM = "tab";
 
 /**
- * Phone layout shared by the three triggers: icon stacked over the short name, equal shares of the
+ * Phone layout shared by the triggers: icon stacked over the short name, equal shares of the
  * row. `flex-1` items keep `min-width: auto`, so they cannot shrink below their text; `min-w-0`
- * lets the three split the row evenly. Phone-only: from `sm` the list is `w-fit` and the longest
+ * lets them split the row evenly. Phone-only: from `sm` the list is `w-fit` and the longest
  * full name needs the room its content asks for.
  */
 const PHONE_TRIGGER_CLASS =
   "max-sm:min-w-0 max-sm:flex-col max-sm:gap-0.5 max-sm:px-1 max-sm:py-1.5 max-sm:text-xs";
 
 /**
- * The settings screen with its tabs: schedule, member management and leaves. A viewer sees only
- * the tabs their Capabilities open.
+ * The settings screen with its tabs: schedule, member management, leaves and the Guild's Discord
+ * configuration. A viewer sees only the tabs their Capabilities (or the Admin role) open.
  *
  * Only the tabs read the address, so only they sit inside the `Suspense` boundary Next requires
  * around `useSearchParams`: the page is dynamic today (it reads the session cookie), but were it
@@ -132,6 +134,16 @@ function SettingsTabPanels({ actor }: SettingsTabsProps) {
             <span className="max-sm:hidden">Nghỉ phép của thành viên</span>
           </TabsTrigger>
         )}
+        {granted.includes(TAB.guild) && (
+          <TabsTrigger
+            value={TAB.guild}
+            aria-label="Bang hội"
+            className={PHONE_TRIGGER_CLASS}
+          >
+            <Castle />
+            <span>Bang hội</span>
+          </TabsTrigger>
+        )}
       </TabsList>
 
       {tab === TAB.battles && (
@@ -159,6 +171,16 @@ function SettingsTabPanels({ actor }: SettingsTabsProps) {
           <Card>
             <CardContent className="flex flex-col gap-4">
               <LeavePanel />
+            </CardContent>
+          </Card>
+        </TabsContent>
+      )}
+
+      {tab === TAB.guild && (
+        <TabsContent value={TAB.guild}>
+          <Card>
+            <CardContent className="flex flex-col gap-4">
+              <GuildDiscordPanel isAdmin={actor.role === GuildRole.ADMIN} />
             </CardContent>
           </Card>
         </TabsContent>

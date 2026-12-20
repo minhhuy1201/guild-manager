@@ -158,7 +158,11 @@ async function loadPanel(
   const caller = await resolveOwnCaller(discordId, deps);
   if (!caller.ok) return caller;
 
-  const panel = await deps.classSurveys.panelFor(surveyId, caller.characterId);
+  const panel = await deps.classSurveys.panelFor(
+    caller.guildId,
+    surveyId,
+    caller.characterId,
+  );
 
   if (!panel?.survey.isOpen) {
     return { ok: false, reply: ephemeralText(SURVEY_UNAVAILABLE) };
@@ -205,6 +209,7 @@ async function save(
 
   // The service owns the deadline and same-class rules; its refusals reach the user via the router.
   const saved = await deps.classSurveys.answer(
+    loaded.caller.guildId,
     surveyId,
     loaded.caller.actor,
     input,

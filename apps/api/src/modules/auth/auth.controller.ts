@@ -3,16 +3,28 @@ import {
   Controller,
   Get,
   GoneException,
+  Param,
   Post,
   Query,
   Redirect,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { AuthTokens, SessionUser } from '@guild/shared/schemas';
+import type {
+  AuthTokens,
+  GuildId,
+  PendingRegistration,
+  SessionUser,
+} from '@guild/shared/schemas';
 
-import { CurrentUser, JwtAuthGuard, type JwtPayload } from '../../common';
+import {
+  CurrentGuild,
+  CurrentUser,
+  JwtAuthGuard,
+  type JwtPayload,
+} from '../../common';
 import { AuthService } from './auth.service';
+import { CompleteRegistrationDto } from './dto/complete-registration.dto';
 import { DiscordExchangeDto } from './dto/discord-exchange.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 
@@ -62,6 +74,32 @@ export class AuthController {
   }
 
   /**
+   * What the "Hoàn tất hồ sơ" page prefills for a pending registration. Does not consume the token.
+   * @param token - The pending-registration token from the page's URL
+   * @returns The Guild being joined and the prefilled name and class
+   */
+  @Get('register/:token')
+  @ApiOperation({ summary: 'Thông tin bước hoàn tất hồ sơ' })
+  pendingRegistration(
+    @Param('token') token: string,
+  ): Promise<PendingRegistration> {
+    return this.auth.pendingRegistration(token);
+  }
+
+  /**
+   * Create the member the player confirmed and sign them in. The token works once.
+   * @param body - The token and the confirmed in-game name and class
+   * @returns The token pair and session info
+   */
+  @Post('register')
+  @ApiOperation({ summary: 'Hoàn tất hồ sơ và đăng nhập' })
+  completeRegistration(
+    @Body() body: CompleteRegistrationDto,
+  ): Promise<AuthTokens> {
+    return this.auth.completeRegistration(body);
+  }
+
+  /**
    * Trade a valid refresh token for a new token pair.
    * @param body - The current refresh token
    * @returns The new token pair and session info
@@ -75,14 +113,18 @@ export class AuthController {
   /**
    * Session info for the access token in use.
    * @param user - JWT payload attached by JwtAuthGuard
-   * @returns Discord ID, role and the character bound to the account
+   * @param guildId - The request's active Guild
+   * @returns Discord ID, role, the character bound to the account and its Guilds
    */
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Thông tin phiên đang đăng nhập' })
-  me(@CurrentUser() user: JwtPayload): Promise<SessionUser> {
-    return this.auth.me(user);
+  me(
+    @CurrentUser() user: JwtPayload,
+    @CurrentGuild() guildId: GuildId,
+  ): Promise<SessionUser> {
+    return this.auth.me(user, guildId);
   }
 
   /**

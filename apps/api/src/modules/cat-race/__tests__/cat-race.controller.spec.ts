@@ -4,6 +4,8 @@ import { CapabilityGuard, JwtAuthGuard } from '../../../common';
 import { accessOf } from '../../../__tests__/guards-of';
 import { CatRaceController } from '../cat-race.controller';
 
+const GUILD = 'lon-ton';
+
 describe('CatRaceController', () => {
   it('needs the cat race Capability as a whole', () => {
     const guards = Reflect.getMetadata(
@@ -18,16 +20,21 @@ describe('CatRaceController', () => {
     });
   });
 
-  it('hands the signed-in admin to create and draw', async () => {
+  it('hands the active Guild and the signed-in admin to create and draw', async () => {
     const service = { create: jest.fn(), draw: jest.fn() };
     const controller = new CatRaceController(service as never);
     const user = { sub: 'admin-discord', role: 'ADMIN', type: 'access' };
 
-    await controller.create({ name: 'x' } as never, user as never);
-    await controller.draw('e1', { prizeId: 'p1' }, user as never);
+    await controller.create(GUILD, { name: 'x' } as never, user as never);
+    await controller.draw(GUILD, 'e1', { prizeId: 'p1' }, user as never);
 
-    expect(service.create).toHaveBeenCalledWith({ name: 'x' }, 'admin-discord');
+    expect(service.create).toHaveBeenCalledWith(
+      GUILD,
+      { name: 'x' },
+      'admin-discord',
+    );
     expect(service.draw).toHaveBeenCalledWith(
+      GUILD,
       'e1',
       { prizeId: 'p1' },
       'admin-discord',
@@ -40,21 +47,24 @@ describe('CatRaceController', () => {
     ['get', ['e1']],
     ['remove', ['e1']],
     ['end', ['e1']],
-  ] as const)('%s forwards to the service', async (name, args) => {
-    const service = {
-      list: jest.fn(),
-      prefill: jest.fn(),
-      detail: jest.fn(),
-      remove: jest.fn(),
-      end: jest.fn(),
-    };
-    const controller = new CatRaceController(service as never);
-    const method = name === 'get' ? 'detail' : name;
+  ] as const)(
+    '%s forwards the active Guild to the service',
+    async (name, args) => {
+      const service = {
+        list: jest.fn(),
+        prefill: jest.fn(),
+        detail: jest.fn(),
+        remove: jest.fn(),
+        end: jest.fn(),
+      };
+      const controller = new CatRaceController(service as never);
+      const method = name === 'get' ? 'detail' : name;
 
-    await (controller[name] as (...a: unknown[]) => unknown)(...args);
+      await (controller[name] as (...a: unknown[]) => unknown)(GUILD, ...args);
 
-    expect(service[method]).toHaveBeenCalledWith(...args);
-  });
+      expect(service[method]).toHaveBeenCalledWith(GUILD, ...args);
+    },
+  );
 
   it.each([
     ['update', ['e1', { name: 'x' }], 'update'],
@@ -64,18 +74,18 @@ describe('CatRaceController', () => {
     ['removePrize', ['e1', 'p1'], 'removePrize'],
     ['setEntrants', ['e1', 'p1', { characterIds: [] }], 'setEntrants'],
     ['voidRound', ['e1', 'r1', { reason: 'x' }], 'voidRound'],
-    ['setFeatured', ['e1', { featured: true }], 'setFeatured'],
   ] as const)(
-    '%s forwards ids and body to the service',
+    '%s forwards the active Guild, ids and body to the service',
     async (name, args, method) => {
       const service = { [method]: jest.fn().mockResolvedValue('done') };
       const controller = new CatRaceController(service as never);
 
       const result = await (controller[name] as (...a: unknown[]) => unknown)(
+        GUILD,
         ...args,
       );
 
-      expect(service[method]).toHaveBeenCalledWith(...args);
+      expect(service[method]).toHaveBeenCalledWith(GUILD, ...args);
       expect(result).toBe('done');
     },
   );

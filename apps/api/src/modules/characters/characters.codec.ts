@@ -39,6 +39,7 @@ export function toCharacter(row: CharacterRow): Character {
 
 /** The Character columns the admin codec needs. */
 export type GuildMemberRow = CharacterRow & {
+  guildId: string;
   discordId: string | null;
   discordUsername: string | null;
   /** Discord avatar hash. Not in `guildMemberSchema`: the admin screen shows no picture. */
@@ -94,6 +95,7 @@ export function toGuildMember(row: GuildMemberRow): GuildMember {
     id: row.id,
     name: row.name,
     guildClass: row.guildClass as GuildClass,
+    guildId: row.guildId,
     discordId: row.discordId,
     discordUsername: row.discordUsername,
     lastLoginAt: row.lastLoginAt?.toISOString() ?? null,

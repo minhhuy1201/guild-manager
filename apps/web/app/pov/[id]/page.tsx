@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { PovScreen } from "@/features/pov";
 
 export const metadata: Metadata = {
-  title: "POV - Mèo Mập Giang Hồ",
+  title: "POV - Liên đoàn Mèo Mập",
   description: "Xem một POV",
 };
 

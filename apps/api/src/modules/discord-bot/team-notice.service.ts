@@ -4,21 +4,22 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { BotChannelPurpose } from '@guild/shared/enums';
 import { teamNoticeReportSchema } from '@guild/shared/schemas';
 import type {
+  GuildId,
   NotifyMembersInput,
   TeamNoticeReport,
   TeamNoticeTarget,
 } from '@guild/shared/schemas';
 
 import { verifyResponse } from '../../config';
-import type { Env } from '../../config';
 import { AttendanceService } from '../attendance/attendance.public';
 import { BattleSessionsService } from '../battle-sessions/battle-sessions.public';
 import { CharactersService } from '../characters/characters.public';
 import { TeamBuilderService } from '../team-builder/team-builder.public';
 import { AdminAlertService } from './admin-alert.service';
+import { BotChannelService } from './bot-channel.service';
 import { DmSenderService } from './dm-sender.service';
 import type { DmRecipient } from './dm-sender.service';
 import type { OutgoingFile } from './discord-rest';
@@ -63,7 +64,7 @@ export class TeamNoticeService {
     private readonly characters: CharactersService,
     private readonly dmSender: DmSenderService,
     private readonly alerts: AdminAlertService,
-    private readonly config: ConfigService<Env, true>,
+    private readonly channels: BotChannelService,
   ) {}
 
   /**
@@ -72,6 +73,7 @@ export class TeamNoticeService {
    * Reads the saved formation, not anything the browser sends: the notice must match what the
    * announcement showed the guild, and the browser could hold a draft that was never saved.
    *
+   * @param guildId - The Guild acting; a battle day of another Guild reads as missing
    * @param sessionId - Battle day whose line-up is notified
    * @param only - Narrow the send to these members and matches (a retry); omitted means everyone.
    *   A pair the formation does not hold is ignored, and the rest of the rules still apply to it.
@@ -83,14 +85,16 @@ export class TeamNoticeService {
    *   again
    * @throws NotFoundException when the battle day does not exist
    * @throws BadRequestException when the day's attendance is still open (nothing announced yet)
+   * @throws ConflictException when the Guild has no "Bang chiến" channel picked; nothing is sent
    */
   async notifyMembers(
+    guildId: GuildId,
     sessionId: string,
     only?: NotifyMembersInput['notices'],
     teamImages: NotifyMembersInput['teamImages'] = [],
     note?: string,
   ): Promise<TeamNoticeReport> {
-    const session = await this.battleSessions.findById(sessionId);
+    const session = await this.battleSessions.findById(guildId, sessionId);
 
     if (!session) throw new NotFoundException(SESSION_NOT_FOUND);
     if (!session.isAttendanceClosed) {
@@ -98,9 +102,9 @@ export class TeamNoticeService {
     }
 
     const [saved, records, rows] = await Promise.all([
-      this.teamBuilder.getSavedFormation(sessionId),
-      this.attendance.getRecordsForSessions([sessionId]),
-      this.characters.listRows(),
+      this.teamBuilder.getSavedFormation(guildId, sessionId),
+      this.attendance.getRecordsForSessions(guildId, [sessionId]),
+      this.characters.listRowsInGuild(guildId),
     ]);
     const members = new Map<string, MemberRow>(
       rows.map((row) => [row.id, row]),
@@ -111,11 +115,11 @@ export class TeamNoticeService {
         .map((record) => record.characterId),
     );
 
-    const bangChienChannelId = this.config.get(
-      'DISCORD_BANG_CHIEN_CHANNEL_ID',
-      {
-        infer: true,
-      },
+    // Read before any DM goes out: a notice linking a channel the Guild never picked is refused
+    // whole, naming the channel, rather than sent with a dead link.
+    const bangChienChannelId = await this.channels.channelFor(
+      guildId,
+      BotChannelPurpose.BANG_CHIEN,
     );
 
     const imageFiles = new Map<string, OutgoingFile>(
@@ -202,7 +206,7 @@ export class TeamNoticeService {
     // still being worked through. A web retry after a request that failed as a whole is a send to
     // everyone again, so it does post: the first alert may never have been written.
     if (only === undefined) {
-      await this.alerts.post(() =>
+      await this.alerts.post(guildId, () =>
         teamNoticeAlert(
           {
             id: sessionId,

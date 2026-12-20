@@ -2,13 +2,12 @@ import type { Metadata } from "next";
 
 import { LandingScreen } from "@/features/landing";
 import { getSession } from "@/features/auth/server";
-import { loadFeaturedRaces } from "@/features/landing/server";
 import { LANDING_HERO } from "@/lib/page-banners";
 
 export const metadata: Metadata = {
-  title: "Mèo Mập Giang Hồ - Bang hard PVP Nghịch Thuỷ Hàn",
+  title: "Liên đoàn Mèo Mập - Hard PvP Nghịch Thuỷ Hàn",
   description:
-    "Mèo Mập Giang Hồ là bang hard PVP của Nghịch Thuỷ Hàn, mùa này nhắm bảng A. Ban chỉ huy, cách bang hoạt động và lối vào trang điểm danh.",
+    "Liên đoàn Mèo Mập gồm hai bang hội, Mèo Mập Giang Hồ và Mèo Mập Lon Ton, theo đuổi Hard PvP, Quần Chiến, Bang Chiến tại Nghịch Thuỷ Hàn. Cách vào liên đoàn và lối đăng nhập bằng Discord.",
   // The link gets pasted into Discord, which is where most visitors come from.
   //
   // The picture's path is relative, and `next build` warns that `metadataBase` is unset. On Vercel
@@ -16,28 +15,23 @@ export const metadata: Metadata = {
   // production embed carries the real origin. The warning is local and CI only. Do not "fix" it by
   // hard-coding a domain here.
   openGraph: {
-    title: "Mèo Mập Giang Hồ",
-    description: "Bang hard PVP của Nghịch Thuỷ Hàn. Mùa này nhắm bảng A.",
+    title: "Liên đoàn Mèo Mập",
+    description:
+      "Một liên đoàn, một chí hướng, chung chiến trường. Hẹn gặp nhau trên chiến trường Nghịch Thuỷ Hàn!",
     images: [LANDING_HERO.src],
   },
 };
 
 /**
- * Route "/trang-chu" - the guild's public page, and the only one besides "/dang-nhap" a visitor
+ * Route "/trang-chu" - the federation's public page, and the only one besides "/dang-nhap" a visitor
  * without a session can reach.
  *
  * The session is read for one reason: it decides where the page's call to action points, not what
- * the page shows. Nothing here is gated. The Bảng vàng is read in parallel and without the session's
- * token; if that read fails the page still renders, without the block.
+ * the page shows. Nothing here is gated.
  * @returns The landing screen
  */
 export default async function LandingPage() {
-  const [session, featuredRaces] = await Promise.all([
-    getSession(),
-    loadFeaturedRaces(),
-  ]);
+  const session = await getSession();
 
-  return (
-    <LandingScreen isSignedIn={Boolean(session)} featuredRaces={featuredRaces} />
-  );
+  return <LandingScreen isSignedIn={Boolean(session)} />;
 }

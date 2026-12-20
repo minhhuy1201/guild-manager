@@ -26,9 +26,9 @@ describe('CharactersController', () => {
     },
   );
 
-  it('xóa thành viên chỉ Admin được, không Capability nào mở được', () => {
+  it('xóa thành viên chỉ Admin và Đương Gia được, không Capability nào mở được', () => {
     expect(accessOf(CharactersController, 'remove')).toEqual({
-      kind: 'admin',
+      kind: 'guildLeader',
     });
   });
 
@@ -41,8 +41,14 @@ describe('CharactersController', () => {
       type: 'access',
     } as never;
 
-    await controller.update('m1', { name: 'X' }, actor);
+    await controller.update('lon-ton', 'm1', { name: 'X' }, actor, {} as never);
 
-    expect(service.update).toHaveBeenCalledWith('m1', { name: 'X' }, actor);
+    expect(service.update).toHaveBeenCalledWith(
+      'lon-ton',
+      'm1',
+      { name: 'X' },
+      actor,
+      expect.any(Function),
+    );
   });
 });

@@ -11,11 +11,14 @@ import "server-only";
 export { getActor, getMe } from "./api/actor";
 export type { SessionActor } from "./api/actor";
 export { fetchMe } from "./api/me";
+export { fetchPendingRegistration } from "./api/pending-registration";
 export {
   authHeader,
   clearSession,
   createSession,
   getAccessToken,
   getSession,
+  guildHeader,
+  setActiveGuildCookie,
 } from "./api/session";
 export type { SessionUser } from "./api/session";

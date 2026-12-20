@@ -1,5 +1,6 @@
 import { NOT_GRANTED } from '../require-command';
 import { GuildRole } from '@guild/shared/enums';
+import type { GuildDiscordConfig } from '@guild/shared/schemas';
 
 import { TOKEN_TYPE } from '../../../common';
 import { chaoMungCommand } from '../commands/chao-mung.command';
@@ -9,12 +10,20 @@ import {
   INTERACTION_RESPONSE_TYPE,
   MESSAGE_FLAG,
 } from '../discord.constants';
+import { channelsOver, guildDiscordConfig } from './guild-discord.fixture';
 
 const NEW_MEMBER_ID = '555666777';
 const SECT_CHANNEL_ID = '444555666777888999';
 const BANG_CHIEN_ID = '111222333444555666';
 const NGHICH_THUY_HAN_ID = '222333444555666777';
 const KHAM_ACC_ID = '333444555666777888';
+
+/** The caller's Guild with the three welcome channels picked. */
+const WELCOME_CONFIG = guildDiscordConfig({
+  BANG_CHIEN: BANG_CHIEN_ID,
+  NGHICH_THUY_HAN: NGHICH_THUY_HAN_ID,
+  KHAM_ACC: KHAM_ACC_ID,
+});
 
 const INTERACTION = {
   type: 2 as const,
@@ -34,20 +43,23 @@ const INTERACTION = {
 /**
  * Build deps around one resolved actor.
  * @param resolved - What ActorResolver.resolve returns
- * @returns Stubbed deps carrying the three configured channel ids
+ * @param discord - The caller's Guild's configuration
+ * @returns Stubbed deps whose Guild has the three channels picked
  */
-function makeDeps(resolved: unknown): CommandDeps {
+function makeDeps(
+  resolved: unknown,
+  discord: GuildDiscordConfig = WELCOME_CONFIG,
+): CommandDeps & { guildConfig: jest.Mock; resolveActor: jest.Mock } {
+  const { channels, discordConfig } = channelsOver(discord);
+  const resolveActor = jest.fn().mockResolvedValue(resolved);
+
   return {
-    actors: { resolve: jest.fn().mockResolvedValue(resolved) },
-    links: {
-      webOrigin: 'https://mmgh-nth.vercel.app',
-      guildRoleId: '999888777',
-      channelIds: {
-        bangChien: BANG_CHIEN_ID,
-        nghichThuyHan: NGHICH_THUY_HAN_ID,
-        khamAcc: KHAM_ACC_ID,
-      },
-    },
+    audit: { record: jest.fn().mockResolvedValue(undefined) },
+    actors: { resolve: resolveActor },
+    channels,
+    guildConfig: discordConfig,
+    resolveActor,
+    links: { webOrigin: 'https://mmgh-nth.vercel.app' },
   } as never;
 }
 
@@ -59,7 +71,13 @@ function makeDeps(resolved: unknown): CommandDeps {
 function actor(role: GuildRole): unknown {
   return {
     actor: { sub: '111', role, type: TOKEN_TYPE.access },
-    character: { id: 'meo-beo-k7ma3x', name: 'Mèo Béo', discordId: '111' },
+    guildId: 'lon-ton',
+    character: {
+      guildId: 'lon-ton',
+      id: 'meo-beo-k7ma3x',
+      name: 'Mèo Béo',
+      discordId: '111',
+    },
   };
 }
 
@@ -79,6 +97,95 @@ describe('/chao-mung', () => {
         `- Chat lưu phái <#${SECT_CHANNEL_ID}>\n` +
         `- Bây giờ ông vào <#${KHAM_ACC_ID}> để up gear nhé`,
     );
+  });
+
+  it('dùng kênh của bang người gõ lệnh', async () => {
+    const deps = makeDeps(actor(GuildRole.ADMIN));
+
+    await chaoMungCommand.execute(INTERACTION, deps);
+
+    expect(deps.guildConfig).toHaveBeenCalledWith('lon-ton');
+  });
+
+  it('admin chọn bang khác thì hỏi ActorResolver bang đó và dùng kênh của bang đó', async () => {
+    const otherGuildConfig = guildDiscordConfig({
+      BANG_CHIEN: '900000000000000001',
+      NGHICH_THUY_HAN: '900000000000000002',
+      KHAM_ACC: '900000000000000003',
+    });
+    const deps = makeDeps(
+      { ...(actor(GuildRole.ADMIN) as object), guildId: 'giang-ho' },
+      otherGuildConfig,
+    );
+
+    const reply = await chaoMungCommand.execute(
+      {
+        ...INTERACTION,
+        data: {
+          ...INTERACTION.data,
+          options: [
+            ...INTERACTION.data.options,
+            { name: 'bang', value: 'giang-ho' },
+          ],
+        },
+      },
+      deps,
+    );
+
+    expect(deps.resolveActor).toHaveBeenCalledWith('111', 'giang-ho');
+    expect(deps.guildConfig).toHaveBeenCalledWith('giang-ho');
+    expect(reply.data.content).toContain('<#900000000000000001>');
+    expect(reply.data.content).toContain('<#900000000000000003>');
+    expect(reply.data.content).not.toContain(KHAM_ACC_ID);
+  });
+
+  it('không chọn bang thì hỏi ActorResolver với bang rỗng, rồi dùng bang của người gõ', async () => {
+    const deps = makeDeps(actor(GuildRole.ADMIN));
+
+    await chaoMungCommand.execute(INTERACTION, deps);
+
+    expect(deps.resolveActor).toHaveBeenCalledWith('111', null);
+  });
+
+  it('người không phải admin chọn bang khác vẫn dùng bang của mình (ActorResolver bỏ qua option)', async () => {
+    // ActorResolver ignores the request for a non-Admin and returns their own Guild; the command
+    // must follow what it returns, never the raw option.
+    const deps = makeDeps({
+      ...(actor(GuildRole.ADMIN) as object),
+      guildId: 'lon-ton',
+    });
+
+    await chaoMungCommand.execute(
+      {
+        ...INTERACTION,
+        data: {
+          ...INTERACTION.data,
+          options: [
+            ...INTERACTION.data.options,
+            { name: 'bang', value: 'giang-ho' },
+          ],
+        },
+      },
+      deps,
+    );
+
+    expect(deps.guildConfig).toHaveBeenCalledWith('lon-ton');
+    expect(deps.guildConfig).not.toHaveBeenCalledWith('giang-ho');
+  });
+
+  it('bang chưa chọn một kênh thì từ chối nêu tên bang và tên kênh', async () => {
+    await expect(
+      chaoMungCommand.execute(
+        INTERACTION,
+        makeDeps(
+          actor(GuildRole.ADMIN),
+          guildDiscordConfig({
+            BANG_CHIEN: BANG_CHIEN_ID,
+            KHAM_ACC: KHAM_ACC_ID,
+          }),
+        ),
+      ),
+    ).rejects.toThrow('Mèo Mập Giang Hồ chưa chọn kênh "Nghịch Thuỷ Hàn"');
   });
 
   it('chỉ cho phép ping đúng người mới', async () => {
@@ -130,7 +237,7 @@ describe('/chao-mung', () => {
     }
   });
 
-  it('khai báo hai option bắt buộc, đúng kiểu Discord', () => {
+  it('khai báo hai option bắt buộc rồi option bang tuỳ chọn, đúng kiểu Discord', () => {
     const options = chaoMungCommand.definition.options ?? [];
 
     expect(
@@ -145,6 +252,11 @@ describe('/chao-mung', () => {
         name: 'luu-phai',
         type: COMMAND_OPTION_TYPE.channel,
         required: true,
+      },
+      {
+        name: 'bang',
+        type: COMMAND_OPTION_TYPE.string,
+        required: false,
       },
     ]);
 

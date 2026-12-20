@@ -4,12 +4,14 @@ import { TACTIC_INSIGNIA } from '@guild/shared/lib';
 import { emptyScene } from '../tactics.codec';
 import { TacticsService } from '../tactics.service';
 
+const GUILD = 'lon-ton';
+
 /** Minimal Prisma double: only the delegates this service touches. */
 function createPrisma() {
   return {
     tactic: {
       findMany: jest.fn(),
-      findUnique: jest.fn(),
+      findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -42,9 +44,10 @@ describe('TacticsService', () => {
     prisma.tactic.findMany.mockResolvedValue([row]);
     const service = new TacticsService(prisma as never);
 
-    const list = await service.list();
+    const list = await service.list(GUILD);
 
     expect(prisma.tactic.findMany).toHaveBeenCalledWith({
+      where: { guildId: GUILD },
       orderBy: { updatedAt: 'desc' },
     });
     expect(list[0]).not.toHaveProperty('scene');
@@ -56,10 +59,11 @@ describe('TacticsService', () => {
     prisma.tactic.create.mockResolvedValue(row);
     const service = new TacticsService(prisma as never);
 
-    const created = await service.create({ name: 'Thủ cổng tây' });
+    const created = await service.create(GUILD, { name: 'Thủ cổng tây' });
 
     expect(prisma.tactic.create).toHaveBeenCalledWith({
       data: {
+        guildId: GUILD,
         name: 'Thủ cổng tây',
         description: undefined,
         stages: emptyScene(),
@@ -70,25 +74,25 @@ describe('TacticsService', () => {
 
   it('reports a missing tactic in Vietnamese', async () => {
     const prisma = createPrisma();
-    prisma.tactic.findUnique.mockResolvedValue(null);
+    prisma.tactic.findFirst.mockResolvedValue(null);
     const service = new TacticsService(prisma as never);
 
-    await expect(service.get('nope')).rejects.toThrow(NotFoundException);
-    await expect(service.get('nope')).rejects.toThrow(
+    await expect(service.get(GUILD, 'nope')).rejects.toThrow(NotFoundException);
+    await expect(service.get(GUILD, 'nope')).rejects.toThrow(
       'Không tìm thấy chiến thuật.',
     );
   });
 
   it('overwrites the whole scene, last writer wins', async () => {
     const prisma = createPrisma();
-    prisma.tactic.findUnique.mockResolvedValue(row);
+    prisma.tactic.findFirst.mockResolvedValue(row);
     prisma.tactic.update.mockResolvedValue(row);
     const service = new TacticsService(prisma as never);
 
-    await service.saveStages('t1', emptyScene());
+    await service.saveStages(GUILD, 't1', emptyScene());
 
     expect(prisma.tactic.update).toHaveBeenCalledWith({
-      where: { id: 't1' },
+      where: { id: 't1', guildId: GUILD },
       data: { stages: emptyScene() },
     });
   });
@@ -98,7 +102,9 @@ describe('TacticsService', () => {
     prisma.tactic.delete.mockRejectedValue({ code: 'P2025' });
     const service = new TacticsService(prisma as never);
 
-    await expect(service.remove('nope')).rejects.toThrow(NotFoundException);
+    await expect(service.remove(GUILD, 'nope')).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('rejects a duplicate preset label in Vietnamese', async () => {
@@ -108,7 +114,7 @@ describe('TacticsService', () => {
     const service = new TacticsService(prisma as never);
 
     await expect(
-      service.createPreset({ label: 'Đội cảm tử', icon: 'skull' }),
+      service.createPreset(GUILD, { label: 'Đội cảm tử', icon: 'skull' }),
     ).rejects.toThrow(ConflictException);
   });
 
@@ -125,13 +131,18 @@ describe('TacticsService', () => {
     });
     const service = new TacticsService(prisma as never);
 
-    const created = await service.createPreset({
+    const created = await service.createPreset(GUILD, {
       label: 'Đội phá cổng',
       icon: 'shield',
     });
 
     expect(prisma.tacticTokenPreset.create).toHaveBeenCalledWith({
-      data: { label: 'Đội phá cổng', icon: 'shield', sortOrder: 4 },
+      data: {
+        guildId: GUILD,
+        label: 'Đội phá cổng',
+        icon: 'shield',
+        sortOrder: 4,
+      },
     });
     expect(created.sortOrder).toBe(4);
   });
@@ -147,14 +158,73 @@ describe('TacticsService — the rest of the surface', () => {
     updatedAt: new Date('2026-09-20T10:00:00.000Z'),
   };
 
-  it('returns one tactic with its whole scene', async () => {
+  it('returns one tactic of the active Guild with its whole scene', async () => {
     const prisma = createPrisma();
-    prisma.tactic.findUnique.mockResolvedValue(row);
+    prisma.tactic.findFirst.mockResolvedValue(row);
     const service = new TacticsService(prisma as never);
 
-    await expect(service.get('t1')).resolves.toMatchObject({
+    await expect(service.get(GUILD, 't1')).resolves.toMatchObject({
       id: 't1',
       scene: emptyScene(),
+    });
+    expect(prisma.tactic.findFirst).toHaveBeenCalledWith({
+      where: { id: 't1', guildId: GUILD },
+    });
+  });
+
+  it('reads only the active Guild’s presets when checking a new preset name', async () => {
+    const prisma = createPrisma();
+    prisma.tacticTokenPreset.findMany.mockResolvedValue([]);
+    prisma.tacticTokenPreset.create.mockResolvedValue({
+      id: 'p1',
+      label: 'Đội phá cổng',
+      icon: 'swords',
+      sortOrder: 1,
+    });
+    const service = new TacticsService(prisma as never);
+
+    await service.createPreset(GUILD, {
+      label: 'Đội phá cổng',
+      icon: 'swords',
+    });
+
+    expect(prisma.tacticInsigniaName.findMany).toHaveBeenCalledWith({
+      where: { guildId: GUILD },
+    });
+    expect(prisma.tacticTokenPreset.findMany).toHaveBeenCalledWith({
+      where: { guildId: GUILD },
+      orderBy: { sortOrder: 'asc' },
+    });
+  });
+
+  it('reads only the active Guild’s names when checking an Insignia rename', async () => {
+    const prisma = createPrisma();
+    prisma.tacticTokenPreset.findMany.mockResolvedValue([]);
+    prisma.tacticInsigniaName.upsert.mockResolvedValue({
+      key: 'scout',
+      label: 'Do thám',
+    });
+    const service = new TacticsService(prisma as never);
+
+    await service.renameInsignia(GUILD, 'scout', 'Do thám');
+
+    expect(prisma.tacticInsigniaName.findMany).toHaveBeenCalledWith({
+      where: { guildId: GUILD },
+    });
+    expect(prisma.tacticTokenPreset.findMany).toHaveBeenCalledWith({
+      where: { guildId: GUILD },
+    });
+  });
+
+  it('deletes a preset only within the active Guild', async () => {
+    const prisma = createPrisma();
+    prisma.tacticTokenPreset.delete.mockResolvedValue({ id: 'p1' });
+    const service = new TacticsService(prisma as never);
+
+    await service.removePreset(GUILD, 'p1');
+
+    expect(prisma.tacticTokenPreset.delete).toHaveBeenCalledWith({
+      where: { id: 'p1', guildId: GUILD },
     });
   });
 
@@ -164,10 +234,10 @@ describe('TacticsService — the rest of the surface', () => {
     const service = new TacticsService(prisma as never);
 
     await expect(
-      service.update('t1', { name: 'Mở màn' }),
+      service.update(GUILD, 't1', { name: 'Mở màn' }),
     ).resolves.toMatchObject({ name: 'Mở màn' });
     expect(prisma.tactic.update).toHaveBeenCalledWith({
-      where: { id: 't1' },
+      where: { id: 't1', guildId: GUILD },
       data: { name: 'Mở màn', description: undefined, notes: undefined },
     });
   });
@@ -177,10 +247,10 @@ describe('TacticsService — the rest of the surface', () => {
     prisma.tactic.update.mockResolvedValue({ ...row, notes: 'Giữ cổng.' });
     const service = new TacticsService(prisma as never);
 
-    await service.update('t1', { notes: 'Giữ cổng.' });
+    await service.update(GUILD, 't1', { notes: 'Giữ cổng.' });
 
     expect(prisma.tactic.update).toHaveBeenCalledWith({
-      where: { id: 't1' },
+      where: { id: 't1', guildId: GUILD },
       data: { name: undefined, description: undefined, notes: 'Giữ cổng.' },
     });
   });
@@ -190,7 +260,7 @@ describe('TacticsService — the rest of the surface', () => {
     prisma.tactic.update.mockRejectedValue({ code: 'P2025' });
     const service = new TacticsService(prisma as never);
 
-    await expect(service.update('nope', { name: 'x' })).rejects.toThrow(
+    await expect(service.update(GUILD, 'nope', { name: 'x' })).rejects.toThrow(
       'Không tìm thấy chiến thuật.',
     );
   });
@@ -200,9 +270,9 @@ describe('TacticsService — the rest of the surface', () => {
     prisma.tactic.update.mockRejectedValue({ code: 'P2025' });
     const service = new TacticsService(prisma as never);
 
-    await expect(service.saveStages('nope', emptyScene())).rejects.toThrow(
-      'Không tìm thấy chiến thuật.',
-    );
+    await expect(
+      service.saveStages(GUILD, 'nope', emptyScene()),
+    ).rejects.toThrow('Không tìm thấy chiến thuật.');
   });
 
   it('lets an unrelated database failure through instead of calling it a 404', async () => {
@@ -217,14 +287,16 @@ describe('TacticsService — the rest of the surface', () => {
     prisma.tacticTokenPreset.create.mockRejectedValue(outage);
     const service = new TacticsService(prisma as never);
 
-    await expect(service.update('t1', { name: 'x' })).rejects.toThrow(outage);
-    await expect(service.saveStages('t1', emptyScene())).rejects.toThrow(
+    await expect(service.update(GUILD, 't1', { name: 'x' })).rejects.toThrow(
       outage,
     );
-    await expect(service.remove('t1')).rejects.toThrow(outage);
-    await expect(service.removePreset('p1')).rejects.toThrow(outage);
+    await expect(service.saveStages(GUILD, 't1', emptyScene())).rejects.toThrow(
+      outage,
+    );
+    await expect(service.remove(GUILD, 't1')).rejects.toThrow(outage);
+    await expect(service.removePreset(GUILD, 'p1')).rejects.toThrow(outage);
     await expect(
-      service.createPreset({ label: 'Đội phá cổng', icon: 'shield' }),
+      service.createPreset(GUILD, { label: 'Đội phá cổng', icon: 'shield' }),
     ).rejects.toThrow(outage);
   });
 
@@ -233,8 +305,10 @@ describe('TacticsService — the rest of the surface', () => {
     prisma.tactic.delete.mockResolvedValue(row);
     const service = new TacticsService(prisma as never);
 
-    await expect(service.remove('t1')).resolves.toBeUndefined();
-    expect(prisma.tactic.delete).toHaveBeenCalledWith({ where: { id: 't1' } });
+    await expect(service.remove(GUILD, 't1')).resolves.toBeUndefined();
+    expect(prisma.tactic.delete).toHaveBeenCalledWith({
+      where: { id: 't1', guildId: GUILD },
+    });
   });
 
   it('lists the presets in display order', async () => {
@@ -244,10 +318,11 @@ describe('TacticsService — the rest of the surface', () => {
     ]);
     const service = new TacticsService(prisma as never);
 
-    await expect(service.listPresets()).resolves.toEqual([
+    await expect(service.listPresets(GUILD)).resolves.toEqual([
       { id: 'p1', label: 'Đội công', icon: 'swords', sortOrder: 1 },
     ]);
     expect(prisma.tacticTokenPreset.findMany).toHaveBeenCalledWith({
+      where: { guildId: GUILD },
       orderBy: { sortOrder: 'asc' },
     });
   });
@@ -263,10 +338,18 @@ describe('TacticsService — the rest of the surface', () => {
     });
     const service = new TacticsService(prisma as never);
 
-    await service.createPreset({ label: 'Đội phá cổng', icon: 'swords' });
+    await service.createPreset(GUILD, {
+      label: 'Đội phá cổng',
+      icon: 'swords',
+    });
 
     expect(prisma.tacticTokenPreset.create).toHaveBeenCalledWith({
-      data: { label: 'Đội phá cổng', icon: 'swords', sortOrder: 1 },
+      data: {
+        guildId: GUILD,
+        label: 'Đội phá cổng',
+        icon: 'swords',
+        sortOrder: 1,
+      },
     });
   });
 
@@ -275,10 +358,10 @@ describe('TacticsService — the rest of the surface', () => {
     prisma.tacticTokenPreset.delete.mockResolvedValue({ id: 'p1' });
     const service = new TacticsService(prisma as never);
 
-    await expect(service.removePreset('p1')).resolves.toBeUndefined();
+    await expect(service.removePreset(GUILD, 'p1')).resolves.toBeUndefined();
 
     prisma.tacticTokenPreset.delete.mockRejectedValue({ code: 'P2025' });
-    await expect(service.removePreset('p1')).rejects.toThrow(
+    await expect(service.removePreset(GUILD, 'p1')).rejects.toThrow(
       'Không tìm thấy quân cờ.',
     );
   });
@@ -289,7 +372,7 @@ describe('TacticsService — the rest of the surface', () => {
       prisma.tacticInsigniaName.findMany.mockResolvedValue([]);
       const service = new TacticsService(prisma as never);
 
-      const insignia = await service.listInsignia();
+      const insignia = await service.listInsignia(GUILD);
 
       expect(insignia).toHaveLength(TACTIC_INSIGNIA.length);
       for (const entry of insignia) {
@@ -304,7 +387,7 @@ describe('TacticsService — the rest of the surface', () => {
       ]);
       const service = new TacticsService(prisma as never);
 
-      const insignia = await service.listInsignia();
+      const insignia = await service.listInsignia(GUILD);
       const scout = insignia.find((entry) => entry.key === 'scout');
       const attack = insignia.find((entry) => entry.key === 'attack');
 
@@ -327,7 +410,7 @@ describe('TacticsService — the rest of the surface', () => {
       ]);
       const service = new TacticsService(prisma as never);
 
-      const insignia = await service.listInsignia();
+      const insignia = await service.listInsignia(GUILD);
 
       expect(insignia.map((entry) => entry.label)).toEqual(
         TACTIC_INSIGNIA.map((entry) => entry.defaultLabel),
@@ -343,7 +426,7 @@ describe('TacticsService — the rest of the surface', () => {
       ]);
       const service = new TacticsService(prisma as never);
 
-      const insignia = await service.listInsignia();
+      const insignia = await service.listInsignia(GUILD);
 
       expect(insignia.map((entry) => entry.key)).toEqual(
         TACTIC_INSIGNIA.map((entry) => entry.key),
@@ -388,11 +471,11 @@ describe('TacticsService — the rest of the surface', () => {
     it('stores the new name and answers the updated Insignia', async () => {
       const { prisma, service } = setup();
 
-      const entry = await service.renameInsignia('scout', 'Do thám');
+      const entry = await service.renameInsignia(GUILD, 'scout', 'Do thám');
 
       expect(prisma.tacticInsigniaName.upsert).toHaveBeenCalledWith({
-        where: { key: 'scout' },
-        create: { key: 'scout', label: 'Do thám' },
+        where: { guildId_key: { guildId: GUILD, key: 'scout' } },
+        create: { guildId: GUILD, key: 'scout', label: 'Do thám' },
         update: { label: 'Do thám' },
       });
       expect(entry).toMatchObject({
@@ -405,10 +488,10 @@ describe('TacticsService — the rest of the surface', () => {
     it('deletes the row instead of storing the default name, whatever its case or spacing', async () => {
       const { prisma, service } = setup([stored('scout', 'Do thám')]);
 
-      const entry = await service.renameInsignia('scout', ' TRINH SÁT ');
+      const entry = await service.renameInsignia(GUILD, 'scout', ' TRINH SÁT ');
 
       expect(prisma.tacticInsigniaName.deleteMany).toHaveBeenCalledWith({
-        where: { key: 'scout' },
+        where: { guildId: GUILD, key: 'scout' },
       });
       expect(prisma.tacticInsigniaName.upsert).not.toHaveBeenCalled();
       expect(entry.label).toBe('Trinh sát');
@@ -418,7 +501,7 @@ describe('TacticsService — the rest of the surface', () => {
       const { service } = setup([stored('scout', 'Do thám')]);
 
       await expect(
-        service.renameInsignia('scout', 'do thám'),
+        service.renameInsignia(GUILD, 'scout', 'do thám'),
       ).resolves.toMatchObject({ label: 'do thám' });
     });
 
@@ -438,9 +521,9 @@ describe('TacticsService — the rest of the surface', () => {
         ['Đội cảm tử'],
       );
 
-      await expect(service.renameInsignia('scout', label)).rejects.toThrow(
-        new ConflictException('Đã có quân cờ trùng tên.'),
-      );
+      await expect(
+        service.renameInsignia(GUILD, 'scout', label),
+      ).rejects.toThrow(new ConflictException('Đã có quân cờ trùng tên.'));
       expect(prisma.tacticInsigniaName.upsert).not.toHaveBeenCalled();
     });
 
@@ -448,9 +531,9 @@ describe('TacticsService — the rest of the surface', () => {
     it('keeps the default name of a renamed Insignia reserved', async () => {
       const { prisma, service } = setup([stored('attack', 'Xung kích')]);
 
-      await expect(service.renameInsignia('scout', 'Đội công')).rejects.toThrow(
-        new ConflictException('Đã có quân cờ trùng tên.'),
-      );
+      await expect(
+        service.renameInsignia(GUILD, 'scout', 'Đội công'),
+      ).rejects.toThrow(new ConflictException('Đã có quân cờ trùng tên.'));
       expect(prisma.tacticInsigniaName.upsert).not.toHaveBeenCalled();
     });
   });
@@ -460,9 +543,11 @@ describe('TacticsService — the rest of the surface', () => {
       const prisma = createPrisma();
       const service = new TacticsService(prisma as never);
 
-      await expect(service.resetInsignia('scout')).resolves.toBeUndefined();
+      await expect(
+        service.resetInsignia(GUILD, 'scout'),
+      ).resolves.toBeUndefined();
       expect(prisma.tacticInsigniaName.deleteMany).toHaveBeenCalledWith({
-        where: { key: 'scout' },
+        where: { guildId: GUILD, key: 'scout' },
       });
     });
 
@@ -471,8 +556,12 @@ describe('TacticsService — the rest of the surface', () => {
       prisma.tacticInsigniaName.deleteMany.mockResolvedValue({ count: 0 });
       const service = new TacticsService(prisma as never);
 
-      await expect(service.resetInsignia('scout')).resolves.toBeUndefined();
-      await expect(service.resetInsignia('scout')).resolves.toBeUndefined();
+      await expect(
+        service.resetInsignia(GUILD, 'scout'),
+      ).resolves.toBeUndefined();
+      await expect(
+        service.resetInsignia(GUILD, 'scout'),
+      ).resolves.toBeUndefined();
     });
   });
 
@@ -485,7 +574,7 @@ describe('TacticsService — the rest of the surface', () => {
       const service = new TacticsService(prisma as never);
 
       await expect(
-        service.createPreset({ label: '  đội cảm tử ', icon: 'skull' }),
+        service.createPreset(GUILD, { label: '  đội cảm tử ', icon: 'skull' }),
       ).rejects.toThrow(new ConflictException('Đã có quân cờ trùng tên.'));
       expect(prisma.tacticTokenPreset.create).not.toHaveBeenCalled();
     });
@@ -514,7 +603,7 @@ describe('TacticsService — the rest of the surface', () => {
         const service = new TacticsService(prisma as never);
 
         await expect(
-          service.createPreset({ label, icon: 'skull' }),
+          service.createPreset(GUILD, { label, icon: 'skull' }),
         ).rejects.toThrow(new ConflictException('Đã có quân cờ trùng tên.'));
         expect(prisma.tacticTokenPreset.create).not.toHaveBeenCalled();
       },

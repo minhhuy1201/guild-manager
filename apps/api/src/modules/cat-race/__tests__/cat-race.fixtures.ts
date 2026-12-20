@@ -3,6 +3,9 @@ import { CatRaceService } from '../cat-race.service';
 
 export const NOW = new Date('2026-10-12T03:00:00.000Z');
 
+/** The active Guild every service call in these suites acts for. */
+export const GUILD = 'lon-ton';
+
 /** Prisma double: every delegate this module touches, and a `$transaction` that runs on itself. */
 export function createPrisma() {
   const prisma = {
@@ -59,13 +62,13 @@ export type PrismaDouble = ReturnType<typeof createPrisma>;
 export function openEvent(overrides: Record<string, unknown> = {}) {
   return {
     id: 'e1',
+    guildId: GUILD,
     name: 'Đợt',
     mode: 'TICKET',
     createdById: 'admin',
     createdAt: NOW,
     endedAt: null,
     discordPostedAt: null,
-    featuredAt: null,
     participants: [],
     prizes: [],
     ...overrides,

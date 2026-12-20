@@ -1,4 +1,5 @@
 export { AttendanceScreen } from "./components/attendance-screen";
+export { AttendanceTabs } from "./components/attendance-tabs";
 export { LeavePanel } from "./components/leave-panel";
 export { AttendanceHistoryScope } from "./components/attendance-history-scope";
 export { AttendanceLogTable } from "./components/attendance-log-table";

@@ -15,6 +15,7 @@ const ROW: GuildMemberRow = {
   id: 'meo-beo-k7ma3x',
   name: 'Mèo Béo',
   guildClass: GuildClass.CUU_LINH,
+  guildId: 'giang-ho',
   discordId: '111',
   discordUsername: 'meobeo',
   discordAvatar: null,
@@ -39,8 +40,11 @@ function makeResolver(options: {
   };
   const config = { get: jest.fn().mockReturnValue(options.adminIds) };
 
+  const guilds = { ids: jest.fn().mockResolvedValue(['giang-ho', 'lon-ton']) };
+
   return new ActorResolver(
     new ActorLookupService(characters as never, config as never),
+    guilds as never,
   );
 }
 
@@ -59,6 +63,7 @@ describe('ActorResolver', () => {
         grantedCommands: [],
       },
       character: ROW,
+      guildId: 'giang-ho',
     });
   });
 
@@ -82,6 +87,7 @@ describe('ActorResolver', () => {
         grantedCommands: [],
       },
       character: null,
+      guildId: 'giang-ho',
     });
   });
 
@@ -111,6 +117,7 @@ describe('ActorResolver', () => {
         grantedCommands: [GrantableCommand.THONG_BAO],
       },
       character: manager,
+      guildId: 'giang-ho',
     });
   });
 
@@ -141,5 +148,81 @@ describe('ActorResolver', () => {
     expect(resolved?.actor.role).toBe(GuildRole.ADMIN);
     expect(resolved?.actor.capabilities).toEqual([]);
     expect(resolved?.actor.grantedCommands).toEqual([]);
+  });
+});
+
+describe('ActorResolver - bang', () => {
+  it('thành viên hành động trong bang của mình', async () => {
+    const resolver = makeResolver({
+      member: { ...ROW, guildId: 'lon-ton' },
+      adminIds: '',
+    });
+
+    const resolved = await resolver.resolve('111');
+
+    expect(resolved?.guildId).toBe('lon-ton');
+  });
+
+  it('option bang không có tác dụng với người không phải Admin', async () => {
+    const resolver = makeResolver({
+      member: { ...ROW, guildId: 'lon-ton' },
+      adminIds: '',
+    });
+
+    const resolved = await resolver.resolve('111', 'giang-ho');
+
+    expect(resolved?.guildId).toBe('lon-ton');
+  });
+
+  it('Quản lý cũng không đổi được bang bằng option', async () => {
+    const resolver = makeResolver({
+      member: { ...ROW, role: GuildRole.MANAGER, guildId: 'lon-ton' },
+      adminIds: '',
+    });
+
+    const resolved = await resolver.resolve('111', 'giang-ho');
+
+    expect(resolved?.guildId).toBe('lon-ton');
+  });
+
+  it('Admin không chọn bang thì ở bang của mình', async () => {
+    const resolver = makeResolver({
+      member: { ...ROW, role: GuildRole.ADMIN, guildId: 'lon-ton' },
+      adminIds: '',
+    });
+
+    const resolved = await resolver.resolve('111');
+
+    expect(resolved?.guildId).toBe('lon-ton');
+  });
+
+  it('Admin chọn bang khác thì hành động ở bang đó', async () => {
+    const resolver = makeResolver({
+      member: { ...ROW, role: GuildRole.ADMIN, guildId: 'giang-ho' },
+      adminIds: '',
+    });
+
+    const resolved = await resolver.resolve('111', 'lon-ton');
+
+    expect(resolved?.guildId).toBe('lon-ton');
+  });
+
+  it('Admin chọn bang không tồn tại thì bị từ chối', async () => {
+    const resolver = makeResolver({
+      member: { ...ROW, role: GuildRole.ADMIN },
+      adminIds: '',
+    });
+
+    await expect(resolver.resolve('111', 'khong-co')).rejects.toThrow(
+      'Bang được chọn không tồn tại.',
+    );
+  });
+
+  it('admin cứu hộ không có nhân vật hành động trong bang mặc định', async () => {
+    const resolver = makeResolver({ member: null, adminIds: '111' });
+
+    const resolved = await resolver.resolve('111');
+
+    expect(resolved?.guildId).toBe('giang-ho');
   });
 });

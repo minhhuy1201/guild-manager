@@ -4,6 +4,8 @@ import { CapabilityGuard, JwtAuthGuard } from '../../../common';
 import { accessOf } from '../../../__tests__/guards-of';
 import { CatRaceAnnounceController } from '../cat-race-announce.controller';
 
+const GUILD = 'lon-ton';
+
 describe('CatRaceAnnounceController', () => {
   it('needs the cat race Capability', () => {
     const guards = Reflect.getMetadata(
@@ -18,7 +20,7 @@ describe('CatRaceAnnounceController', () => {
     });
   });
 
-  it('posts first, then returns the event as it stands after the post', async () => {
+  it('posts in the active Guild first, then returns the event as it stands after the post', async () => {
     const announcer = { announce: jest.fn().mockResolvedValue(undefined) };
     const catRace = { detail: jest.fn().mockResolvedValue({ id: 'e1' }) };
     const controller = new CatRaceAnnounceController(
@@ -26,9 +28,10 @@ describe('CatRaceAnnounceController', () => {
       catRace as never,
     );
 
-    const result = await controller.announce('e1');
+    const result = await controller.announce(GUILD, 'e1');
 
-    expect(announcer.announce).toHaveBeenCalledWith('e1');
+    expect(announcer.announce).toHaveBeenCalledWith(GUILD, 'e1');
+    expect(catRace.detail).toHaveBeenCalledWith(GUILD, 'e1');
     expect(result).toEqual({ id: 'e1' });
     expect(announcer.announce.mock.invocationCallOrder[0]).toBeLessThan(
       catRace.detail.mock.invocationCallOrder[0],
@@ -43,7 +46,7 @@ describe('CatRaceAnnounceController', () => {
       catRace as never,
     );
 
-    await expect(controller.announce('e1')).rejects.toThrow('x');
+    await expect(controller.announce(GUILD, 'e1')).rejects.toThrow('x');
     expect(catRace.detail).not.toHaveBeenCalled();
   });
 });

@@ -6,10 +6,18 @@ import type { CommandDeps } from '../commands/command.types';
 import { submitLeave } from '../leave-reply';
 import { vn } from '../../../__tests__/vn-date';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 const ACTOR = { sub: '111', role: GuildRole.MEMBER, type: TOKEN_TYPE.access };
 const LINKED = {
   actor: ACTOR,
-  character: { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
+  character: {
+    guildId: GUILD,
+    id: 'meo-beo',
+    name: 'Mèo Béo',
+    discordId: '111',
+  },
 };
 
 function makeDeps(resolved: unknown, create = jest.fn()) {
@@ -38,6 +46,7 @@ describe('submitLeave', () => {
     );
 
     expect(create).toHaveBeenCalledWith(
+      GUILD,
       {
         characterId: 'meo-beo',
         startDate: '2026-10-05',
@@ -107,6 +116,7 @@ describe('submitLeave', () => {
     );
 
     expect(create).toHaveBeenCalledWith(
+      GUILD,
       expect.objectContaining({
         startDate: '2026-12-30',
         endDate: '2027-01-05',

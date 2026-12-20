@@ -1,11 +1,13 @@
+import type { GuildId } from '@guild/shared/schemas';
+
 import type { RequestActor } from '../../common';
 import { NO_OWN_CHARACTER, NOT_LINKED } from './attendance-board';
 import type { CommandDeps, CommandReply } from './commands/command.types';
 import { ephemeralText } from './reply';
 
-/** The caller's identity and character, or the refusal to show instead. */
+/** The caller's identity, character and that character's Guild, or the refusal to show instead. */
 export type OwnCaller =
-  | { ok: true; actor: RequestActor; characterId: string }
+  | { ok: true; actor: RequestActor; characterId: string; guildId: GuildId }
   | { ok: false; reply: CommandReply };
 
 /**
@@ -29,5 +31,6 @@ export async function resolveOwnCaller(
     ok: true,
     actor: resolved.actor,
     characterId: resolved.character.id,
+    guildId: resolved.character.guildId,
   };
 }

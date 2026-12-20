@@ -8,6 +8,9 @@ import { PovDaysQueryDto } from '../dto/pov-days-query.dto';
 import { PovMineQueryDto } from '../dto/pov-mine-query.dto';
 import { PovController } from '../pov.controller';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 type QueryCase = [
   name: string,
   metatype: Type,
@@ -48,8 +51,8 @@ describe('PovController', () => {
     ];
     povs.recentMatches.mockResolvedValue(choices);
 
-    await expect(controller.matches()).resolves.toEqual(choices);
-    expect(povs.recentMatches).toHaveBeenCalledWith('');
+    await expect(controller.matches(GUILD)).resolves.toEqual(choices);
+    expect(povs.recentMatches).toHaveBeenCalledWith(GUILD, '');
   });
 
   it('lists one page of days for the caller', async () => {
@@ -62,9 +65,13 @@ describe('PovController', () => {
     povs.listDays.mockResolvedValue(page);
 
     await expect(
-      controller.days(member, { ...DAYS_DEFAULTS, page: 2, pageSize: 20 }),
+      controller.days(GUILD, member, {
+        ...DAYS_DEFAULTS,
+        page: 2,
+        pageSize: 20,
+      }),
     ).resolves.toEqual(page);
-    expect(povs.listDays).toHaveBeenCalledWith(member, {
+    expect(povs.listDays).toHaveBeenCalledWith(GUILD, member, {
       ...DAYS_DEFAULTS,
       page: 2,
       pageSize: 20,
@@ -74,19 +81,19 @@ describe('PovController', () => {
   it('lists one day for the caller', async () => {
     povs.listDay.mockResolvedValue({ matchCount: 2 });
 
-    await expect(controller.day(member, 's1')).resolves.toEqual({
+    await expect(controller.day(GUILD, member, 's1')).resolves.toEqual({
       matchCount: 2,
     });
-    expect(povs.listDay).toHaveBeenCalledWith(member, 's1');
+    expect(povs.listDay).toHaveBeenCalledWith(GUILD, member, 's1');
   });
 
   it('opens a POV for the caller', async () => {
     povs.open.mockResolvedValue({ status: 'HIDDEN' });
 
-    await expect(controller.open(member, 'p1')).resolves.toEqual({
+    await expect(controller.open(GUILD, member, 'p1')).resolves.toEqual({
       status: 'HIDDEN',
     });
-    expect(povs.open).toHaveBeenCalledWith(member, 'p1');
+    expect(povs.open).toHaveBeenCalledWith(GUILD, member, 'p1');
   });
 
   it("lists one page of the caller's own POVs", async () => {
@@ -94,9 +101,9 @@ describe('PovController', () => {
     povs.listMine.mockResolvedValue(page);
 
     await expect(
-      controller.mine(member, { page: 1, pageSize: 10, kind: 'all' }),
+      controller.mine(GUILD, member, { page: 1, pageSize: 10, kind: 'all' }),
     ).resolves.toEqual(page);
-    expect(povs.listMine).toHaveBeenCalledWith(member, {
+    expect(povs.listMine).toHaveBeenCalledWith(GUILD, member, {
       page: 1,
       pageSize: 10,
       kind: 'all',
@@ -162,17 +169,17 @@ describe('PovController', () => {
   it("deletes the caller's POV", async () => {
     povs.remove.mockResolvedValue(undefined);
 
-    await controller.remove(member, 'p1');
+    await controller.remove(GUILD, member, 'p1');
 
-    expect(povs.remove).toHaveBeenCalledWith(member, 'p1');
+    expect(povs.remove).toHaveBeenCalledWith(GUILD, member, 'p1');
   });
 
   it('hides or shows a POV from the body flag', async () => {
     povs.setHidden.mockResolvedValue({ id: 'p1', label: 'HIDDEN' });
 
     await expect(
-      controller.setHidden(member, 'p1', { hidden: true }),
+      controller.setHidden(GUILD, member, 'p1', { hidden: true }),
     ).resolves.toEqual({ id: 'p1', label: 'HIDDEN' });
-    expect(povs.setHidden).toHaveBeenCalledWith(member, 'p1', true);
+    expect(povs.setHidden).toHaveBeenCalledWith(GUILD, member, 'p1', true);
   });
 });

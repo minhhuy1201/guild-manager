@@ -8,7 +8,7 @@ import { getActor } from "@/features/auth/server";
 import { TacticListScreen } from "@/features/tactics";
 
 export const metadata: Metadata = {
-  title: "Chiến thuật - Mèo Mập Giang Hồ",
+  title: "Chiến thuật - Liên đoàn Mèo Mập",
   description: "Bảng chiến thuật bang chiến",
 };
 

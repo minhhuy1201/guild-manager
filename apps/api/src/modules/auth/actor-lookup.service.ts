@@ -64,6 +64,7 @@ export class ActorLookupService implements ActorLookup {
     if (!identity) {
       return {
         memberId: null,
+        homeGuildId: null,
         role: GuildRole.MEMBER,
         capabilities: [],
         grantedCommands: [],
@@ -72,6 +73,7 @@ export class ActorLookupService implements ActorLookup {
 
     return {
       memberId: identity.member?.id ?? null,
+      homeGuildId: identity.member?.guildId ?? null,
       role: identity.role,
       ...identity.grants,
     };

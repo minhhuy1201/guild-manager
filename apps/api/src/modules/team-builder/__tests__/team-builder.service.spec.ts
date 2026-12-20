@@ -12,6 +12,9 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { TeamBuilderService } from '../team-builder.service';
 import { vn } from '../../../__tests__/vn-date';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 // Wednesday — the Tuesday session is over, Thursday and Saturday are still ahead.
 const WEDNESDAY = vn('2026-07-22T12:00');
 const WEEK_START = vn('2026-07-20T00:00');
@@ -104,7 +107,7 @@ describe('TeamBuilderService.getFormations', () => {
   });
 
   it('trả về đủ 3 trận của tuần, sắp theo thời gian đánh', async () => {
-    const result = await service.getFormations();
+    const result = await service.getFormations(GUILD);
 
     expect(result.map((item) => item.sessionId)).toEqual([
       'session-tue',
@@ -114,13 +117,13 @@ describe('TeamBuilderService.getFormations', () => {
   });
 
   it('trả version của từng ngày', async () => {
-    const result = await service.getFormations();
+    const result = await service.getFormations(GUILD);
 
     expect(result.map((item) => item.version)).toEqual([0, 0, 7]);
   });
 
   it('đọc version TRƯỚC dữ liệu, tuần tự - lệch snapshot chỉ ra 412, không ra ghi đè câm', async () => {
-    await service.getFormations();
+    await service.getFormations(GUILD);
 
     expect(
       prisma.battleSession.findMany.mock.invocationCallOrder[0],
@@ -132,18 +135,18 @@ describe('TeamBuilderService.getFormations', () => {
       { id: 'session-tue', formationVersion: 0 },
     ]);
 
-    await expect(service.getFormations()).rejects.toThrow('session-thu');
+    await expect(service.getFormations(GUILD)).rejects.toThrow('session-thu');
   });
 
   it('ngày chưa xếp thì matches rỗng', async () => {
-    const result = await service.getFormations();
+    const result = await service.getFormations(GUILD);
     const tuesday = result.find((item) => item.sessionId === 'session-tue');
 
     expect(tuesday?.matches).toEqual([]);
   });
 
   it('khoá trận đã qua giờ đánh, mở trận còn ở tương lai', async () => {
-    const result = await service.getFormations();
+    const result = await service.getFormations(GUILD);
 
     expect(result.find((i) => i.sessionId === 'session-tue')?.locked).toBe(
       true,
@@ -154,7 +157,7 @@ describe('TeamBuilderService.getFormations', () => {
   });
 
   it('trả về hai trận của ngày, đúng thứ tự matchIndex', async () => {
-    const result = await service.getFormations();
+    const result = await service.getFormations(GUILD);
     const saturday = result.find((item) => item.sessionId === 'session-sat');
 
     expect(saturday?.matches).toEqual([
@@ -167,7 +170,7 @@ describe('TeamBuilderService.getFormations', () => {
   });
 
   it('hàng chỉ có ghi chú không lọt vào slots', async () => {
-    const result = await service.getFormations();
+    const result = await service.getFormations(GUILD);
     const saturday = result.find((item) => item.sessionId === 'session-sat');
 
     expect(saturday?.matches[0].slots).not.toHaveProperty('team-1-pos-4');
@@ -181,7 +184,7 @@ describe('TeamBuilderService.getFormations', () => {
       { sessionId: 'session-sat', matchIndex: 1, slots: [] },
     ]);
 
-    const result = await service.getFormations();
+    const result = await service.getFormations(GUILD);
     const saturday = result.find((item) => item.sessionId === 'session-sat');
     const thursday = result.find((item) => item.sessionId === 'session-thu');
 
@@ -190,10 +193,11 @@ describe('TeamBuilderService.getFormations', () => {
   });
 
   it('đảm bảo trận của tuần đang mở tồn tại trước khi đọc', async () => {
-    await service.getFormations();
+    await service.getFormations(GUILD);
 
     expect(battleSessions.ensureWeekMaterialized).toHaveBeenCalledTimes(1);
     expect(battleSessions.ensureWeekMaterialized).toHaveBeenCalledWith(
+      GUILD,
       WEEK_START,
     );
   });
@@ -201,21 +205,29 @@ describe('TeamBuilderService.getFormations', () => {
   it('tuần cũ cũng gọi ensureWeekMaterialized — module lịch tự no-op', async () => {
     const lastWeek = vn('2026-07-13T00:00');
 
-    await service.getFormations(lastWeek.toISOString());
+    await service.getFormations(GUILD, lastWeek.toISOString());
 
     expect(battleSessions.ensureWeekMaterialized).toHaveBeenCalledWith(
+      GUILD,
       lastWeek,
     );
-    expect(battleSessions.readWeekSessions).toHaveBeenCalledWith(lastWeek);
+    expect(battleSessions.readWeekSessions).toHaveBeenCalledWith(
+      GUILD,
+      lastWeek,
+    );
   });
 
   it('mốc giữa tuần đọc đúng tuần chứa ngày đó, không trả rỗng', async () => {
     // Deliberate behaviour change: this string previously matched no row and returned [].
     const result = await service.getFormations(
+      GUILD,
       vn('2026-07-22T12:00').toISOString(),
     );
 
-    expect(battleSessions.readWeekSessions).toHaveBeenCalledWith(WEEK_START);
+    expect(battleSessions.readWeekSessions).toHaveBeenCalledWith(
+      GUILD,
+      WEEK_START,
+    );
     expect(result.map((item) => item.sessionId)).toEqual([
       'session-tue',
       'session-thu',
@@ -226,12 +238,14 @@ describe('TeamBuilderService.getFormations', () => {
   // Returning 400 to the user is `weekStartQuerySchema`'s job at the HTTP boundary; here it is
   // enough that a malformed string stops before reaching the schedule module.
   it('mốc tuần hỏng thì ném ngay, không gọi xuống module lịch', async () => {
-    await expect(service.getFormations('xyz')).rejects.toThrow(RangeError);
+    await expect(service.getFormations(GUILD, 'xyz')).rejects.toThrow(
+      RangeError,
+    );
     expect(battleSessions.readWeekSessions).not.toHaveBeenCalled();
   });
 
   it('nhãn trận lấy từ lịch đánh, không tự dựng lại', async () => {
-    const result = await service.getFormations();
+    const result = await service.getFormations(GUILD);
 
     expect(result.map((item) => item.label)).toEqual([
       'Thứ 3 · 20:30',
@@ -273,7 +287,7 @@ describe('TeamBuilderService.getWeeks', () => {
   });
 
   it('trả về các tuần có dữ liệu, mới nhất trước', async () => {
-    const weeks = await service.getWeeks();
+    const weeks = await service.getWeeks(GUILD);
 
     expect(weeks).toEqual([
       {
@@ -290,7 +304,7 @@ describe('TeamBuilderService.getWeeks', () => {
   });
 
   it('chốt tuần ở Thứ 7 23:59 giờ VN, không phải Chủ nhật', async () => {
-    const [week] = await service.getWeeks();
+    const [week] = await service.getWeeks(GUILD);
 
     expect(week.weekEnd).toBe(vn('2026-07-25T23:59').toISOString());
   });
@@ -299,7 +313,7 @@ describe('TeamBuilderService.getWeeks', () => {
     const nextWeek = vn('2026-07-27T00:00');
     battleSessions.listWeekAnchors.mockResolvedValue([nextWeek, WEEK_START]);
 
-    const weeks = await service.getWeeks();
+    const weeks = await service.getWeeks(GUILD);
 
     expect(weeks).toEqual([
       {
@@ -322,7 +336,7 @@ describe('TeamBuilderService.getWeeks', () => {
       new Date(WEEK_START.getTime()),
     ]);
 
-    const [week] = await service.getWeeks();
+    const [week] = await service.getWeeks(GUILD);
 
     expect(week.isActive).toBe(true);
     expect(week.weekStart).toBe(WEEK_START.toISOString());
@@ -441,7 +455,7 @@ describe('TeamBuilderService.saveFormation', () => {
   });
 
   it('lưu hai trận thành hai FormationMatch, matchIndex 1 và 2', async () => {
-    await service.saveFormation('session-thu', {
+    await service.saveFormation(GUILD, 'session-thu', {
       matches: [
         { slots: { 'team-1-pos-1': 'char-1' }, notes: {} },
         { slots: { 'team-1-pos-1': 'char-2' }, notes: {} },
@@ -461,7 +475,7 @@ describe('TeamBuilderService.saveFormation', () => {
   });
 
   it('xoá sạch đội hình cũ của ngày trước khi ghi lại', async () => {
-    await service.saveFormation('session-thu', {
+    await service.saveFormation(GUILD, 'session-thu', {
       matches: [{ slots: {}, notes: {} }],
       version: 0,
     });
@@ -472,7 +486,7 @@ describe('TeamBuilderService.saveFormation', () => {
   });
 
   it('lưu lại mảng một phần tử thì chỉ còn một trận', async () => {
-    await service.saveFormation('session-thu', {
+    await service.saveFormation(GUILD, 'session-thu', {
       matches: [{ slots: {}, notes: {} }],
       version: 0,
     });
@@ -481,7 +495,7 @@ describe('TeamBuilderService.saveFormation', () => {
   });
 
   it('bỏ characterId không còn trong bảng Character', async () => {
-    const result = await service.saveFormation('session-thu', {
+    const result = await service.saveFormation(GUILD, 'session-thu', {
       matches: [
         {
           slots: { 'team-1-pos-1': 'char-1', 'team-1-pos-2': 'char-99' },
@@ -500,7 +514,7 @@ describe('TeamBuilderService.saveFormation', () => {
   });
 
   it('ô chỉ có ghi chú mà chưa xếp ai vẫn được lưu', async () => {
-    await service.saveFormation('session-thu', {
+    await service.saveFormation(GUILD, 'session-thu', {
       matches: [{ slots: {}, notes: { 'team-1-pos-4': 'chừa cho X' } }],
       version: 0,
     });
@@ -511,7 +525,7 @@ describe('TeamBuilderService.saveFormation', () => {
   });
 
   it('ô vừa có người vừa có ghi chú chỉ tạo một hàng', async () => {
-    await service.saveFormation('session-thu', {
+    await service.saveFormation(GUILD, 'session-thu', {
       matches: [
         {
           slots: { 'team-1-pos-1': 'char-1' },
@@ -527,7 +541,7 @@ describe('TeamBuilderService.saveFormation', () => {
   });
 
   it('characterId không còn trong bang bị lọc nhưng ghi chú của ô đó vẫn giữ', async () => {
-    const result = await service.saveFormation('session-thu', {
+    const result = await service.saveFormation(GUILD, 'session-thu', {
       matches: [
         {
           slots: { 'team-1-pos-2': 'char-99' },
@@ -548,11 +562,11 @@ describe('TeamBuilderService.saveFormation', () => {
   it('gửi hai lần cùng payload cho cùng kết quả', async () => {
     const matches = [{ slots: { 'team-1-pos-1': 'char-1' }, notes: {} }];
 
-    const first = await service.saveFormation('session-thu', {
+    const first = await service.saveFormation(GUILD, 'session-thu', {
       matches: matches,
       version: 0,
     });
-    const second = await service.saveFormation('session-thu', {
+    const second = await service.saveFormation(GUILD, 'session-thu', {
       matches: matches,
       version: 0,
     });
@@ -561,16 +575,16 @@ describe('TeamBuilderService.saveFormation', () => {
   });
 
   it('đọc danh sách nhân vật bằng chính client của transaction', async () => {
-    await service.saveFormation('session-thu', {
+    await service.saveFormation(GUILD, 'session-thu', {
       matches: [{ slots: {}, notes: {} }],
       version: 0,
     });
 
-    expect(characters.listIds).toHaveBeenCalledWith(tx);
+    expect(characters.listIds).toHaveBeenCalledWith(tx, GUILD);
   });
 
   it('trận vừa lưu chưa khoá — giờ đánh còn ở tương lai', async () => {
-    const result = await service.saveFormation('session-thu', {
+    const result = await service.saveFormation(GUILD, 'session-thu', {
       matches: [{ slots: {}, notes: {} }],
       version: 0,
     });
@@ -579,7 +593,7 @@ describe('TeamBuilderService.saveFormation', () => {
   });
 
   it('dọn đội hình quá hạn trên đường ghi, theo đồng hồ ứng dụng', async () => {
-    await service.saveFormation('session-thu', {
+    await service.saveFormation(GUILD, 'session-thu', {
       matches: [{ slots: {}, notes: {} }],
       version: 0,
     });
@@ -602,7 +616,7 @@ describe('TeamBuilderService.saveFormation', () => {
       },
     );
 
-    await service.saveFormation('session-thu', {
+    await service.saveFormation(GUILD, 'session-thu', {
       matches: [{ slots: {}, notes: {} }],
       version: 0,
     });
@@ -620,7 +634,7 @@ describe('TeamBuilderService.saveFormation', () => {
     });
 
     await expect(
-      service.saveFormation('session-tue', {
+      service.saveFormation(GUILD, 'session-tue', {
         matches: [{ slots: {}, notes: {} }],
         version: 0,
       }),
@@ -632,7 +646,7 @@ describe('TeamBuilderService.saveFormation', () => {
     battleSessions.findById.mockResolvedValue(null);
 
     await expect(
-      service.saveFormation('khong-co', {
+      service.saveFormation(GUILD, 'khong-co', {
         matches: [{ slots: {}, notes: {} }],
         version: 0,
       }),
@@ -649,7 +663,7 @@ describe('TeamBuilderService.saveFormation', () => {
     });
 
     await expect(
-      service.saveFormation('session-tue', {
+      service.saveFormation(GUILD, 'session-tue', {
         matches: [{ slots: {}, notes: {} }],
         version: 0,
       }),
@@ -666,7 +680,7 @@ describe('TeamBuilderService.saveFormation', () => {
     );
 
     await expect(
-      service.saveFormation('session-thu', {
+      service.saveFormation(GUILD, 'session-thu', {
         matches: [{ slots: { 'team-1-pos-1': 'char-1' }, notes: {} }],
         version: 0,
       }),
@@ -678,7 +692,7 @@ describe('TeamBuilderService.saveFormation', () => {
     tx.formationMatch.create.mockRejectedValue(failure);
 
     await expect(
-      service.saveFormation('session-thu', {
+      service.saveFormation(GUILD, 'session-thu', {
         matches: [{ slots: { 'team-1-pos-1': 'char-1' }, notes: {} }],
         version: 0,
       }),
@@ -689,7 +703,7 @@ describe('TeamBuilderService.saveFormation', () => {
     const MATCH = { slots: {}, notes: {} };
 
     it('đúng version: tăng 1 rồi mới ghi, trả version mới', async () => {
-      const result = await service.saveFormation('session-thu', {
+      const result = await service.saveFormation(GUILD, 'session-thu', {
         matches: [MATCH],
         version: 3,
       });
@@ -708,7 +722,10 @@ describe('TeamBuilderService.saveFormation', () => {
       tx.battleSession.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
-        service.saveFormation('session-thu', { matches: [MATCH], version: 2 }),
+        service.saveFormation(GUILD, 'session-thu', {
+          matches: [MATCH],
+          version: 2,
+        }),
       ).rejects.toBeInstanceOf(PreconditionFailedException);
       expect(tx.formationMatch.deleteMany).not.toHaveBeenCalled();
       expect(tx.formationMatch.create).not.toHaveBeenCalled();
@@ -722,7 +739,10 @@ describe('TeamBuilderService.saveFormation', () => {
       });
 
       await expect(
-        service.saveFormation('session-tue', { matches: [MATCH], version: 0 }),
+        service.saveFormation(GUILD, 'session-tue', {
+          matches: [MATCH],
+          version: 0,
+        }),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(tx.battleSession.updateMany).not.toHaveBeenCalled();
     });
@@ -736,7 +756,7 @@ describe('TeamBuilderService.saveFormation', () => {
       });
 
       await expect(
-        service.saveFormation('session-thu', {
+        service.saveFormation(GUILD, 'session-thu', {
           matches: [
             { slots: {}, notes: {} },
             { slots: {}, notes: {} },
@@ -747,7 +767,7 @@ describe('TeamBuilderService.saveFormation', () => {
     });
 
     it('cho lưu 1 đội hình cho ngày đánh 2 trận — cả hai trận dùng chung', async () => {
-      const saved = await service.saveFormation('session-thu', {
+      const saved = await service.saveFormation(GUILD, 'session-thu', {
         matches: [{ slots: {}, notes: {} }],
         version: 0,
       });
@@ -899,7 +919,9 @@ describe('TeamBuilderService.getSavedFormation', () => {
       teamColorChoice: { findMany: jest.fn().mockResolvedValue([]) },
       teamIconChoice: { findMany: jest.fn().mockResolvedValue([]) },
       teamNameVersion: {
-        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 1, version: 3 }),
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue({ guildId: GUILD, version: 3 }),
       },
     };
 
@@ -912,7 +934,7 @@ describe('TeamBuilderService.getSavedFormation', () => {
   });
 
   it('trả đội hình đã lưu của đúng ngày, mỗi trận theo thứ tự', async () => {
-    const saved = await service.getSavedFormation('session-sat');
+    const saved = await service.getSavedFormation(GUILD, 'session-sat');
 
     expect(prisma.formationMatch.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -929,7 +951,7 @@ describe('TeamBuilderService.getSavedFormation', () => {
   });
 
   it('kèm tên team, team chưa đặt tên không có khoá', async () => {
-    const saved = await service.getSavedFormation('session-sat');
+    const saved = await service.getSavedFormation(GUILD, 'session-sat');
 
     expect(saved.teamNames).toEqual({ '1': 'Hổ Báo' });
   });
@@ -937,7 +959,7 @@ describe('TeamBuilderService.getSavedFormation', () => {
   it('ngày chưa xếp thì không có trận nào', async () => {
     prisma.formationMatch.findMany.mockResolvedValue([]);
 
-    const saved = await service.getSavedFormation('session-tue');
+    const saved = await service.getSavedFormation(GUILD, 'session-tue');
 
     expect(saved.matches).toEqual([]);
   });

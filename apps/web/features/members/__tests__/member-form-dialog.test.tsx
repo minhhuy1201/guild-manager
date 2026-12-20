@@ -19,6 +19,7 @@ const m = vi.hoisted(() => ({
   update: vi.fn(),
   create: vi.fn(),
   viewerRole: { current: "ADMIN" as string },
+  isClassSynced: { current: false },
   toastSuccess: vi.fn(),
 }));
 
@@ -31,10 +32,19 @@ vi.mock("../hooks/use-member-mutations", () => ({
   useUpdateMember: () => ({ mutateAsync: m.update }),
   useCreateMember: () => ({ mutateAsync: m.create }),
 }));
-vi.mock("../hooks/use-members", () => ({ useMembers: () => ({ data: [] }) }));
+vi.mock("../hooks/use-class-sync", () => ({
+  useClassSync: () => ({ data: { isSynced: m.isClassSynced.current } }),
+}));
 vi.mock("@/features/auth", () => ({
   useSession: () => ({
-    data: { discordId: "viewer", role: m.viewerRole.current },
+    data: {
+      discordId: "viewer",
+      role: m.viewerRole.current,
+      guilds: [
+        { id: "giang-ho", name: "Mèo Mập Giang Hồ", isLinked: true },
+        { id: "lon-ton", name: "Mèo Mập Lon Ton", isLinked: true },
+      ],
+    },
   }),
 }));
 
@@ -59,6 +69,7 @@ const MEMBER: GuildMember = {
   id: "m1",
   name: "Mèo Mập",
   guildClass: GuildClass.THIET_Y,
+  guildId: "giang-ho",
   role: GuildRole.MEMBER,
   discordId: "42",
   discordUsername: null,
@@ -86,6 +97,77 @@ async function pickRole(label: string) {
   fireEvent.pointerDown(option);
   fireEvent.click(option);
 }
+
+describe("MemberFormDialog - lưu phái đồng bộ từ Discord", () => {
+  afterEach(() => {
+    m.isClassSynced.current = false;
+  });
+
+  it("ghi chú hiện cạnh ô lưu phái khi đã cấu hình role phái", () => {
+    m.isClassSynced.current = true;
+
+    renderDialog();
+
+    expect(screen.getByText(/Đồng bộ từ Discord/)).not.toBeNull();
+  });
+
+  it("không hiện ghi chú khi chưa cấu hình role phái", () => {
+    renderDialog();
+
+    expect(screen.queryByText(/Đồng bộ từ Discord/)).toBeNull();
+  });
+});
+
+describe("MemberFormDialog - bang", () => {
+  /**
+   * Pick a Guild in the Guild select.
+   * @param label - Visible name of the Guild
+   */
+  async function pickGuild(label: string) {
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Bang" }));
+    const option = await screen.findByRole("option", { name: label });
+    fireEvent.pointerDown(option);
+    fireEvent.click(option);
+  }
+
+  it("ADMIN chọn bang khác thì lưu kèm guildId và có ghi chú chuyển bang", async () => {
+    renderDialog();
+    expect(screen.queryByText(/Chuyển bang sẽ gỡ/)).toBeNull();
+
+    await pickGuild("Mèo Mập Lon Ton");
+    expect(screen.getByText(/Chuyển bang sẽ gỡ/)).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+
+    await waitFor(() => expect(m.update).toHaveBeenCalled());
+    expect(m.update.mock.calls[0][0].input).toMatchObject({ guildId: "lon-ton" });
+  });
+
+  it("không đổi bang thì không gửi guildId", async () => {
+    renderDialog();
+
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+
+    await waitFor(() => expect(m.update).toHaveBeenCalled());
+    expect(m.update.mock.calls[0][0].input).not.toHaveProperty("guildId");
+  });
+
+  it.each([GuildRole.GUILD_LEADER, GuildRole.MANAGER])(
+    "%s không có ô bang",
+    (role) => {
+      m.viewerRole.current = role;
+
+      renderDialog();
+
+      expect(screen.queryByRole("combobox", { name: "Bang" })).toBeNull();
+    }
+  );
+
+  it("thêm thành viên mới không có ô bang: luôn vào bang đang chọn", () => {
+    renderDialog(null);
+
+    expect(screen.queryByRole("combobox", { name: "Bang" })).toBeNull();
+  });
+});
 
 describe("MemberFormDialog - Grant", () => {
   it("không hiện checklist khi vai không phải Quản lý", () => {
@@ -180,6 +262,48 @@ describe("MemberFormDialog - Grant", () => {
   });
 });
 
+describe("MemberFormDialog - vai Đương Gia", () => {
+  it("Admin chọn được vai Đương Gia", async () => {
+    renderDialog();
+
+    await pickRole("Đương Gia");
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+
+    await waitFor(() => expect(m.update).toHaveBeenCalled());
+    expect(m.update.mock.calls[0][0].input).toMatchObject({
+      role: GuildRole.GUILD_LEADER,
+    });
+  });
+
+  it("Đương Gia chỉ thấy bang chúng và Quản lý trong ô chọn vai", async () => {
+    m.viewerRole.current = GuildRole.GUILD_LEADER;
+    renderDialog();
+
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Quyền" }));
+    const options = await screen.findAllByRole("option");
+
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Bang chúng",
+      "Quản lý",
+    ]);
+  });
+
+  it("Đương Gia phong Quản lý kèm Grant", async () => {
+    m.viewerRole.current = GuildRole.GUILD_LEADER;
+    renderDialog();
+
+    await pickRole("Quản lý");
+    fireEvent.click(screen.getByRole("checkbox", { name: "POV" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+
+    await waitFor(() => expect(m.update).toHaveBeenCalled());
+    expect(m.update.mock.calls[0][0].input).toMatchObject({
+      role: GuildRole.MANAGER,
+      capabilities: [Capability.POV],
+    });
+  });
+});
+
 describe("MemberFormDialog - người xem không phải Admin", () => {
   it("không thấy ô chọn vai lẫn checklist", () => {
     m.viewerRole.current = GuildRole.MANAGER;
@@ -225,6 +349,41 @@ describe("MemberFormDialog - toast", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
 
     await screen.findByText("Máy chủ đang bận.");
+    expect(m.toastSuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe("MemberFormDialog - ADMIN và khoá vai", () => {
+  const OTHER_ADMIN: GuildMember = { ...MEMBER, role: GuildRole.ADMIN };
+
+  it("ADMIN của người khác không bị khoá ô chọn vai, dù danh sách bang chỉ có một ADMIN", () => {
+    renderDialog(OTHER_ADMIN);
+
+    const picker = screen.getByRole("combobox", { name: "Quyền" });
+    expect(picker.hasAttribute("disabled")).toBe(false);
+    expect(screen.queryByText(/ADMIN cuối cùng/)).toBeNull();
+  });
+
+  it("dòng của chính ADMIN đang xem vẫn khoá ô chọn vai", () => {
+    renderDialog({ ...OTHER_ADMIN, discordId: "viewer" });
+
+    const picker = screen.getByRole("combobox", { name: "Quyền" });
+    expect(picker.hasAttribute("disabled")).toBe(true);
+    expect(
+      screen.getByText("Không thể tự đổi quyền của chính mình.")
+    ).not.toBeNull();
+  });
+
+  it("API từ chối vì LAST_ADMIN thì hiện đúng câu của API, không toast thành công", async () => {
+    const lastAdmin =
+      "Đây là ADMIN cuối cùng. Hãy chỉ định một ADMIN khác trước khi hạ quyền hoặc xoá.";
+    m.update.mockRejectedValue(new Error(lastAdmin));
+    renderDialog(OTHER_ADMIN);
+
+    await pickRole("Bang chúng");
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+
+    await screen.findByText(lastAdmin);
     expect(m.toastSuccess).not.toHaveBeenCalled();
   });
 });

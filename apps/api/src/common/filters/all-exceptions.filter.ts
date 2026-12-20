@@ -6,8 +6,11 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import { AuditResult } from '@guild/shared/enums';
+import type { Response } from 'express';
 
+import type { AuditSink } from '../audit/audit-sink';
+import { entryOfRequest, type AuditedRequest } from '../audit/request-entry';
 import type { Clock } from '../clock/clock';
 import { REQUEST_ID_HEADER } from '../constants/http.constant';
 
@@ -24,6 +27,9 @@ const PAYLOAD_TOO_LARGE_MESSAGE =
 
 /** At and above this status the error is server-side — log it with a stack. */
 const SERVER_ERROR_STATUS: number = HttpStatus.INTERNAL_SERVER_ERROR;
+
+/** The status of a refusal for lack of permission, the one the audit log records. */
+const FORBIDDEN_STATUS: number = HttpStatus.FORBIDDEN;
 
 /** The uniform error body every endpoint returns on an exception. */
 export interface ErrorResponseBody {
@@ -50,17 +56,22 @@ export class AllExceptionsFilter implements ExceptionFilter {
   /**
    * @param clock - The app's single source of time; the filter is built by hand in `main.ts`, so
    * the instance is passed in rather than injected
+   * @param audit - Where a refusal for lack of permission is recorded
    */
-  constructor(private readonly clock: Clock) {}
+  constructor(
+    private readonly clock: Clock,
+    private readonly audit: AuditSink,
+  ) {}
 
   /**
-   * Turn an exception into the uniform HTTP response.
+   * Turn an exception into the uniform HTTP response. A 403 for a signed-in caller is recorded
+   * first: the guard that refused ran before any interceptor, so this is the only place that sees it.
    * @param exception - Any exception Nest caught
    * @param host - Execution context, used to get the Express request/response
    */
-  catch(exception: unknown, host: ArgumentsHost): void {
+  async catch(exception: unknown, host: ArgumentsHost): Promise<void> {
     const ctx = host.switchToHttp();
-    const request = ctx.getRequest<Request>();
+    const request = ctx.getRequest<AuditedRequest>();
     const response = ctx.getResponse<Response>();
 
     const status = statusOf(exception);
@@ -84,6 +95,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       // A guard rejects before any interceptor runs, so without this line a 401 or 403 leaves no
       // trace anywhere. 4xx is the caller's mistake: one line, no stack.
       this.logger.warn(line);
+    }
+
+    if (status === FORBIDDEN_STATUS) {
+      // Signed in, then refused for lack of permission: a 401, a validation error (400) and a fault
+      // (500) are not attempts beyond someone's power.
+      const entry = entryOfRequest(request, AuditResult.DENIED);
+      if (entry) await this.audit.record(entry);
     }
 
     response.status(status).json(body);

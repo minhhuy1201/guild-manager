@@ -8,6 +8,8 @@ export { WEB_AUTH_ERROR } from "./auth-error";
 export { decideAccess, type AccessDecision } from "./access";
 export { exchangeRequest, refreshRequest } from "./auth-api";
 export {
+  ACTIVE_GUILD_COOKIE,
+  ACTIVE_GUILD_MAX_AGE,
   ACCESS_TOKEN_COOKIE,
   ACCESS_TOKEN_MAX_AGE,
   AUTH_COOKIE_OPTIONS,

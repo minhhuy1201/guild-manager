@@ -14,6 +14,9 @@ import { FormationAnnounceController } from '../formation-announce.controller';
 import { FormationAnnouncerService } from '../formation-announcer.service';
 import { TeamNoticeService } from '../team-notice.service';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 const IMAGE = 'data:image/webp;base64,AQID';
 
 describe('announceFormationSchema', () => {
@@ -80,10 +83,14 @@ describe('FormationAnnounceController', () => {
     const images = [IMAGE, 'data:image/webp;base64,BAUG'];
 
     await expect(
-      controller.announceFormation('session-1', { images, note: 'Đổi map' }),
+      controller.announceFormation(GUILD, 'session-1', {
+        images,
+        note: 'Đổi map',
+      }),
     ).resolves.toEqual({ imageCount: 2 });
 
     expect(announcer.announce).toHaveBeenCalledWith(
+      GUILD,
       'session-1',
       images,
       'Đổi map',
@@ -105,10 +112,11 @@ describe('FormationAnnounceController', () => {
       notices as unknown as TeamNoticeService,
     );
 
-    await expect(controller.notifyMembers('session-1', {})).resolves.toEqual(
-      report,
-    );
+    await expect(
+      controller.notifyMembers(GUILD, 'session-1', {}),
+    ).resolves.toEqual(report);
     expect(notices.notifyMembers).toHaveBeenCalledWith(
+      GUILD,
       'session-1',
       undefined,
       undefined,

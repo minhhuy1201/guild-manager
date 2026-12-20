@@ -5,6 +5,8 @@ import { accessOf } from '../../../__tests__/guards-of';
 import { emptyScene } from '../tactics.codec';
 import { TacticsController } from '../tactics.controller';
 
+const GUILD = 'lon-ton';
+
 /**
  * Guards Nest would apply to one handler of this controller.
  * @param handler - Name of the handler method
@@ -70,10 +72,10 @@ describe('TacticsController', () => {
     },
   );
 
-  it('passes the id and the scene through to the service', async () => {
-    await controller.saveStages('t1', { scene: emptyScene() });
+  it('passes the Guild, the id and the scene through to the service', async () => {
+    await controller.saveStages(GUILD, 't1', { scene: emptyScene() });
 
-    expect(service.saveStages).toHaveBeenCalledWith('t1', emptyScene());
+    expect(service.saveStages).toHaveBeenCalledWith(GUILD, 't1', emptyScene());
   });
 });
 
@@ -94,40 +96,52 @@ describe('TacticsController — every handler reaches its service method', () =>
   };
   const controller = new TacticsController(service as never);
 
-  it('reads the list, one tactic and the presets', async () => {
-    await controller.list();
-    await controller.get('t1');
-    await controller.listPresets();
-    await controller.listInsignia();
+  it('reads the list, one tactic and the presets of the active Guild', async () => {
+    await controller.list(GUILD);
+    await controller.get(GUILD, 't1');
+    await controller.listPresets(GUILD);
+    await controller.listInsignia(GUILD);
 
-    expect(service.listInsignia).toHaveBeenCalled();
-    expect(service.list).toHaveBeenCalled();
-    expect(service.get).toHaveBeenCalledWith('t1');
-    expect(service.listPresets).toHaveBeenCalled();
+    expect(service.listInsignia).toHaveBeenCalledWith(GUILD);
+    expect(service.list).toHaveBeenCalledWith(GUILD);
+    expect(service.get).toHaveBeenCalledWith(GUILD, 't1');
+    expect(service.listPresets).toHaveBeenCalledWith(GUILD);
   });
 
-  it('creates, renames and deletes a tactic', async () => {
-    await controller.create({ name: 'Thủ cổng tây' });
-    await controller.update('t1', { name: 'Mở màn' });
-    await controller.remove('t1');
+  it('creates, renames and deletes a tactic in the active Guild', async () => {
+    await controller.create(GUILD, { name: 'Thủ cổng tây' });
+    await controller.update(GUILD, 't1', { name: 'Mở màn' });
+    await controller.remove(GUILD, 't1');
 
-    expect(service.create).toHaveBeenCalledWith({ name: 'Thủ cổng tây' });
-    expect(service.update).toHaveBeenCalledWith('t1', { name: 'Mở màn' });
-    expect(service.remove).toHaveBeenCalledWith('t1');
+    expect(service.create).toHaveBeenCalledWith(GUILD, {
+      name: 'Thủ cổng tây',
+    });
+    expect(service.update).toHaveBeenCalledWith(GUILD, 't1', {
+      name: 'Mở màn',
+    });
+    expect(service.remove).toHaveBeenCalledWith(GUILD, 't1');
   });
 
-  it('adds and deletes a preset', async () => {
-    await controller.createPreset({ label: 'Đội thủ', icon: 'shield' });
-    await controller.removePreset('p1');
-    await controller.renameInsignia({ key: 'scout' }, { label: 'Do thám' });
-    await controller.resetInsignia({ key: 'scout' });
+  it('adds and deletes a preset in the active Guild', async () => {
+    await controller.createPreset(GUILD, { label: 'Đội thủ', icon: 'shield' });
+    await controller.removePreset(GUILD, 'p1');
+    await controller.renameInsignia(
+      GUILD,
+      { key: 'scout' },
+      { label: 'Do thám' },
+    );
+    await controller.resetInsignia(GUILD, { key: 'scout' });
 
-    expect(service.createPreset).toHaveBeenCalledWith({
+    expect(service.createPreset).toHaveBeenCalledWith(GUILD, {
       label: 'Đội thủ',
       icon: 'shield',
     });
-    expect(service.removePreset).toHaveBeenCalledWith('p1');
-    expect(service.renameInsignia).toHaveBeenCalledWith('scout', 'Do thám');
-    expect(service.resetInsignia).toHaveBeenCalledWith('scout');
+    expect(service.removePreset).toHaveBeenCalledWith(GUILD, 'p1');
+    expect(service.renameInsignia).toHaveBeenCalledWith(
+      GUILD,
+      'scout',
+      'Do thám',
+    );
+    expect(service.resetInsignia).toHaveBeenCalledWith(GUILD, 'scout');
   });
 });

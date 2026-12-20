@@ -1,4 +1,5 @@
 export * from "./attendance.schema";
+export * from "./audit.schema";
 export * from "./auto-attend.schema";
 export * from "./auth.schema";
 export * from "./battle-session.schema";
@@ -6,6 +7,7 @@ export * from "./cat-race.schema";
 export * from "./character.schema";
 export * from "./class-survey.schema";
 export * from "./formation.schema";
+export * from "./guild.schema";
 export * from "./leave.schema";
 export * from "./paged-list.schema";
 export * from "./pov.schema";

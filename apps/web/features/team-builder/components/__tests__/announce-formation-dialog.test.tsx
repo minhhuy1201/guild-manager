@@ -4,6 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AnnounceFormationDialog } from "../announce-formation-dialog";
 
+// The manual panel reads the Guild's ids from the API; this file only renders the dialog around it.
+vi.mock("../../hooks/use-announcement-links", () => ({
+  useAnnouncementLinks: () => ({
+    data: { guildRoleId: "111", baoBanChannelId: "222" },
+    isError: false,
+  }),
+}));
+
 afterEach(cleanup);
 
 /** A 20:30 scrim played over two matches, the fields the preview reads. */

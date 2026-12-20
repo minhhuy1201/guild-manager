@@ -1,5 +1,6 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
+import type { GuildId } from '@guild/shared/schemas';
 
 import { CronSecretGuard } from './cron.guard';
 import { ReminderService, type ReminderOutcome } from './reminder.service';
@@ -39,10 +40,10 @@ export class ReminderController {
    * Always the `today` scope: the schedule is the daily rule, and only an admin asking by hand may
    * reach further ahead.
    *
-   * @returns What the run did, wrapped as `{ data }` by the transform interceptor
+   * @returns What each Guild's run did by Guild id, wrapped as `{ data }` by the transform interceptor
    */
   @Get('attendance-reminder')
-  run(): Promise<ReminderOutcome> {
+  run(): Promise<Record<GuildId, ReminderOutcome>> {
     return this.reminders.runScheduled();
   }
 }

@@ -15,8 +15,9 @@ export interface Actor {
 
 /**
  * Whether the actor may work in one area of guild management. The single decision behind every
- * management check in the app: an Admin always may, a Member never may, a Manager only with the
- * Capability granted to them.
+ * management check in the app: an Admin and a Guild Leader always may, a Member never may, a Manager
+ * only with the Capability granted to them. The Guild bound is not here: a Guild Leader's active
+ * Guild is always their own.
  * @param actor - The signed-in user's role and Grants
  * @param capability - The area being entered
  * @returns true when allowed
@@ -24,6 +25,7 @@ export interface Actor {
 export function can(actor: Actor, capability: Capability): boolean {
   switch (actor.role) {
     case GuildRole.ADMIN:
+    case GuildRole.GUILD_LEADER:
       return true;
     case GuildRole.MEMBER:
       return false;
@@ -47,6 +49,7 @@ export function canRunCommand(
 ): boolean {
   switch (actor.role) {
     case GuildRole.ADMIN:
+    case GuildRole.GUILD_LEADER:
       return true;
     case GuildRole.MEMBER:
       return false;

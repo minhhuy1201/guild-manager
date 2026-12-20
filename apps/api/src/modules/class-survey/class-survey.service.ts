@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import type {
   ClassSurveyAnswer,
   ClassSurveyAnswerInput,
   ClassSurveyView,
+  GuildId,
 } from '@guild/shared/schemas';
 
 import { Clock, type RequestActor } from '../../common';
@@ -55,10 +57,14 @@ const NO_CHARACTER = 'Tài khoản này chưa gắn với thành viên nào.';
 const SAME_CLASS = 'Phái muốn chuyển phải khác phái hiện tại.';
 const TITLE_INVALID = `Tên đợt khảo sát phải có 1 đến ${SURVEY_TITLE_MAX_LENGTH} ký tự.`;
 const ALREADY_OPEN = 'Đang có một đợt khảo sát chưa hết hạn.';
+const OTHER_GUILD = 'Chỉ thành viên của bang mới trả lời được khảo sát này.';
+
+/** Advisory lock key prefix; the Guild id follows, so openers of different Guilds never wait on each other. */
+const OPEN_LOCK_PREFIX = 'class-survey-open:';
 
 /**
- * Class surveys: a named round with a deadline, open while `now < closesAt`. Opening one while
- * another is open is refused, so the guild never has two competing.
+ * Class surveys: a named round with a deadline, open while `now < closesAt`. Each Guild runs its own:
+ * opening one while another of the same Guild is open is refused, so a Guild never has two competing.
  */
 @Injectable()
 export class ClassSurveyService {
@@ -70,14 +76,16 @@ export class ClassSurveyService {
 
   /**
    * Open a survey.
+   * @param guildId - The Guild the survey belongs to
    * @param title - Name shown to members
    * @param closesAt - The deadline instant
    * @param actor - JWT payload of whoever opens it; its `sub` is kept as `createdById`
    * @returns The new survey
    * @throws BadRequestException when the title is empty or too long, the deadline is not in the
-   *   future, or another survey is open
+   *   future, or another survey of the same Guild is open
    */
   async open(
+    guildId: GuildId,
     title: string,
     closesAt: Date,
     actor: RequestActor,
@@ -89,21 +97,24 @@ export class ClassSurveyService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      // Serialises openers: the "is one open" read and the create after it must not interleave with
-      // another opener (two admins at once), or two surveys end up open. Released at commit/rollback.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('class-survey-open'))`;
+      // Serialises openers of one Guild: the "is one open" read and the create after it must not
+      // interleave with another opener (two admins at once), or two surveys end up open. Keyed by
+      // Guild, so the other Guild opening its own round never waits. Released at commit/rollback.
+      const lockKey = `${OPEN_LOCK_PREFIX}${guildId}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
 
       const now = this.clock.now();
 
       if (closesAt <= now) throw new BadRequestException(DEADLINE_PASSED);
 
       const open = await tx.classSurvey.findFirst({
-        where: { closesAt: { gt: now } },
+        where: { guildId, closesAt: { gt: now } },
       });
       if (open) throw new BadRequestException(ALREADY_OPEN);
 
       const created = await tx.classSurvey.create({
         data: {
+          guildId,
           title: parsedTitle.data,
           closesAt,
           createdAt: now,
@@ -118,26 +129,32 @@ export class ClassSurveyService {
   /**
    * Save the caller's own answer, replacing an earlier one. The caller's class at this moment is
    * kept as `fromClass`, so a later edit of their profile does not move the result.
+   * @param guildId - The active Guild; a survey of another Guild reads as missing
    * @param surveyId - Survey being answered
    * @param actor - JWT payload of the answerer; its `sub` (Discord id) finds their Character
    * @param input - Stay, or move to another class with a confidence
    * @returns The saved answer
-   * @throws NotFoundException when the survey does not exist or the caller has no Character
+   * @throws NotFoundException when the survey does not exist in the Guild or the caller has no Character
+   * @throws ForbiddenException when the caller is not a member of the survey's Guild (an Admin
+   *   viewing another Guild)
    * @throws BadRequestException when the survey is closed or the target is the caller's current class
    */
   async answer(
+    guildId: GuildId,
     surveyId: string,
     actor: RequestActor,
     input: ClassSurveyAnswerInput,
   ): Promise<ClassSurveyAnswer> {
     const now = this.clock.now();
     const [survey, character] = await Promise.all([
-      this.prisma.classSurvey.findUnique({ where: { id: surveyId } }),
+      this.prisma.classSurvey.findFirst({ where: { id: surveyId, guildId } }),
       this.characters.findByDiscordId(actor.sub),
     ]);
 
     if (!survey) throw new NotFoundException(SURVEY_NOT_FOUND);
     if (!character) throw new NotFoundException(NO_CHARACTER);
+    if (character.guildId !== guildId)
+      throw new ForbiddenException(OTHER_GUILD);
     if (survey.closesAt <= now) throw new BadRequestException(SURVEY_CLOSED);
     // The profile column holds the shared enum's values (prisma-enum-sync.spec.ts keeps them in step).
     const fromClass = character.guildClass as GuildClass;
@@ -161,16 +178,18 @@ export class ClassSurveyService {
   }
 
   /**
-   * The open survey, else the latest closed one, with a row per Character.
-   * @returns The view; `survey` is null when none has ever run
+   * The Guild's open survey, else its latest closed one, with a row per member of the Guild.
+   * @param guildId - The active Guild
+   * @returns The view; `survey` is null when the Guild has never run one
    */
-  async current(): Promise<ClassSurveyView> {
+  async current(guildId: GuildId): Promise<ClassSurveyView> {
     const now = this.clock.now();
     const survey =
       (await this.prisma.classSurvey.findFirst({
-        where: { closesAt: { gt: now } },
+        where: { guildId, closesAt: { gt: now } },
       })) ??
       (await this.prisma.classSurvey.findFirst({
+        where: { guildId },
         orderBy: { closesAt: 'desc' },
       }));
 
@@ -180,7 +199,7 @@ export class ClassSurveyService {
             where: { surveyId: survey.id },
           })
         : [],
-      this.characters.listRows(),
+      this.characters.listRowsInGuild(guildId),
     ]);
 
     return toClassSurveyView(survey, answers, members, now);
@@ -190,17 +209,19 @@ export class ClassSurveyService {
    * One member's view of one survey: the survey, their class now and their answer. Narrower than
    * `current()`, which reads every answer and Character - the Discord panel runs inside a 3 second
    * budget and needs only one row.
+   * @param guildId - The member's Guild; a survey of another Guild reads as missing
    * @param surveyId - Survey the panel belongs to
    * @param characterId - The member
-   * @returns The slice, or null when the survey or the Character does not exist
+   * @returns The slice, or null when the survey does not exist in the Guild or the Character does not exist
    */
   async panelFor(
+    guildId: GuildId,
     surveyId: string,
     characterId: string,
   ): Promise<SurveyPanelData | null> {
     const now = this.clock.now();
-    const survey = await this.prisma.classSurvey.findUnique({
-      where: { id: surveyId },
+    const survey = await this.prisma.classSurvey.findFirst({
+      where: { id: surveyId, guildId },
     });
 
     if (!survey) return null;
@@ -223,13 +244,15 @@ export class ClassSurveyService {
   }
 
   /**
-   * Who still owes an answer to the open survey.
-   * @returns The open survey and every Character without an answer, or null when no survey is open
+   * Who in a Guild still owes an answer to its open survey.
+   * @param guildId - The Guild to remind
+   * @returns The open survey and every member of the Guild without an answer, or null when the
+   *   Guild has no survey open
    */
-  async unanswered(): Promise<SurveyReminderTargets | null> {
+  async unanswered(guildId: GuildId): Promise<SurveyReminderTargets | null> {
     const now = this.clock.now();
     const survey = await this.prisma.classSurvey.findFirst({
-      where: { closesAt: { gt: now } },
+      where: { guildId, closesAt: { gt: now } },
     });
 
     if (!survey) return null;
@@ -239,7 +262,7 @@ export class ClassSurveyService {
         where: { surveyId: survey.id },
         select: { characterId: true },
       }),
-      this.characters.listRows(),
+      this.characters.listRowsInGuild(guildId),
     ]);
     const answered = new Set(answers.map((answer) => answer.characterId));
 

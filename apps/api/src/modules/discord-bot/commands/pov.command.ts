@@ -117,6 +117,7 @@ export const povCommand: SlashCommand = {
     }
 
     const outcome = await deps.povAnnouncer.submitAndPost(
+      resolved.guildId,
       {
         memberId: resolved.character.id,
         role: resolved.actor.role,
@@ -131,7 +132,11 @@ export const povCommand: SlashCommand = {
   autocomplete: async (interaction, deps): Promise<AutocompleteReply> => {
     const typed =
       interaction.data.options?.find((option) => option.focused)?.value ?? '';
-    const matches = await deps.povs.recentMatches(typed);
+    // Someone the bot does not know gets an empty list: `execute` refuses them with the reason.
+    const resolved = await deps.actors.resolve(callerDiscordId(interaction));
+    const matches = resolved
+      ? await deps.povs.recentMatches(resolved.guildId, typed)
+      : [];
 
     return {
       type: INTERACTION_RESPONSE_TYPE.applicationCommandAutocompleteResult,

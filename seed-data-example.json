@@ -2,71 +2,85 @@
   {
     "id": "meo-beo-4nkt3q",
     "name": "Mèo Béo",
-    "guildClass": "CUU_LINH"
+    "guildClass": "CUU_LINH",
+    "guildId": "giang-ho"
   },
   {
     "id": "lenh-ho-xung-t59nb4",
     "name": "Lệnh Hồ Xung",
-    "guildClass": "CUU_LINH"
+    "guildClass": "CUU_LINH",
+    "guildId": "lon-ton"
   },
   {
     "id": "cau-tap-chung-9nctu8",
     "name": "Cẩu Tạp Chủng",
-    "guildClass": "HUYET_HA"
+    "guildClass": "HUYET_HA",
+    "guildId": "giang-ho"
   },
   {
     "id": "hong-that-cong-gskrf4",
     "name": "Hồng Thất Công",
-    "guildClass": "HUYET_HA"
+    "guildClass": "HUYET_HA",
+    "guildId": "lon-ton"
   },
   {
     "id": "truong-tam-phong-eiai8c",
     "name": "Trương Tam Phong",
-    "guildClass": "LONG_NGAM"
+    "guildClass": "LONG_NGAM",
+    "guildId": "giang-ho"
   },
   {
     "id": "du-than-chi-9fttzj",
     "name": "Du Thản Chi",
-    "guildClass": "LONG_NGAM"
+    "guildClass": "LONG_NGAM",
+    "guildId": "lon-ton"
   },
   {
     "id": "tieu-long-nu-84mr3u",
     "name": "Tiểu Long Nữ",
-    "guildClass": "THAN_TUONG"
+    "guildClass": "THAN_TUONG",
+    "guildId": "giang-ho"
   },
   {
     "id": "nham-doanh-doanh-cmjcm2",
     "name": "Nhậm Doanh Doanh",
-    "guildClass": "THAN_TUONG"
+    "guildClass": "THAN_TUONG",
+    "guildId": "lon-ton"
   },
   {
     "id": "hac-mieu-nnq2te",
     "name": "Hắc Miêu",
-    "guildClass": "THIET_Y"
+    "guildClass": "THIET_Y",
+    "guildId": "giang-ho"
   },
   {
     "id": "meo-muop-5sm3nv",
     "name": "Mèo Mướp",
-    "guildClass": "THIET_Y"
+    "guildClass": "THIET_Y",
+    "guildId": "lon-ton"
   },
   {
     "id": "kim-mao-su-kix7yh",
     "name": "Kim Mao Sư",
-    "guildClass": "TOAI_MONG"
+    "guildClass": "TOAI_MONG",
+    "guildId": "giang-ho"
   },
   {
     "id": "nghi-lam-x9qijc",
     "name": "Nghi Lâm",
-    "guildClass": "TOAI_MONG"
+    "guildClass": "TOAI_MONG",
+    "guildId": "lon-ton"
   },
   {
     "id": "chu-chi-nhuoc-8svu5u",
     "name": "Chu Chỉ Nhược",
-    "guildClass": "TO_VAN"
+    "guildClass": "TO_VAN",
+    "guildId": "giang-ho"
   },
   {
     "id": "nhac-linh-san-khba9p",
     "name": "Nhạc Linh San",
-    "guildClass": "TO_VAN"
+    "guildClass": "TO_VAN",
+    "guildId": "lon-ton"
   }
 ]

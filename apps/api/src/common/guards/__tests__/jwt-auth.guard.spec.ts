@@ -1,12 +1,19 @@
-import { UnauthorizedException, type ExecutionContext } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  UnauthorizedException,
+  type ExecutionContext,
+} from '@nestjs/common';
+import { GUILD_HEADER } from '@guild/shared/schemas';
 import type { JwtService } from '@nestjs/jwt';
 import { Capability, GrantableCommand, GuildRole } from '@guild/shared/enums';
 
 import type { ActorLookup, CurrentActor } from '../../auth/actor-lookup';
+import type { GuildDirectory } from '../../auth/guild-directory';
 import {
   TOKEN_TYPE,
+  type GuildScopedActor,
   type JwtPayload,
-  type RequestActor,
 } from '../../constants/auth.constant';
 import { JwtAuthGuard } from '../jwt-auth.guard';
 
@@ -22,6 +29,7 @@ function currentOf(
 ): CurrentActor {
   return {
     memberId: null,
+    homeGuildId: 'giang-ho',
     role,
     capabilities: [],
     grantedCommands: [],
@@ -47,15 +55,20 @@ function setup(
     ),
   } as unknown as JwtService;
   const lookup = { current } as unknown as ActorLookup;
-  const guard = new JwtAuthGuard(jwt, lookup);
+  const guilds = {
+    ids: jest.fn().mockResolvedValue(['giang-ho', 'lon-ton']),
+  } as unknown as GuildDirectory;
+  const guard = new JwtAuthGuard(jwt, lookup, guilds);
 
   /**
    * Run one request and read back the caller the guard attached.
    * @returns The `request.user` after the guard ran
    */
-  async function run(): Promise<RequestActor | undefined> {
-    const request: { headers: object; user?: RequestActor } = {
-      headers: { authorization: 'Bearer token' },
+  async function run(
+    headers: Record<string, string> = {},
+  ): Promise<GuildScopedActor | undefined> {
+    const request: { headers: object; user?: GuildScopedActor } = {
+      headers: { authorization: 'Bearer token', ...headers },
     };
     const context = {
       switchToHttp: () => ({ getRequest: () => request }),
@@ -174,5 +187,43 @@ describe('JwtAuthGuard - vai và Grant đọc lại mỗi request', () => {
 
     await expect(run()).rejects.toThrow(UnauthorizedException);
     expect(current).not.toHaveBeenCalled();
+  });
+});
+
+describe('JwtAuthGuard - bang đang chọn', () => {
+  it('ADMIN gửi header bang có thật: request mang bang đó và bang của mình', async () => {
+    const current = jest.fn().mockResolvedValue(currentOf(GuildRole.ADMIN));
+
+    const user = await setup(payloadOf(GuildRole.ADMIN), current).run({
+      [GUILD_HEADER]: 'lon-ton',
+    });
+
+    expect(user).toMatchObject({ guildId: 'lon-ton', homeGuildId: 'giang-ho' });
+  });
+
+  it('ADMIN gửi header bang không có thật: 400', async () => {
+    const current = jest.fn().mockResolvedValue(currentOf(GuildRole.ADMIN));
+    const { run } = setup(payloadOf(GuildRole.ADMIN), current);
+
+    await expect(run({ [GUILD_HEADER]: 'bang-la' })).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('Manager gửi header bang khác: vẫn ở bang của mình', async () => {
+    const user = await setup(payloadOf(GuildRole.MANAGER)).run({
+      [GUILD_HEADER]: 'lon-ton',
+    });
+
+    expect(user?.guildId).toBe('giang-ho');
+  });
+
+  it('người không còn hàng thành viên: 403', async () => {
+    const current = jest
+      .fn()
+      .mockResolvedValue(currentOf(GuildRole.MEMBER, { homeGuildId: null }));
+    const { run } = setup(payloadOf(GuildRole.MEMBER), current);
+
+    await expect(run()).rejects.toThrow(ForbiddenException);
   });
 });

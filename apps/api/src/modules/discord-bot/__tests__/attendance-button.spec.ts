@@ -12,6 +12,9 @@ import type { CommandDeps, MessagePayload } from '../commands/command.types';
 import { INTERACTION_RESPONSE_TYPE, MESSAGE_FLAG } from '../discord.constants';
 import { InteractionRouter } from '../interaction-router';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 const PRESS = {
   type: 3 as const,
   application_id: '777',
@@ -42,8 +45,11 @@ function makeDeps(options: {
   mark: jest.Mock;
   resolve?: jest.Mock;
   sessions?: unknown[];
+  /** The Guild the pressed button's character belongs to; defaults to the presser's. */
+  characterGuildId?: string;
 }): CommandDeps {
   return {
+    audit: { record: jest.fn().mockResolvedValue(undefined) },
     actors: {
       resolve:
         options.resolve ??
@@ -55,7 +61,9 @@ function makeDeps(options: {
             capabilities: [],
             grantedCommands: [],
           },
+          guildId: GUILD,
           character: {
+            guildId: GUILD,
             id: 'meo-beo-k7ma3x',
             name: 'Mèo Béo',
             discordId: '111',
@@ -67,6 +75,7 @@ function makeDeps(options: {
         id: 'meo-beo-k7ma3x',
         name: 'Mèo Béo',
         discordId: '222',
+        guildId: options.characterGuildId ?? GUILD,
       }),
     },
     battleSessions: {
@@ -100,12 +109,77 @@ describe('bấm nút điểm danh', () => {
     await handleAttendanceButton(PRESS, makeDeps({ mark }));
 
     expect(mark).toHaveBeenCalledWith(
+      GUILD,
       {
         characterId: 'meo-beo-k7ma3x',
         sessionId: 'session-1',
         isPresent: true,
       },
       expect.objectContaining({ sub: '111' }),
+    );
+  });
+
+  it('ghi trong bang của người bấm, không phải bang nào đọc từ nút', async () => {
+    const mark = jest.fn().mockResolvedValue(undefined);
+    const resolve = jest.fn().mockResolvedValue({
+      actor: {
+        sub: '111',
+        role: GuildRole.MEMBER,
+        type: TOKEN_TYPE.access,
+        capabilities: [],
+        grantedCommands: [],
+      },
+      character: { guildId: 'lon-ton', id: 'meo-beo-k7ma3x', name: 'Mèo Béo' },
+      guildId: 'lon-ton',
+    });
+
+    await handleAttendanceButton(PRESS, makeDeps({ mark, resolve }));
+
+    expect(mark).toHaveBeenCalledWith(
+      'lon-ton',
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('Admin bấm nút của bang khác thì ghi trong bang của nhân vật trên nút', async () => {
+    const mark = jest.fn().mockResolvedValue(undefined);
+    const resolve = jest.fn().mockResolvedValue({
+      actor: {
+        sub: '111',
+        role: GuildRole.ADMIN,
+        type: TOKEN_TYPE.access,
+        capabilities: [],
+        grantedCommands: [],
+      },
+      character: null,
+      guildId: GUILD,
+    });
+
+    await handleAttendanceButton(
+      PRESS,
+      makeDeps({ mark, resolve, characterGuildId: 'lon-ton' }),
+    );
+
+    expect(mark).toHaveBeenCalledWith(
+      'lon-ton',
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('người không phải Admin bấm nút của bang khác thì vẫn ghi trong bang của mình', async () => {
+    const mark = jest.fn().mockResolvedValue(undefined);
+
+    await handleAttendanceButton(
+      PRESS,
+      makeDeps({ mark, characterGuildId: 'lon-ton' }),
+    );
+
+    expect(mark).toHaveBeenCalledWith(
+      GUILD,
+      expect.anything(),
+      expect.anything(),
     );
   });
 
@@ -189,6 +263,7 @@ describe('người ngoài bấm nút trên bảng công khai', () => {
       {} as never,
       {} as never,
       {} as never,
+      { record: jest.fn().mockResolvedValue(undefined) } as never,
     );
   }
 
@@ -256,6 +331,7 @@ describe('lỗi từ AttendanceService', () => {
       {} as never,
       {} as never,
       {} as never,
+      { record: jest.fn().mockResolvedValue(undefined) } as never,
     );
 
     const reply = await router.route(PRESS);
@@ -294,12 +370,20 @@ describe('handleAttendanceButton - điểm danh hộ bằng Grant command', () =
         grantedCommands: [],
         ...grants,
       },
-      character: { id: ownCharacterId, name: 'Quản', discordId: '111' },
+      guildId: GUILD,
+      character: {
+        guildId: GUILD,
+        id: ownCharacterId,
+        name: 'Quản',
+        discordId: '111',
+      },
     });
 
     await handleAttendanceButton(PRESS, makeDeps({ mark, resolve }));
 
-    return (mark.mock.calls[0] as [unknown, Parameters<typeof can>[0]])[1];
+    return (
+      mark.mock.calls[0] as [unknown, unknown, Parameters<typeof can>[0]]
+    )[2];
   }
 
   it('Quản lý có /diem-danh-ho bấm hộ được mà không cần Capability điểm danh', async () => {

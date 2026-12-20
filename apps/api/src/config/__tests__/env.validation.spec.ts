@@ -8,11 +8,7 @@ const base = {
   DISCORD_CLIENT_SECRET: 'secret',
   DISCORD_REDIRECT_URI: 'http://localhost:3001/api/auth/discord/callback',
   DISCORD_PUBLIC_KEY: 'a'.repeat(64),
-  DISCORD_GUILD_ROLE_ID: '999888777666555444',
-  DISCORD_BANG_CHIEN_CHANNEL_ID: '111222333444555666',
-  DISCORD_BAO_BAN_CHANNEL_ID: '444555666777888999',
-  DISCORD_NGHICH_THUY_HAN_CHANNEL_ID: '222333444555666777',
-  DISCORD_KHAM_ACC_CHANNEL_ID: '333444555666777888',
+  DISCORD_GUILD_ID: '999888777666555444',
   DISCORD_BOT_TOKEN: 'bot-token-value',
   CRON_SECRET: 'c'.repeat(32),
 };
@@ -49,13 +45,30 @@ describe('validateEnv', () => {
     );
   });
 
-  it('chết khi thiếu DISCORD_GUILD_ROLE_ID', () => {
-    const withoutRole: Partial<typeof base> = { ...base };
-    delete withoutRole.DISCORD_GUILD_ROLE_ID;
+  // The settings tab lists this server's roles and channels, and sign-in reads membership in it.
+  it('chết khi thiếu DISCORD_GUILD_ID', () => {
+    const withoutServer: Partial<typeof base> = { ...base };
+    delete withoutServer.DISCORD_GUILD_ID;
 
-    expect(() => validateEnv(withoutRole)).toThrow(
-      /Biến môi trường không hợp lệ/,
-    );
+    expect(() => validateEnv(withoutServer)).toThrow(/DISCORD_GUILD_ID/);
+  });
+
+  it('chết khi DISCORD_GUILD_ID không phải id server Discord', () => {
+    expect(() =>
+      validateEnv({ ...base, DISCORD_GUILD_ID: 'giang-ho' }),
+    ).toThrow(/DISCORD_GUILD_ID phải là id server Discord/);
+  });
+
+  // The role and the channels moved to the "Bang hội" settings tab: a leftover value in an old env
+  // file must not stop the boot.
+  it('bỏ qua biến role và kênh cũ còn sót trong env', () => {
+    expect(() =>
+      validateEnv({
+        ...base,
+        DISCORD_GUILD_ROLE_ID: '1',
+        DISCORD_BAO_BAN_CHANNEL_ID: '2',
+      }),
+    ).not.toThrow();
   });
 
   // The bot token used to be read only by `discord:register`, outside the app. It became a runtime
@@ -82,33 +95,5 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, CRON_SECRET: 'ngan' })).toThrow(
       /Biến môi trường không hợp lệ/,
     );
-  });
-
-  // The formation announcement renders <#id> for #🤒│báo-bận - without the id the whole guild reads
-  // a dead link.
-  it('chết khi thiếu DISCORD_BAO_BAN_CHANNEL_ID', () => {
-    const withoutChannel: Partial<typeof base> = { ...base };
-    delete withoutChannel.DISCORD_BAO_BAN_CHANNEL_ID;
-
-    expect(() => validateEnv(withoutChannel)).toThrow(
-      /Biến môi trường không hợp lệ/,
-    );
-  });
-
-  it('chết khi thiếu một trong ba channel id của /chao-mung', () => {
-    // Without the variable the welcome message points at <#undefined>. Dying at boot is far
-    // cheaper.
-    for (const key of [
-      'DISCORD_BANG_CHIEN_CHANNEL_ID',
-      'DISCORD_NGHICH_THUY_HAN_CHANNEL_ID',
-      'DISCORD_KHAM_ACC_CHANNEL_ID',
-    ] as const) {
-      const incomplete: Partial<typeof base> = { ...base };
-      delete incomplete[key];
-
-      expect(() => validateEnv(incomplete)).toThrow(
-        /Biến môi trường không hợp lệ/,
-      );
-    }
   });
 });

@@ -9,7 +9,7 @@ import { DiscordLoginButton, loginErrorMessage } from "@/features/auth";
 import { LOGIN_BACKDROP } from "@/lib/page-banners";
 
 export const metadata: Metadata = {
-  title: "Đăng nhập - Mèo Mập Giang Hồ",
+  title: "Đăng nhập - Liên đoàn Mèo Mập",
   description: "Đăng nhập bằng Discord để điểm danh",
 };
 
@@ -56,7 +56,7 @@ export default async function LoginPage({
           </div>
           <div className="flex flex-col gap-1">
             <h1 className="font-heading text-3xl font-semibold tracking-tight">
-              Mèo Mập Giang Hồ
+              Liên đoàn Mèo Mập
             </h1>
             {/* `lang` so the browser picks a Chinese face for the glyphs rather than a Vietnamese one. */}
             <p

@@ -88,17 +88,34 @@ describe('session-schedule', () => {
       );
     });
 
-    it('có id tất định theo ngày Thứ 2 của tuần', () => {
-      expect(guildWarSessionId(vn('2026-07-20T00:00'))).toBe('gw-2026-07-20');
+    it('có id tất định theo bang và ngày Thứ 2 của tuần', () => {
+      expect(guildWarSessionId('giang-ho', vn('2026-07-20T00:00'))).toBe(
+        'gw-giang-ho-2026-07-20',
+      );
+    });
+
+    it('mỗi bang có Bang Chiến riêng trong cùng một tuần', () => {
+      const week = vn('2026-07-20T00:00');
+
+      expect(guildWarSessionId('lon-ton', week)).toBe('gw-lon-ton-2026-07-20');
+      expect(guildWarSessionId('lon-ton', week)).not.toBe(
+        guildWarSessionId('giang-ho', week),
+      );
     });
 
     it('tuần vắt qua mốc đổi tháng vẫn lấy ngày của Thứ 2', () => {
-      expect(guildWarSessionId(vn('2026-11-30T00:00'))).toBe('gw-2026-11-30');
+      expect(guildWarSessionId('giang-ho', vn('2026-11-30T00:00'))).toBe(
+        'gw-giang-ho-2026-11-30',
+      );
     });
 
     it('tuần vắt qua mốc đổi năm vẫn lấy ngày của Thứ 2', () => {
-      expect(guildWarSessionId(vn('2026-12-28T00:00'))).toBe('gw-2026-12-28');
-      expect(guildWarSessionId(vn('2027-01-04T00:00'))).toBe('gw-2027-01-04');
+      expect(guildWarSessionId('giang-ho', vn('2026-12-28T00:00'))).toBe(
+        'gw-giang-ho-2026-12-28',
+      );
+      expect(guildWarSessionId('lon-ton', vn('2027-01-04T00:00'))).toBe(
+        'gw-lon-ton-2027-01-04',
+      );
     });
   });
 

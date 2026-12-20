@@ -6,15 +6,12 @@ import {
   CatRaceService,
   cryptoRandomInt,
 } from './cat-race.service';
-import { FeaturedRaceController } from './featured-race.controller';
-import { FeaturedRaceService } from './featured-race.service';
 
-/** The cat race prize draw: admin-only, with the draw rules and storage in one place. Its one public route is the Featured races. */
+/** The cat race prize draw: behind the CAT_RACE capability, one Guild's events at a time. */
 @Module({
-  controllers: [CatRaceController, FeaturedRaceController],
+  controllers: [CatRaceController],
   providers: [
     CatRaceService,
-    FeaturedRaceService,
     { provide: CAT_RACE_RANDOM_INT, useValue: cryptoRandomInt },
   ],
   exports: [CatRaceService],

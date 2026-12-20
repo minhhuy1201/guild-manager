@@ -15,6 +15,7 @@ import {
 import type {
   BattleSession,
   FormationWeek,
+  GuildId,
   MatchFormation,
   SaveFormationInput,
   SaveTeamSettingsInput,
@@ -51,9 +52,6 @@ const FORMATION_STALE =
 const TEAM_SETTINGS_STALE =
   'Tên, màu và biểu tượng đội vừa được ADMIN khác lưu. Tải bản mới nhất hoặc ghi đè.';
 
-/** Id of the one TeamNameVersion row - see the model's comment. */
-const TEAM_NAME_VERSION_ID = 1;
-
 /** How many days old formations are kept. Past that they are purged. */
 const RETENTION_DAYS = 56;
 
@@ -87,16 +85,17 @@ export class TeamBuilderService {
 
   /**
    * List the weeks that still hold formation data, newest first.
-   * Read-only — retention runs on the write path (`saveFormation`), not here.
+   * Read-only - retention runs on the write path (`saveFormation`), not here.
+   * @param guildId - The active Guild
    * @returns Weeks, newest first, the open week flagged isActive
    */
-  async getWeeks(): Promise<FormationWeek[]> {
+  async getWeeks(guildId: GuildId): Promise<FormationWeek[]> {
     const activeWeek = this.battleSessions.getActiveWeek();
 
     // Materialise first, read second: the open week needs its sessions to show up here.
-    await this.battleSessions.ensureWeekMaterialized(activeWeek);
+    await this.battleSessions.ensureWeekMaterialized(guildId, activeWeek);
 
-    const anchors = await this.battleSessions.listWeekAnchors();
+    const anchors = await this.battleSessions.listWeekAnchors(guildId);
 
     return anchors.map((anchor) =>
       verifyResponse(formationWeekSchema, {
@@ -109,7 +108,7 @@ export class TeamBuilderService {
 
   /**
    * Delete formations older than RETENTION_DAYS.
-   * Formations only — BattleSession and attendance belong to other modules.
+   * Formations only - BattleSession and attendance belong to other modules.
    * The repo has no scheduler, so `saveFormation` calls this; it stays public so a cron or an ops
    * command can call it later without going through the write path.
    * @param now - Current moment
@@ -127,17 +126,24 @@ export class TeamBuilderService {
 
   /**
    * Sessions of one week with their saved formations.
+   * @param guildId - The active Guild
    * @param weekStart - ISO marker of the week to view. Omitted = the open week; a mid-week marker resolves to that week's Monday
    * @returns Battle days ordered by time, each with its matches' formations and a locked flag
-   * @throws RangeError when `weekStart` is not a valid instant — the HTTP boundary blocks it in the DTO, so this only happens on in-process calls
+   * @throws RangeError when `weekStart` is not a valid instant - the HTTP boundary blocks it in the DTO, so this only happens on in-process calls
    */
-  async getFormations(weekStart?: string): Promise<SessionFormation[]> {
+  async getFormations(
+    guildId: GuildId,
+    weekStart?: string,
+  ): Promise<SessionFormation[]> {
     const now = this.clock.now();
     const target = parseWeekStart(weekStart, now);
 
-    await this.battleSessions.ensureWeekMaterialized(target);
+    await this.battleSessions.ensureWeekMaterialized(guildId, target);
 
-    const sessions = await this.battleSessions.readWeekSessions(target);
+    const sessions = await this.battleSessions.readWeekSessions(
+      guildId,
+      target,
+    );
     if (sessions.length === 0) return [];
 
     const ids = sessions.map((session) => session.id);
@@ -176,19 +182,26 @@ export class TeamBuilderService {
    *
    * No version and no week lookup: the caller already holds the day and only needs what was saved.
    *
+   * @param guildId - The Guild the day belongs to, whose team names are read; the caller has
+   *   already found the day in that Guild
    * @param sessionId - Id of the battle day
    * @returns The day's matches in match 1 → match 2 order, empty when nothing was laid out, and the
    *   team names (team number as a decimal string → name)
    */
-  async getSavedFormation(sessionId: string): Promise<SavedFormation> {
+  async getSavedFormation(
+    guildId: GuildId,
+    sessionId: string,
+  ): Promise<SavedFormation> {
     const matchesBySession = await this.loadMatchesBySession([sessionId]);
-    const { names } = await this.getTeamSettings();
+    const { names } = await this.getTeamSettings(guildId);
 
     return { matches: matchesBySession.get(sessionId) ?? [], teamNames: names };
   }
 
   /**
    * The team a member was placed in for one match, under the name it shows today.
+   * @param guildId - The Guild the day belongs to, whose team names are read; the caller has
+   *   already found the day in that Guild
    * @param sessionId - Id of the battle day
    * @param matchIndex - 1-based match number
    * @param characterId - The member
@@ -197,6 +210,7 @@ export class TeamBuilderService {
    * @throws Error when the member's slot id is outside the grid - a broken row, not "not placed"
    */
   async teamOf(
+    guildId: GuildId,
     sessionId: string,
     matchIndex: number,
     characterId: string,
@@ -216,7 +230,7 @@ export class TeamBuilderService {
     }
 
     const named = await this.prisma.teamName.findUnique({
-      where: { team: coordinates.team },
+      where: { guildId_team: { guildId, team: coordinates.team } },
     });
 
     return {
@@ -269,25 +283,27 @@ export class TeamBuilderService {
   }
 
   /**
-   * Overwrite the WHOLE day's formation. Idempotent — sending the same payload repeatedly gives the
+   * Overwrite the WHOLE day's formation. Idempotent - sending the same payload repeatedly gives the
    * same result. Delete-then-recreate rather than diffing slot by slot: ~120 rows at most, and it
    * makes "drop match 2" just a one-element array instead of a dedicated endpoint.
+   * @param guildId - The active Guild; a battle day of another Guild reads as missing
    * @param sessionId - Id of the battle day whose formation is saved
    * @param input - Each match's formation and notes, in match 1 → match 2 order, plus the version the
    *   save is based on
    * @returns The battle day with the formation just written
-   * @throws NotFoundException when no battle day carries that sessionId
+   * @throws NotFoundException when no battle day of the active Guild carries that sessionId
    * @throws PreconditionFailedException when the stored version is no longer `input.version`
    * @throws ConflictException when the battle day is past its battle time, or when a member is deleted
    *   mid-write and the foreign key breaks
    */
   async saveFormation(
+    guildId: GuildId,
     sessionId: string,
     input: SaveFormationInput,
   ): Promise<SessionFormation> {
     const { matches } = input;
     const now = this.clock.now();
-    const session = await this.battleSessions.findById(sessionId);
+    const session = await this.battleSessions.findById(guildId, sessionId);
     if (!session) {
       throw new NotFoundException('Không tìm thấy ngày đánh.');
     }
@@ -298,7 +314,7 @@ export class TeamBuilderService {
     }
 
     // The day decides how many matches are played; the payload only decides how many formations are
-    // laid out for them. One formation for a two-match day is normal — both matches use it. More
+    // laid out for them. One formation for a two-match day is normal - both matches use it. More
     // formations than matches is not.
     if (matches.length > session.matchCount) {
       throw new ConflictException(
@@ -308,8 +324,8 @@ export class TeamBuilderService {
 
     // Retention runs on the WRITE path, not the read path: data only grows when someone saves, and
     // `GET` must stay read-only. It runs BEFORE the transaction so a failing `deleteMany` cannot turn
-    // a successful save into a 500. The two sets are disjoint — purge filters weeks older than 56
-    // days, and here the session is certainly unplayed — so this order cannot delete what was just written.
+    // a successful save into a 500. The two sets are disjoint - purge filters weeks older than 56
+    // days, and here the session is certainly unplayed - so this order cannot delete what was just written.
     await this.purgeExpiredFormations(now);
 
     const savedMatches = await this.prisma
@@ -325,13 +341,15 @@ export class TeamBuilderService {
         if (count === 0) throw new PreconditionFailedException(FORMATION_STALE);
 
         // Filter BEFORE writing: a character just removed from the guild but still in the draft would
-        // break the whole insert on its foreign key. That slot's note is kept — a note describes the
+        // break the whole insert on its foreign key. That slot's note is kept - a note describes the
         // position, not the person.
+        // Only the active Guild's members count as known: a member of another Guild is dropped the
+        // same way as a deleted one, so the answer never tells the two apart.
         // Read through `tx`, not the outer client: it narrows the window between the filter and the
-        // insert to within one transaction. Under READ COMMITTED this is not an absolute guarantee —
-        // a DELETE committing at just the wrong moment still breaks the foreign key — but reading
+        // insert to within one transaction. Under READ COMMITTED this is not an absolute guarantee -
+        // a DELETE committing at just the wrong moment still breaks the foreign key - but reading
         // outside the transaction would widen that window to the whole request.
-        const knownIds = await this.characters.listIds(tx);
+        const knownIds = await this.characters.listIds(tx, guildId);
         const cleaned: MatchFormation[] = matches.map((match) => ({
           slots: Object.fromEntries(
             Object.entries(match.slots).filter(([, characterId]) =>
@@ -358,7 +376,7 @@ export class TeamBuilderService {
       .catch((error: unknown) => {
         // The filter above narrows the window but cannot close it: READ COMMITTED does not lock the
         // rows read, so a DELETE committing after `listIds` still breaks the insert's foreign key.
-        // Turn it into a readable message instead of a 500 — the right move is to reload and save again.
+        // Turn it into a readable message instead of a 500 - the right move is to reload and save again.
         if (isForeignKeyViolation(error)) {
           throw new ConflictException(
             'Có thành viên vừa bị xoá khỏi bang, vui lòng tải lại trang rồi lưu lại.',
@@ -384,7 +402,7 @@ export class TeamBuilderService {
   /**
    * Take a character out of every slot of one battle day's formations.
    * Called when the member answers "Không": a formation must never keep someone who has said they
-   * are not coming. A slot carrying a note keeps the note and only loses its occupant — a note
+   * are not coming. A slot carrying a note keeps the note and only loses its occupant - a note
    * describes the position, not the person, the same rule `saveFormation` follows when it filters
    * out deleted members.
    * A day already played is left alone: its formation is the record of what happened, and
@@ -442,26 +460,22 @@ export class TeamBuilderService {
   }
 
   /**
-   * The team names, colours and icons shown on the formation grid's column headers, with the version they
-   * are at. Global data: one bundle for the whole app, not one per week or per battle day.
+   * The active Guild's team names, colours and icons shown on the formation grid's column headers,
+   * with the version they are at. One bundle per Guild, not one per week or per battle day.
+   * @param guildId - The Guild whose settings are read
    * @returns Team number (as a decimal string) → name / colour / icon, teams still on their number,
    *   default colour or colour dot are absent
-   * @throws Error when the one TeamNameVersion row is missing - a broken database, never recreated
+   * @throws Error when the Guild's TeamNameVersion row is missing - a broken database, never recreated
    */
-  async getTeamSettings(): Promise<TeamSettingsState> {
+  async getTeamSettings(guildId: GuildId): Promise<TeamSettingsState> {
+    const inGuild = { where: { guildId }, orderBy: { team: 'asc' as const } };
     // Version first, sequentially - same reasoning as `getFormations`.
     const versionRow = await this.prisma.teamNameVersion.findUniqueOrThrow({
-      where: { id: TEAM_NAME_VERSION_ID },
+      where: { guildId },
     });
-    const nameRows = await this.prisma.teamName.findMany({
-      orderBy: { team: 'asc' },
-    });
-    const colorRows = await this.prisma.teamColorChoice.findMany({
-      orderBy: { team: 'asc' },
-    });
-    const iconRows = await this.prisma.teamIconChoice.findMany({
-      orderBy: { team: 'asc' },
-    });
+    const nameRows = await this.prisma.teamName.findMany(inGuild);
+    const colorRows = await this.prisma.teamColorChoice.findMany(inGuild);
+    const iconRows = await this.prisma.teamIconChoice.findMany(inGuild);
 
     return verifyResponse(teamSettingsStateSchema, {
       names: Object.fromEntries(
@@ -479,12 +493,15 @@ export class TeamBuilderService {
   }
 
   /**
-   * Only the team colours - what the tactics map needs to ring a "Đội N" token. Kept apart from
-   * `getTeamSettings` so a reader without the team builder Capability never receives the names.
+   * Only the active Guild's team colours - what the tactics map needs to ring a "Đội N" token. Kept
+   * apart from `getTeamSettings` so a reader without the team builder Capability never receives the
+   * names.
+   * @param guildId - The Guild whose colours are read
    * @returns Team number (as a decimal string) → colour; a team on its default colour is absent
    */
-  async getTeamColors(): Promise<TeamColors> {
+  async getTeamColors(guildId: GuildId): Promise<TeamColors> {
     const colorRows = await this.prisma.teamColorChoice.findMany({
+      where: { guildId },
       orderBy: { team: 'asc' },
     });
 
@@ -497,54 +514,59 @@ export class TeamBuilderService {
   }
 
   /**
-   * Overwrite the WHOLE team settings bundle. Delete-then-recreate for the same reason
-   * `saveFormation` does it: ten rows at most per table, and clearing a name, colour or icon back to its
-   * default becomes a missing key rather than a dedicated endpoint.
-   * Not guarded by a session lock — the settings are global configuration and belong to no battle
-   * day, so a played battle never freezes them.
+   * Overwrite the WHOLE team settings bundle of the active Guild. Delete-then-recreate for the same
+   * reason `saveFormation` does it: ten rows at most per table, and clearing a name, colour or icon
+   * back to its default becomes a missing key rather than a dedicated endpoint. The other Guild's
+   * rows and version are never touched.
+   * Not guarded by a session lock - the settings are configuration and belong to no battle day, so
+   * a played battle never freezes them.
+   * @param guildId - The Guild whose settings are saved
    * @param input - Team number (as a decimal string) → name / colour / icon, plus the version the save is
    *   based on
    * @returns The bundle just written, at its new version
-   * @throws PreconditionFailedException when the stored version is no longer `input.version`
+   * @throws PreconditionFailedException when the Guild's stored version is no longer `input.version`
    */
   async saveTeamSettings(
+    guildId: GuildId,
     input: SaveTeamSettingsInput,
   ): Promise<TeamSettingsState> {
     const nameRows = Object.entries(input.names).map(([team, name]) => ({
+      guildId,
       team: Number(team),
       name,
     }));
     const colorRows = Object.entries(input.colors).map(([team, color]) => ({
+      guildId,
       team: Number(team),
       color,
     }));
     const iconRows = Object.entries(input.icons).map(([team, icon]) => ({
+      guildId,
       team: Number(team),
       icon,
     }));
+    const inGuild = { where: { guildId } };
 
     await this.prisma.$transaction(async (tx) => {
       // Same single-statement check-and-bump as `saveFormation`: one bump covers all three tables.
       const { count } = await tx.teamNameVersion.updateMany({
-        where: { id: TEAM_NAME_VERSION_ID, version: input.version },
+        where: { guildId, version: input.version },
         data: { version: { increment: 1 } },
       });
       if (count === 0) {
         // Zero rows is either a stale version or a missing row; only the second is a broken database
         // that must surface as a 500 rather than send every admin to a conflict dialog.
-        await tx.teamNameVersion.findUniqueOrThrow({
-          where: { id: TEAM_NAME_VERSION_ID },
-        });
+        await tx.teamNameVersion.findUniqueOrThrow({ where: { guildId } });
         throw new PreconditionFailedException(TEAM_SETTINGS_STALE);
       }
 
-      await tx.teamName.deleteMany({});
+      await tx.teamName.deleteMany(inGuild);
       if (nameRows.length > 0) await tx.teamName.createMany({ data: nameRows });
-      await tx.teamColorChoice.deleteMany({});
+      await tx.teamColorChoice.deleteMany(inGuild);
       if (colorRows.length > 0) {
         await tx.teamColorChoice.createMany({ data: colorRows });
       }
-      await tx.teamIconChoice.deleteMany({});
+      await tx.teamIconChoice.deleteMany(inGuild);
       if (iconRows.length > 0) {
         await tx.teamIconChoice.createMany({ data: iconRows });
       }

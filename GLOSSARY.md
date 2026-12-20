@@ -3,18 +3,37 @@
 The guild's own vocabulary: what the admins and members of the guild call things, so code, specs and
 conversations name each concept the same way.
 
+## Federation
+
+**Federation** (UI: "Liên đoàn Mèo Mập"):
+The group of **Guilds** that share one Discord server and one app.
+_Avoid_: alliance, server, tenant
+
+**Guild** (UI: "Bang"), e.g. "Mèo Mập Giang Hồ", "Mèo Mập Lon Ton":
+One team of characters inside the **Federation**, with its own schedule, line-ups, tactics, events,
+Discord channels and Discord role, managed apart from every other Guild.
+_Avoid_: clan, team, Discord guild (Discord's word for the whole server)
+
 ## Access
 
 **Admin** (UI: "ADMIN"):
-A member with every power in the app, including deciding who is a Manager and what each Manager may do.
+A member with every power in the app over every **Guild** of the **Federation**, including deciding
+who is a Manager and what each Manager may do.
 _Avoid_: officer, quản trị, superuser
 
+**Guild Leader** (UI: "Đương Gia"):
+A member with every power over their own **Guild**, including deciding who in it is a Manager and
+what each Manager may do, and no power over any other Guild.
+_Avoid_: guild admin, admin bang, chief, owner
+
 **Manager** (UI: "Quản lý"):
-A member who holds the Grants an Admin gave them personally, and nothing beyond a Member otherwise.
+A member who holds the Grants an Admin or their **Guild Leader** gave them personally, over their own
+**Guild** only, and nothing beyond a Member otherwise.
 _Avoid_: moderator, officer, sub-admin
 
 **Member** (UI: "Bang chúng"):
-A guild character with no management power: they act only on their own attendance and leaves.
+A character of exactly one **Guild** with no management power: they act only on their own attendance
+and leaves.
 _Avoid_: user, player
 
 **Capability**:

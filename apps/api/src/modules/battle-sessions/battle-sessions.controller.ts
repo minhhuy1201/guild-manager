@@ -12,10 +12,11 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Capability } from '@guild/shared/enums';
-import type { BattleSession, Week } from '@guild/shared/schemas';
+import type { BattleSession, GuildId, Week } from '@guild/shared/schemas';
 
 import {
   CapabilityGuard,
+  CurrentGuild,
   JwtAuthGuard,
   WeekStartQueryDto,
   RequireCapability,
@@ -28,7 +29,8 @@ import {
 
 /**
  * The battle schedule — reading needs only a session, writing needs an admin, so the auth guard sits
- * at controller level and `CapabilityGuard` is attached to each write route.
+ * at controller level and `CapabilityGuard` is attached to each write route. Every route acts on the
+ * active Guild's schedule; a day of another Guild answers 404.
  */
 @ApiTags('battle-sessions')
 @ApiBearerAuth()
@@ -61,17 +63,22 @@ export class BattleSessionsController {
 
   /**
    * Sessions of one week.
+   * @param guildId - The active Guild
    * @param query - `weekStart`: ISO marker of the week; omitted = the open week
    * @returns Sessions ordered by battle time
    */
   @Get()
   @ApiOperation({ summary: 'Các trận đánh của một tuần' })
-  list(@Query() query: WeekStartQueryDto): Promise<BattleSession[]> {
-    return this.battleSessions.listByWeek(query.weekStart);
+  list(
+    @CurrentGuild() guildId: GuildId,
+    @Query() query: WeekStartQueryDto,
+  ): Promise<BattleSession[]> {
+    return this.battleSessions.listByWeek(guildId, query.weekStart);
   }
 
   /**
    * Add a scrim.
+   * @param guildId - The active Guild
    * @param body - Battle time, deadline and opponent guild name
    * @returns The created session
    */
@@ -79,12 +86,16 @@ export class BattleSessionsController {
   @UseGuards(CapabilityGuard)
   @RequireCapability(Capability.SCHEDULE)
   @ApiOperation({ summary: 'Thêm một trận scrim' })
-  create(@Body() body: CreateBattleSessionDto): Promise<BattleSession> {
-    return this.battleSessions.create(body);
+  create(
+    @CurrentGuild() guildId: GuildId,
+    @Body() body: CreateBattleSessionDto,
+  ): Promise<BattleSession> {
+    return this.battleSessions.create(guildId, body);
   }
 
   /**
    * Edit a session.
+   * @param guildId - The active Guild
    * @param id - Id of the session to edit
    * @param body - Fields to change
    * @returns The updated session
@@ -94,14 +105,16 @@ export class BattleSessionsController {
   @RequireCapability(Capability.SCHEDULE)
   @ApiOperation({ summary: 'Sửa một trận' })
   update(
+    @CurrentGuild() guildId: GuildId,
     @Param('id') id: string,
     @Body() body: UpdateBattleSessionDto,
   ): Promise<BattleSession> {
-    return this.battleSessions.update(id, body);
+    return this.battleSessions.update(guildId, id, body);
   }
 
   /**
    * Reopen a day whose attendance an announcement closed.
+   * @param guildId - The active Guild
    * @param id - Id of the session to reopen
    * @returns The session, attendance open again
    */
@@ -109,12 +122,16 @@ export class BattleSessionsController {
   @UseGuards(CapabilityGuard)
   @RequireCapability(Capability.SCHEDULE)
   @ApiOperation({ summary: 'Mở lại điểm danh của một ngày đã gửi đội hình' })
-  reopenAttendance(@Param('id') id: string): Promise<BattleSession> {
-    return this.battleSessions.reopenAttendance(id);
+  reopenAttendance(
+    @CurrentGuild() guildId: GuildId,
+    @Param('id') id: string,
+  ): Promise<BattleSession> {
+    return this.battleSessions.reopenAttendance(guildId, id);
   }
 
   /**
    * Delete a scrim along with all its attendance and formations.
+   * @param guildId - The active Guild
    * @param id - Id of the session to delete
    * @returns A promise resolving once it is deleted
    */
@@ -123,7 +140,10 @@ export class BattleSessionsController {
   @UseGuards(CapabilityGuard)
   @RequireCapability(Capability.SCHEDULE)
   @ApiOperation({ summary: 'Xoá một trận scrim' })
-  remove(@Param('id') id: string): Promise<void> {
-    return this.battleSessions.remove(id);
+  remove(
+    @CurrentGuild() guildId: GuildId,
+    @Param('id') id: string,
+  ): Promise<void> {
+    return this.battleSessions.remove(guildId, id);
   }
 }

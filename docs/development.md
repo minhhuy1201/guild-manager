@@ -73,17 +73,18 @@ the app dies immediately with a Vietnamese error message instead of half-running
 | `DISCORD_REDIRECT_URI` | ✅ | — | Must match a Redirect declared in the Developer Portal **character for character**; locally `http://localhost:3001/api/auth/discord/callback` |
 | `DISCORD_ADMIN_IDS` | | empty | Rescue Discord IDs, comma-separated. They always sign in as `ADMIN`, even with no matching `Character` — the only way in before anyone has been linked |
 | `DISCORD_PUBLIC_KEY` | ✅ | — | Application public key (Developer Portal → General Information), 64 hex characters. Verifies the Ed25519 signature on every interaction webhook — **the API refuses to boot without it** |
-| `DISCORD_GUILD_ROLE_ID` | ✅ | — | Discord ID of the guild role `/thong-bao` mentions (Developer Mode → Server Settings → Roles → right-click the role → Copy Role ID) — **the API refuses to boot without it** |
-| `DISCORD_BANG_CHIEN_CHANNEL_ID` | ✅ | — | Channel `#⚔️│bang-chiến`, linked by `/chao-mung` (Developer Mode → right-click the channel → Copy Channel ID) — **the API refuses to boot without it** |
-| `DISCORD_NGHICH_THUY_HAN_CHANNEL_ID` | ✅ | — | Channel `#🌊│nghich-thuy-han`, linked by `/chao-mung` — **the API refuses to boot without it** |
-| `DISCORD_KHAM_ACC_CHANNEL_ID` | ✅ | — | Channel `#khám-acc`, where a new member posts their gear — **the API refuses to boot without it** |
-| `DISCORD_BAO_BAN_CHANNEL_ID` | ✅ | — | Channel `#🤒│báo-bận`, linked from the formation announcement — **the API refuses to boot without it** |
+| `DISCORD_GUILD_ID` | ✅ | — | Id of the **test** Discord server (Developer Mode → right-click the server → Copy Server ID). The "Bang hội" settings tab lists this server's roles and channels, and `discord:register` registers the commands there — **the API refuses to boot without it** |
 | `DISCORD_BOT_TOKEN` | ✅ | — | Developer Portal → Bot → Reset Token, shown exactly once. Read by `pnpm --filter api discord:register` **and** by the running app, which posts the daily attendance reminder with it — **the API refuses to boot without it** |
 | `CRON_SECRET` | ✅ | — | Secret guarding `GET /api/cron/attendance-reminder`; Vercel Cron sends it as `Authorization: Bearer …`. At least 32 characters (`openssl rand -hex 32`). Cron never fires locally, so any value of the right length does — **the API refuses to boot without it** |
-| `DISCORD_GUILD_ID` | script only | — | Id of the guild's Discord server (Developer Mode → right-click the server → Copy Server ID). Read by `discord:register` only |
 | `DISCORD_ENV_FILE` | script only | `.env` | Which file `discord:register` reads. Local and production are two **different** Discord Applications, so production registers with `DISCORD_ENV_FILE=.env.production`. Exactly one file is loaded, never merged — a named file that is missing is an error, not a silent fall back to `.env` |
 
 `DIRECT_DATABASE_URL` is deliberately **absent** from `envSchema`: the runtime must never touch it.
+
+Each Guild's Discord role and its seven channels are **not** environment variables: an Admin picks
+them in `/thiet-lap`, tab "Bang hội", from the server named by `DISCORD_GUILD_ID` (or types
+`/cau-hinh-kenh` in a channel). Until a Guild's role is picked, it is "not linked to Discord" and the
+bot refuses to ping it, naming the Guild. A leftover `DISCORD_GUILD_ROLE_ID` or
+`DISCORD_*_CHANNEL_ID` line in an old `.env` is ignored.
 
 ### `.env` at the repo root
 
@@ -109,8 +110,6 @@ Developer tooling only, and entirely optional — no app reads it.
 |---|---|
 | `AUTH_SECRET` | Verifies the JWT signed by the API (HMAC-SHA256) — must equal the API's value |
 | `NEXT_PUBLIC_API_URL` | Backend base URL, defaults to `http://localhost:3001/api` |
-| `NEXT_PUBLIC_DISCORD_GUILD_ROLE_ID` | Same value as the API's `DISCORD_GUILD_ROLE_ID`. Only for the announcement text the team builder offers to copy when the bot could not post it (`config/discord.ts`). Optional locally: empty, the copy spells `@Bang` as a plain name |
-| `NEXT_PUBLIC_DISCORD_BAO_BAN_CHANNEL_ID` | Same value as the API's `DISCORD_BAO_BAN_CHANNEL_ID`, for the same copied text. Optional locally |
 | `API_INTERNAL_URL` | Server-side override of the URL above for the requests the web server makes itself, set by the Docker `dev` profile only: the browser calls the API on `localhost`, the web container calls it as `api`. A link the browser follows (the Discord login) always uses `NEXT_PUBLIC_API_URL` (`PUBLIC_API_URL` in `config/api.ts`). Leave it unset when running on the host |
 
 The web app **never** connects to the database. There are no Supabase variables on the web side.
@@ -139,20 +138,41 @@ cp seed-data-example.json seed-data.json   # then edit it for your own guild
 If you are working on this guild's instance, ask an admin for the current copy instead. Either way,
 without the file `db:seed` fails with a message telling you this.
 
-Format is an array of `{ id, name, guildClass }`:
+Format is an array of `{ id, name, guildClass, guildId }`:
 
 - `id` — primary key, any unique string. The example follows the same `slug-suffix` scheme the API
   generates for characters added through the UI (`characters.lib.ts`), which keeps ids looking
   consistent whichever way they were created.
-- `name` — display name, must be unique within the file.
+- `name` - display name, must be unique within one Guild in the file.
 - `guildClass` — one of the `GuildClass` enum values in `packages/shared/enums`.
+- `guildId` - the Guild row the member belongs to: `giang-ho` or `lon-ton`.
 
 The file is validated with Zod before anything is written, so a typo in `guildClass` is a clear
 error rather than a bad row in the database.
 
-`db:seed` matches on **name**, so re-running it keeps each existing character's id — and therefore
+`db:seed` matches on **name within the same Guild**, so re-running it keeps each existing character's id - and therefore
 their attendance records and formation slots. It only inserts and updates; it never deletes anyone
 dropped from the file. Remove those through the admin UI, where you can see what cascades.
+
+### Guild isolation tests
+
+`pnpm --filter api test:isolation` runs the suite in `apps/api/src/__integration__/` against a real
+PostgreSQL with two Guilds seeded: an actor of one Guild holding an id of the other must get 404. The
+mocked-Prisma specs cannot see whether a query really filters; this suite can.
+
+```bash
+pnpm --filter api db:up          # the local container, if it is not running
+pnpm --filter api test:isolation
+```
+
+The suite creates its own database, `guild_manager_test`, on the local server (default
+`postgresql://postgres:postgres@localhost:5432/guild_manager_test`), creates the `anon` and
+`authenticated` roles when missing, and applies every migration. Set `TEST_DATABASE_URL` to use
+another database. It never reads `DATABASE_URL` or `apps/api/.env`, and it refuses a name that does
+not end in `_test`, a non-local host, or a URL equal to `DATABASE_URL`, so the development and
+production databases are out of reach. Files in that folder ending in `.int-spec.ts` belong to the
+suite; plain `pnpm test` does not run them. CI runs the same command in the `Guild isolation test`
+job, with a Postgres service container.
 
 > **Container runtime:** the `db:*` scripts call `docker compose`. On a machine using Podman instead
 > of Docker, export `DOCKER_HOST=unix:///run/user/$UID/podman/podman.sock` (the Podman socket must be
@@ -256,6 +276,7 @@ reach the same database through the published port.
 | `format:check` | Prettier in check mode — what CI runs |
 | `typecheck` | `tsc --noEmit`, no build output |
 | `test` | Unit tests (Jest) |
+| `test:isolation` | Guild isolation suite on a real PostgreSQL, see section 4 |
 | `prisma:generate` | Regenerate the Prisma Client |
 | `prisma:migrate` | `migrate dev` — create a new migration from schema changes |
 | `prisma:status` | How many migrations the local database is behind |

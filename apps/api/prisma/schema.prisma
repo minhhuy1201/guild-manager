@@ -29,11 +29,37 @@ enum GuildClass {
   TO_VAN
 }
 
+/// What a Guild's Discord channel is for. Values must match the BotChannelPurpose enum in
+/// packages/shared/enums.
+enum BotChannelPurpose {
+  BANG_CHIEN
+  BAO_BAN
+  NGHICH_THUY_HAN
+  KHAM_ACC
+  GENERAL_NOTI
+  ADMIN_ALERT
+  POV
+}
+
 /// Guild role. Values must match the GuildRole enum in packages/shared/enums.
 enum GuildRole {
   ADMIN
+  GUILD_LEADER
   MANAGER
   MEMBER
+}
+
+/// Where an audit entry came from. Values must match the AuditSource enum in packages/shared/enums.
+enum AuditSource {
+  WEB
+  DISCORD
+  SIGN_IN
+}
+
+/// How the audited action ended. Values must match the AuditResult enum in packages/shared/enums.
+enum AuditResult {
+  SUCCESS
+  DENIED
 }
 
 /// One area of guild management an admin grants to a Manager. Values must match the Capability enum
@@ -59,6 +85,33 @@ enum GrantableCommand {
   KHAO_SAT_LUU_PHAI
 }
 
+/// One Guild of the Federation. A row rather than an enum: per-Guild configuration hangs off it, and
+/// an enum would be a second list to keep in step with the table. The rows (`giang-ho`, `lon-ton`)
+/// are inserted by migration; no code creates or deletes one.
+model Guild {
+  /// Fixed slug, also what the web sends in the active-Guild header.
+  id            String  @id
+  /// Display name ("Mèo Mập Giang Hồ").
+  name          String
+  /// Discord role that marks a member of this Guild. Null = the Guild is not linked to Discord yet,
+  /// an explicit state (docs/specs/federation.md), not a missing value. Unique: a member holding the
+  /// role must point at one Guild.
+  discordRoleId String? @unique
+
+  characters       Character[]
+  battleSessions   BattleSession[]
+  teamNames        TeamName[]
+  teamColorChoices TeamColorChoice[]
+  teamIconChoices  TeamIconChoice[]
+  teamNameVersion  TeamNameVersion?
+  tactics          Tactic[]
+  tacticPresets    TacticTokenPreset[]
+  insigniaNames    TacticInsigniaName[]
+  catRaceEvents    CatRaceEvent[]
+  classSurveys     ClassSurvey[]
+  botChannels      BotChannel[]
+}
+
 /// A character in the guild.
 model Character {
   /// Generated primary key: name slug plus a random suffix ("meo-beo-k7ma3x").
@@ -66,6 +119,10 @@ model Character {
   /// Display name of the character.
   name            String
   guildClass      GuildClass
+  /// The one Guild this member belongs to. Rows from before the Federation were backfilled to
+  /// `giang-ho`. Restrict: a Guild is never deleted while it has members.
+  guildId         String
+  guild           Guild              @relation(fields: [guildId], references: [id], onDelete: Restrict)
   /// Discord ID (snowflake) entered by an admin. Null = this member cannot sign in yet.
   /// Nullable + @unique: Postgres allows many NULLs, so "many unassigned" is valid while
   /// "two people on one ID" is not.
@@ -99,13 +156,44 @@ model Character {
   povs Pov[]
 
   @@index([guildClass])
+  @@index([guildId])
+}
+
+/// A first sign-in waiting for the "Hoàn tất hồ sơ" step: the Guild role and the Discord profile were
+/// read at the callback, and the player still has to confirm the in-game name and class before a
+/// Character row exists. Lives 15 minutes and is single-use; expired rows are swept on the next
+/// registration. Same kind of row as AuthExchange: no foreign keys, nothing else points at it.
+model PendingRegistration {
+  /// 32 random base64url bytes: the value handed to the web app through the URL.
+  id              String      @id
+  discordId       String
+  /// The Guild the Guild role put the player in. Plain text like `discordId`: the Guild row is never
+  /// deleted, and a stale id would only fail the Character insert.
+  guildId         String
+  /// Discord profile read at the callback, stored on the member row once it is created.
+  discordUsername String
+  discordAvatar   String?
+  /// Prefill of the "Tên ingame" field: the server nickname, else the Discord name.
+  suggestedName   String
+  /// Prefill of the class picker: set when the player holds exactly one class role.
+  suggestedClass  GuildClass?
+  expiresAt       DateTime
+  usedAt          DateTime?
+  createdAt       DateTime    @default(now())
+
+  @@index([expiresAt])
+  @@index([discordId])
 }
 
 /// A battle in the week. Guild War is system-generated, scrims are entered by admins.
 model BattleSession {
-  /// Guild War uses the deterministic id `gw-<weekStart YYYY-MM-DD>` for an idempotent upsert;
-  /// admin-created scrims use the default cuid().
+  /// Guild War uses the deterministic id `gw-<guildId>-<weekStart YYYY-MM-DD>` for an idempotent
+  /// upsert; admin-created scrims use the default cuid().
   id                 String    @id @default(cuid())
+  /// The Guild whose schedule this day belongs to. Rows from before the Federation were backfilled
+  /// to `giang-ho`. Attendance, formations and POVs follow the day: they have no Guild column.
+  guildId            String
+  guild              Guild     @relation(fields: [guildId], references: [id], onDelete: Restrict)
   /// When the battle takes place.
   dateTime           DateTime
   /// Attendance deadline. Scrim: set by an admin, at most 11:00 Vietnam time on the battle day and
@@ -142,7 +230,7 @@ model BattleSession {
   /// Members' recordings of this day's matches; deleting the day deletes them and their views.
   povs              Pov[]
 
-  @@index([weekStart])
+  @@index([guildId, weekStart])
 }
 
 /// One character's attendance for one battle session.
@@ -219,25 +307,35 @@ model FormationSlot {
   @@index([characterId])
 }
 
-/// Display name of one team column in the war formation. Global configuration: the same names
-/// apply to every week, every battle day and every match — unlike FormationSlot, which is per
-/// match. A team still showing its plain number has NO row.
+/// Display name of one team column in the war formation. Configuration of one Guild: the same
+/// names apply to every week, every battle day and every match of that Guild — unlike
+/// FormationSlot, which is per match. A team still showing its plain number has NO row.
 model TeamName {
+  /// The Guild whose formation grid shows this name. Restrict: a Guild is never deleted.
+  guildId   String
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
   /// Team number, 1..`TEAM_COUNT` from `@guild/shared/lib`, the same number `FormationSlot.slotId`
   /// carries between "team-" and "-pos-". The column itself is not constrained.
-  team      Int      @id
+  team      Int
   name      String
   updatedAt DateTime @updatedAt
+
+  @@id([guildId, team])
 }
 
-/// Colour a team is shown in, picked by a Manager. Global configuration like TeamName. A team on its
-/// default colour (the group by team number, owned by the web app) has NO row, so `color` is never
-/// null and a team with a colour but no name is representable.
+/// Colour a team is shown in, picked by a Manager. Configuration of one Guild like TeamName. A team
+/// on its default colour (the group by team number, owned by the web app) has NO row, so `color` is
+/// never null and a team with a colour but no name is representable.
 model TeamColorChoice {
+  /// Same meaning as `TeamName.guildId`.
+  guildId   String
+  guild     Guild     @relation(fields: [guildId], references: [id], onDelete: Restrict)
   /// Team number, same meaning as `TeamName.team`. The column itself is not constrained.
-  team      Int       @id
+  team      Int
   color     TeamColor
   updatedAt DateTime  @updatedAt
+
+  @@id([guildId, team])
 }
 
 /// Colours a team can be shown in. Keep in step with `TeamColor` in `@guild/shared/enums`
@@ -253,13 +351,18 @@ enum TeamColor {
   SKY
 }
 
-/// Icon a team shows in place of its colour dot, picked by a Manager. Global configuration like
+/// Icon a team shows in place of its colour dot, picked by a Manager. Configuration of one Guild like
 /// TeamName. A team with no icon has NO row, so `icon` is never null.
 model TeamIconChoice {
+  /// Same meaning as `TeamName.guildId`.
+  guildId   String
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
   /// Team number, same meaning as `TeamName.team`. The column itself is not constrained.
-  team      Int      @id
+  team      Int
   icon      TeamIcon
   updatedAt DateTime @updatedAt
+
+  @@id([guildId, team])
 }
 
 /// Icons a team can show. Keep in step with `TeamIcon` in `@guild/shared/enums`
@@ -276,37 +379,53 @@ enum TeamIcon {
   BOT_LANE
 }
 
-/// Optimistic lock of the global team settings: the names (TeamName), the colours
-/// (TeamColorChoice) and the icons (TeamIconChoice) are read, saved and versioned together (spec
-/// f14). Exactly one row, id = 1, inserted by the migration. A missing row is a broken database and
-/// fails loudly - it is never recreated.
+/// Optimistic lock of one Guild's team settings: its names (TeamName), colours (TeamColorChoice)
+/// and icons (TeamIconChoice) are read, saved and versioned together (spec f14). Exactly one row
+/// per Guild, inserted by the migration. A missing row is a broken database and fails loudly - it
+/// is never recreated.
 /// Not a column on TeamName: an empty map has no row to carry it. The table keeps its old name
 /// because renaming it would force a hand-written migration.
 model TeamNameVersion {
-  id      Int @id @default(1)
-  version Int @default(0)
+  /// The Guild whose team settings this row versions. Restrict: a Guild is never deleted.
+  guildId String @id
+  guild   Guild  @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  version Int    @default(0)
 }
 
-/// A Discord channel the bot posts to, keyed by what it posts there.
+/// A Discord channel one Guild's bot messages go to, keyed `(guildId, purpose)`.
 ///
-/// Global configuration like TeamName, hanging off nothing: it is not a property of a week, a
-/// member or a session. It holds up to three rows: `ADMIN_ALERT` for the cron's failure alerts and
-/// the members an attendance reminder could not reach, `GENERAL_NOTI` for general announcements
-/// such as cat race results, and `POV` for the new POV submissions posted by the bot.
-///
-/// `purpose` is a String and NOT a Prisma enum on purpose: every enum in this schema has to stay in
-/// step with `packages/shared/enums`, and this value never crosses the network to the web app — so
-/// making it carry that obligation buys nothing.
+/// Configuration of one Guild like TeamName. A purpose with no row is not configured yet: an Admin
+/// picks it in the "Bang hội" settings tab, or types `/cau-hinh-kenh` in the channel. Rows from
+/// before the Federation belong to `giang-ho`. Read and written only through `GuildsService`.
 model BotChannel {
-  purpose   String   @id
-  /// Discord channel id (a snowflake), written by /cau-hinh-kenh.
+  /// The Guild whose messages go to this channel. Restrict: a Guild is never deleted.
+  guildId   String
+  guild     Guild             @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  purpose   BotChannelPurpose
+  /// Discord channel id (a snowflake).
   channelId String
-  updatedAt DateTime @updatedAt
+  updatedAt DateTime          @updatedAt
+
+  @@id([guildId, purpose])
 }
 
-/// A guild war tactic drawing. Standalone: not tied to a week, not tied to a BattleSession.
+/// The Discord role that marks one class, for the whole Federation: a sign-in maps a member's class
+/// role to their class. A class with no row has no role picked. One role marks one class only.
+/// Read and written only through `GuildsService`.
+model ClassRole {
+  guildClass    GuildClass @id
+  /// Discord role id (a snowflake).
+  discordRoleId String     @unique
+  updatedAt     DateTime   @updatedAt
+}
+
+/// A guild war tactic drawing of one Guild. Not tied to a week, not tied to a BattleSession.
 model Tactic {
   id          String   @id @default(cuid())
+  /// The Guild whose board shows this tactic. Rows from before the Federation belong to
+  /// `giang-ho`. Restrict: a Guild is never deleted.
+  guildId     String
+  guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
   /// Display name, set by an admin.
   name        String
   description String?  @db.VarChar(500)
@@ -318,14 +437,17 @@ model Tactic {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  @@index([updatedAt])
+  @@index([guildId, updatedAt])
 }
 
-/// A named token shared by every tactic. Global configuration like TeamName: it belongs to no
-/// single tactic, so it carries no relation.
+/// A named token shared by every tactic of one Guild. Configuration of that Guild like TeamName: it
+/// belongs to no single tactic, so it carries no relation to one.
 /// A token placed on the map does NOT point here - it captures label and icon (decision 3).
 model TacticTokenPreset {
   id        String   @id @default(cuid())
+  /// Same meaning as `Tactic.guildId`; a label is unique within its Guild only.
+  guildId   String
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
   label     String   @db.VarChar(40)
   /// A key of TACTIC_TOKEN_ICONS (@guild/shared/enums), not a free-form icon name.
   icon      String
@@ -333,18 +455,23 @@ model TacticTokenPreset {
   sortOrder Int
   createdAt DateTime @default(now())
 
-  @@unique([label])
+  @@unique([guildId, label])
 }
 
-/// A guild-wide custom name for one tactic Insignia. Global configuration like TacticTokenPreset: no
-/// relation. No row means the Insignia keeps its default name. A token placed on the map does NOT
+/// One Guild's custom name for one tactic Insignia, configuration of that Guild like
+/// TacticTokenPreset. No row means the Insignia keeps its default name. A token placed on the map does NOT
 /// point here - it captures label and icon (decision 3).
 model TacticInsigniaName {
+  /// Same meaning as `Tactic.guildId`.
+  guildId   String
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
   /// A key of TACTIC_INSIGNIA_KEYS (@guild/shared/enums), not a Prisma enum: a key dropped from the
   /// list leaves a row the service skips and logs.
-  key       String   @id
+  key       String
   label     String   @db.VarChar(40)
   updatedAt DateTime @updatedAt
+
+  @@id([guildId, key])
 }
 
 /// A stretch of days a member will be away. Read-time only: it never writes AttendanceRecord rows -
@@ -396,9 +523,13 @@ enum ClassChangeConfidence {
 }
 
 /// One Class survey: a named round with a deadline. Open while now < closesAt; at most one is open at a time
-/// (enforced by the service). See docs/specs/2026-10-31-class-change-survey.md.
+/// per Guild (enforced by the service under a per-Guild advisory lock). See docs/specs/2026-10-31-class-change-survey.md.
 model ClassSurvey {
   id          String   @id @default(cuid())
+  /// The Guild that runs this survey; each Guild has at most one open. Rows from before the
+  /// Federation belong to `giang-ho`. Restrict: a Guild is never deleted.
+  guildId     String
+  guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Restrict)
   title       String
   closesAt    DateTime
   /// Written from Clock, not by the DB.
@@ -408,7 +539,7 @@ model ClassSurvey {
 
   answers ClassSurveyAnswer[]
 
-  @@index([closesAt])
+  @@index([guildId, closesAt])
 }
 
 /// A member's answer to a Class survey. KEEP = targetClass and confidence both null; CHANGE = both set
@@ -446,6 +577,10 @@ enum PrizeTier {
 /// One batch of cat race draws ("đợt quay"): several prizes, drawn round by round.
 model CatRaceEvent {
   id              String      @id @default(cuid())
+  /// The Guild that runs this event. Rows from before the Federation belong to `giang-ho`.
+  /// Restrict: a Guild is never deleted.
+  guildId         String
+  guild           Guild       @relation(fields: [guildId], references: [id], onDelete: Restrict)
   name            String      @db.VarChar(80)
   mode            CatRaceMode
   /// Plain id, not a relation: the actor may be a rescue admin with no character, and history must outlive deletions.
@@ -456,11 +591,11 @@ model CatRaceEvent {
   endedAt         DateTime?
   /// Set only after Discord accepted the summary post.
   discordPostedAt DateTime?
-  /// Set from Clock while the event is a Featured race; null = not featured.
-  featuredAt      DateTime?
 
   participants CatRaceParticipant[]
   prizes       CatRacePrize[]
+
+  @@index([guildId, createdAt])
 }
 
 /// A character taking part in an event, with their ticket count for the whole event.
@@ -578,4 +713,35 @@ model PovView {
   pov Pov @relation(fields: [povId], references: [id], onDelete: Cascade)
 
   @@index([povId])
+}
+
+/// One line of the "Nhật ký": a write by an Admin, Guild Leader or Manager, a refusal for lack of
+/// permission, or a Guild move at sign-in. `AuditService` is its only writer.
+model AuditEntry {
+  id             String      @id @default(cuid())
+  /// Written from Clock, not by the DB.
+  at             DateTime
+  /// Plain values with no relation, like `Pov.submitterName`: the entry outlives the doer leaving.
+  actorDiscordId String
+  actorName      String
+  /// The role held at that moment, not today's.
+  actorRole      GuildRole
+  actorMemberId  String?
+  /// Plain id with no relation so the entry outlives a change to the Guild table; null for an action
+  /// on the whole Federation.
+  guildId        String?
+  source         AuditSource
+  /// Method and route, or the command or button name.
+  action         String
+  targetId       String?
+  /// What was sent, secrets removed and long values cut by `redactPayload`.
+  payload        Json?
+  /// The member fields before and after a member change.
+  before         Json?
+  after          Json?
+  result         AuditResult
+
+  @@index([guildId, at])
+  /// The retention sweep and the Admin's all-Guild list read by time alone.
+  @@index([at])
 }

@@ -28,6 +28,9 @@ vi.mock("@/features/auth/core", async (importOriginal) => ({
   refreshRequest,
 }));
 
+/** The Guild of the signed-in Admin below. */
+const GIANG_HO = { id: "giang-ho", name: "Mèo Mập Giang Hồ", isLinked: true };
+
 /** The token pair the API returns on a successful refresh. */
 const RENEWED: AuthTokens = {
   accessToken: "access-moi",
@@ -44,6 +47,9 @@ const RENEWED: AuthTokens = {
       name: "Mèo Béo",
       guildClass: GuildClass.THIET_Y,
     },
+    homeGuild: GIANG_HO,
+    activeGuild: GIANG_HO,
+    guilds: [GIANG_HO],
   },
 };
 

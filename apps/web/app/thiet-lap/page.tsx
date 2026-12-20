@@ -9,7 +9,7 @@ import { getActor } from "@/features/auth/server";
 import { SettingsTabs } from "@/features/settings";
 
 export const metadata: Metadata = {
-  title: "Thiết lập - Mèo Mập Giang Hồ",
+  title: "Thiết lập - Liên đoàn Mèo Mập",
   description: "Thiết lập lịch đánh và quản lý thành viên (cần được cấp quyền)",
 };
 

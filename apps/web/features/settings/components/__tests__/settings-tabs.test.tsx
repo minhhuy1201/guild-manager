@@ -40,6 +40,9 @@ vi.mock("@/features/members", () => ({
 vi.mock("@/features/attendance", () => ({
   LeavePanel: () => <div data-testid="leave-panel" />,
 }));
+vi.mock("@/features/guilds", () => ({
+  GuildDiscordPanel: () => <div data-testid="guild-discord-panel" />,
+}));
 vi.mock("../settings-screen", () => ({
   SettingsScreen: () => <div data-testid="settings-screen" />,
 }));
@@ -85,6 +88,15 @@ describe("SettingsTabs - tab nằm trên URL", () => {
 
     expect(tab(/Nghỉ phép/).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByTestId("leave-panel")).toBeTruthy();
+  });
+
+  it("?tab=guild mở tab Bang hội cho Admin", () => {
+    params = new URLSearchParams("tab=guild");
+
+    render(<SettingsTabs actor={ADMIN} />);
+
+    expect(tab(/Bang hội/).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("guild-discord-panel")).toBeTruthy();
   });
 
   it("giá trị lạ thì mở tab lịch đánh", () => {
@@ -145,7 +157,12 @@ describe("SettingsTabs - vừa màn điện thoại", () => {
 // icon over the text and let the three triggers share the row equally. They are prefixed with
 // `max-sm:` on purpose: unprefixed, `min-w-0` squeezes the longest full name on desktop.
 describe("SettingsTabs - ba tab chia đều một hàng trên điện thoại", () => {
-  it.each(["Thiết lập lịch đánh", "Quản lý thành viên", "Nghỉ phép của thành viên"])(
+  it.each([
+    "Thiết lập lịch đánh",
+    "Quản lý thành viên",
+    "Nghỉ phép của thành viên",
+    "Bang hội",
+  ])(
     "tab %s: icon xếp trên chữ, rộng bằng các tab còn lại",
     (fullLabel) => {
       render(<SettingsTabs actor={ADMIN} />);

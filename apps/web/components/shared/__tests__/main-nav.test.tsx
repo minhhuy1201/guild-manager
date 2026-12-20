@@ -43,21 +43,26 @@ beforeEach(() => {
   nav.pathname = ROUTES.attendance;
 });
 
-// From sm to lg (landscape phones, tablets) four full labels squeeze the guild name out of the
-// header, so the nav uses short labels there. A screen reader still reads the full name.
-describe("MainNav - nhãn ngắn dưới lg", () => {
-  it("mục có nhãn ngắn: tên truy cập là nhãn đầy đủ, dưới lg hiện chữ ngắn", () => {
+describe("MainNav - các mục", () => {
+  it("Member thấy ba link và không có menu Quản lý", () => {
     render(<MainNav actor={MEMBER} />);
 
-    const link = screen.getByRole("link", { name: "Lịch sử điểm danh" });
-
-    expect(within(link).getByText("Lịch sử").className).toContain("lg:hidden");
-    expect(within(link).getByText("Lịch sử điểm danh").className).toContain(
-      "max-lg:hidden"
-    );
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Điểm danh",
+      "Chiến thuật",
+      "POV",
+    ]);
+    expect(screen.queryByRole("button", { name: /Quản lý/ })).toBeNull();
   });
 
-  it("mục có nhãn ngắn trùng nhãn đầy đủ thì chỉ hiện chữ một lần", () => {
+  it("Admin có thêm menu Quản lý, các trang quản lý không phải link ngoài menu", () => {
+    render(<MainNav actor={ADMIN} />);
+
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: /Quản lý/ })).toBeTruthy();
+  });
+
+  it("mỗi mục chỉ hiện chữ một lần", () => {
     render(<MainNav actor={MEMBER} />);
 
     const link = screen.getByRole("link", { name: "Điểm danh" });
@@ -67,7 +72,8 @@ describe("MainNav - nhãn ngắn dưới lg", () => {
 });
 
 describe("MainNav - mục active và indicator", () => {
-  it("chỉ mục khớp route hiện tại mang aria-current", () => {
+  // "Lịch sử" is a tab of the attendance page, so the attendance link stays current there.
+  it("chỉ mục khớp route hiện tại mang aria-current, Lịch sử tính là Điểm danh", () => {
     nav.pathname = ROUTES.attendanceHistory;
     render(<MainNav actor={MEMBER} />);
 
@@ -76,19 +82,17 @@ describe("MainNav - mục active và indicator", () => {
       .filter((link) => link.getAttribute("aria-current") === "page");
 
     expect(current).toHaveLength(1);
-    expect(current[0].getAttribute("href")).toBe(ROUTES.attendanceHistory);
+    expect(current[0].getAttribute("href")).toBe(ROUTES.attendance);
   });
 
   it("một indicator chung trỏ tới mục active", () => {
-    nav.pathname = ROUTES.attendanceHistory;
+    nav.pathname = ROUTES.pov;
     const { container } = render(<MainNav actor={MEMBER} />);
 
     const indicators = container.querySelectorAll('[data-slot="nav-indicator"]');
 
     expect(indicators).toHaveLength(1);
-    expect(indicators[0].getAttribute("data-active-href")).toBe(
-      ROUTES.attendanceHistory
-    );
+    expect(indicators[0].getAttribute("data-active-href")).toBe(ROUTES.pov);
   });
 
   it("route không thuộc nav thì không có mục active và indicator ẩn", () => {

@@ -1,70 +1,45 @@
 import {
-  CalendarCheck,
   ClipboardCheck,
+  Flag,
+  LogIn,
   MessageCircle,
   Swords,
-  Trophy,
   Users,
   type LucideIcon,
 } from "lucide-react";
 
 /**
- * Everything the landing page says about the guild, as constants rather than data from the API.
+ * Everything the landing page says about the federation, as constants rather than data from the API.
  *
- * Four names and one sentence about the season's goal change a few times a year; an endpoint, a
- * table, a shared schema and an admin screen to avoid editing this file once a quarter is the wrong
- * price. Revisit it the day the guild wants to edit the page without a deploy.
+ * A handful of sentences and two guild names change a few times a year; an endpoint, a table, a
+ * shared schema and an admin screen to avoid editing this file once a quarter is the wrong price.
+ * Revisit it the day the owner wants to edit the page without a deploy.
+ *
+ * Copy follows the federation's founding announcement and is a draft until the owner approves it
+ * (ticket 15). It states only what the announcement states: no member counts or statistics.
  */
 
-/** One person in the guild's leadership, as the landing page introduces them. */
-export interface GuildLeader {
-  /** In-game name, the only identity the page publishes */
+/** One of the federation's two guilds, as the landing page introduces it. */
+export interface FederationGuild {
+  /** The guild's name as it appears in the app */
   name: string;
-  /** What the guild calls their post */
-  role: string;
-  /** One line saying what this person actually looks after; the guild master goes by name alone */
-  duty?: string;
-  /**
-   * Where their picture goes. The file may not exist yet: the avatar falls back to `initials` until
-   * someone drops a PNG at this exact path.
-   */
-  avatarSrc: string;
-  /** Letters drawn in place of a missing picture */
-  initials: string;
+  /** One or two short sentences */
+  body: string;
 }
 
-/** The guild's leadership, in the order the page introduces them - the guild master opens. */
-export const GUILD_LEADERS: readonly GuildLeader[] = [
+/** The federation's guilds, in the order the page lists them. */
+export const FEDERATION_GUILDS: readonly FederationGuild[] = [
   {
-    name: "LightAries",
-    role: "Bang chủ",
-    avatarSrc: "/img/members/lightaries.png",
-    initials: "LA",
+    name: "Mèo Mập Giang Hồ",
+    body: "Giang Hồ là anh. Mỗi bang có bản sắc riêng, nhưng ra chiến trường cùng mang một cái tên: Mèo Mập.",
   },
   {
-    name: "Leonie",
-    role: "Leader",
-    duty: "Lead bang chiến, cầm quân, đội hình chiến đấu.",
-    avatarSrc: "/img/members/leonie.png",
-    initials: "LE",
-  },
-  {
-    name: "huy",
-    role: "Quản lý",
-    duty: "Giữ lịch đánh, số liệu điểm danh hằng tuần và quản lý hệ thống.",
-    avatarSrc: "/img/members/huy.png",
-    initials: "HU",
-  },
-  {
-    name: "spygutie",
-    role: "Quản lý",
-    duty: "Lo nhân sự, nhận người mới và giữ kỷ luật trong bang.",
-    avatarSrc: "/img/members/spygutie.png",
-    initials: "SP",
+    name: "Mèo Mập Lon Ton",
+    body: "Lon Ton là em. Cùng định hướng Hard PvP | Quần Chiến | Bang Chiến, và tất cả đều là anh em một nhà.",
   },
 ];
 
-/** One of the three things the guild wants a visitor to know before anything else. */
+/** One of the three things the federation wants a visitor to know before anything else. */
 export interface GuildPillar {
   /** Short heading */
   title: string;
@@ -74,50 +49,50 @@ export interface GuildPillar {
   icon: LucideIcon;
 }
 
-/** The guild's three pillars, in the order the bento reads them: big cell first. */
+/** The three pillars, in the order the bento reads them: big cell first. */
 export const GUILD_PILLARS: readonly GuildPillar[] = [
   {
-    title: "Bang hard PVP",
-    body: "Mèo Mập Giang Hồ đánh là đánh thật. Bang đi đủ mặt các trận lớn trong tuần, tập đội hình và mổ lại trận thua chứ không lên chỉ để điểm mặt.",
+    title: "Hard PvP, Quần Chiến, Bang Chiến",
+    body: "Một lực lượng chiến đấu có tổ chức, đề cao tinh thần đồng đội, khả năng phối hợp và bản lĩnh trong từng trận. Bang Chiến là trọng tâm; Hard PvP là quần chiến, giao tranh quy mô lớn và rèn kỹ năng thực chiến.",
     icon: Swords,
   },
   {
-    title: "Mục tiêu bảng A",
-    body: "Cả mùa này bang nhắm một chỗ trong bảng A, và mọi thứ còn lại xếp sau mục tiêu đó.",
-    icon: Trophy,
+    title: "Trụ vững ở Bảng A",
+    body: "Cạnh tranh thứ hạng, giữ vững thực lực tại Bảng A. Phát triển đội hình PvP và chiến thuật quần chiến.",
+    icon: Flag,
   },
   {
-    title: "Điểm danh là kỷ luật",
-    body: "Ai đi, ai nghỉ đều phải báo trước hạn. Ban chỉ huy cần con số thật để xếp được đội hình thật.",
-    icon: ClipboardCheck,
+    title: "Scrim, Tập Kích, kết nối",
+    body: "Tập luyện, thử đội hình và chiến thuật. Kết nối nhân sự, chia sẻ kinh nghiệm, cạnh tranh lành mạnh.",
+    icon: Users,
   },
 ];
 
-/** One step of what joining the guild looks like from the outside. */
+/** One step of what joining the federation looks like from the outside. */
 export interface JoinStep {
   /** A verb, not a stage number */
   title: string;
-  /** One line */
+  /** One or two short sentences */
   body: string;
-  /** Mark shown in the step's seal */
+  /** Mark shown beside the step's title */
   icon: LucideIcon;
 }
 
 /** How someone goes from reading this page to standing in a formation. */
 export const JOIN_STEPS: readonly JoinStep[] = [
   {
-    title: "Nhắn cho ban chỉ huy",
-    body: "Tìm một trong bốn người ở trên trong game hoặc trên Discord của bang để nói chuyện trước.",
+    title: "Vào server Discord",
+    body: "Vào server Liên đoàn Mèo Mập, rồi nhờ ADMIN hoặc Đương Gia cấp role của bang bạn chọn. Chỉ một role bang.",
     icon: MessageCircle,
   },
   {
-    title: "Điểm danh trong tuần",
-    body: "Vào trang điểm danh bằng tài khoản Discord, chọn Có hoặc Không cho từng trận trước hạn.",
-    icon: CalendarCheck,
+    title: "Đăng nhập bằng Discord",
+    body: "Lần đầu bạn xác nhận tên ingame và phái. App tự xếp bạn vào đúng bang theo role.",
+    icon: LogIn,
   },
   {
-    title: "Nhận vị trí trong đội hình",
-    body: "Quản lý xếp team theo đúng những người đã báo đi, rồi đội hình được thông báo lại trên Discord.",
-    icon: Users,
+    title: "Điểm danh mỗi tuần",
+    body: "Chọn Có hoặc Không cho từng trận trước hạn. Đội hình xếp theo những người đã báo đi.",
+    icon: ClipboardCheck,
   },
 ];

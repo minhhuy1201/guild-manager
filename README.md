@@ -64,16 +64,15 @@ anywhere. Create an application at <https://discord.com/developers/applications>
 `http://localhost:3001/api/auth/discord/callback` under OAuth2 → Redirects, then fill
 `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_REDIRECT_URI` in `apps/api/.env`.
 
-Eight more variables belong to the bot rather than to sign-in, and the API still **refuses to boot**
+Four more variables belong to the bot rather than to sign-in, and the API still **refuses to boot**
 without any of them — since it is also the web app's backend, a missing value takes the whole site
 down:
 
 - `DISCORD_PUBLIC_KEY` (General Information → Public Key) — verifies the interaction signature
 - `DISCORD_BOT_TOKEN` (Bot → Reset Token) — the bot's outgoing calls
-- `DISCORD_GUILD_ROLE_ID` — the role `/thong-bao` mentions
-- `DISCORD_BANG_CHIEN_CHANNEL_ID`, `DISCORD_NGHICH_THUY_HAN_CHANNEL_ID`,
-  `DISCORD_KHAM_ACC_CHANNEL_ID` — the channels `/chao-mung` points a new member at
-- `DISCORD_BAO_BAN_CHANNEL_ID` — the channel the roster announcement links to
+- `DISCORD_GUILD_ID` (Developer Mode → right-click the server → Copy Server ID) — the Discord
+  server whose roles and channels the "Bang hội" settings tab lists; each Guild's role and seven
+  channels are picked there, not in the environment
 - `CRON_SECRET` (any 32+ characters locally — cron never fires outside production)
 
 A login resolves against `Character.discordId`, a column an admin fills in by hand, so a fresh

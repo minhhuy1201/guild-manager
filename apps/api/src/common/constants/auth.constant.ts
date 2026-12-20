@@ -7,6 +7,7 @@ import type {
   GrantableCommand,
   GuildRole,
 } from '@guild/shared/enums';
+import type { GuildId } from '@guild/shared/schemas';
 
 /**
  * Guild role. The real definition is in `@guild/shared/enums` because the value crosses the network
@@ -49,4 +50,16 @@ export interface RequestActor extends JwtPayload {
   capabilities: Capability[];
   /** Admin Discord commands granted to this Manager; empty for every other role */
   grantedCommands: GrantableCommand[];
+}
+
+/**
+ * The caller as `JwtAuthGuard` leaves them on an HTTP request: a `RequestActor` plus the Guild they
+ * belong to and the Guild this request acts on. Separate from `RequestActor` because hand-built
+ * actors (tests, services taking a caller) need neither.
+ */
+export interface GuildScopedActor extends RequestActor {
+  /** The Guild of the member row; null only for a rescue admin */
+  homeGuildId: GuildId | null;
+  /** The active Guild: an Admin's pick, everyone else's own */
+  guildId: GuildId;
 }

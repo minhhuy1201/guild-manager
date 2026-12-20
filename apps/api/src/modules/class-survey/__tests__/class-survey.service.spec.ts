@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { SURVEY_TITLE_MAX_LENGTH } from '@guild/shared/schemas';
 import {
   ClassChangeConfidence,
@@ -13,6 +17,7 @@ import { CharactersService } from '../../characters/characters.public';
 import { ClassSurveyService } from '../class-survey.service';
 
 const NOW = vn('2026-11-01T12:00');
+const GUILD = 'giang-ho';
 
 const ADMIN: RequestActor = {
   sub: 'admin-discord',
@@ -33,7 +38,6 @@ describe('ClassSurveyService', () => {
     $executeRaw: jest.Mock;
     classSurvey: {
       findFirst: jest.Mock;
-      findUnique: jest.Mock;
       create: jest.Mock;
     };
     classSurveyAnswer: {
@@ -43,7 +47,7 @@ describe('ClassSurveyService', () => {
     };
   };
   let characters: {
-    listRows: jest.Mock;
+    listRowsInGuild: jest.Mock;
     findByDiscordId: jest.Mock;
     findById: jest.Mock;
   };
@@ -54,7 +58,6 @@ describe('ClassSurveyService', () => {
       $executeRaw: jest.fn().mockResolvedValue(1),
       classSurvey: {
         findFirst: jest.fn().mockResolvedValue(null),
-        findUnique: jest.fn().mockResolvedValue(null),
         create: jest
           .fn()
           .mockImplementation((args: { data: Record<string, unknown> }) =>
@@ -73,10 +76,10 @@ describe('ClassSurveyService', () => {
       $transaction: jest.fn((run: (client: unknown) => unknown) => run(prisma)),
     };
     characters = {
-      listRows: jest.fn().mockResolvedValue(MEMBERS),
+      listRowsInGuild: jest.fn().mockResolvedValue(MEMBERS),
       findByDiscordId: jest
         .fn()
-        .mockResolvedValue({ id: 'meo', guildClass: 'TO_VAN' }),
+        .mockResolvedValue({ id: 'meo', guildClass: 'TO_VAN', guildId: GUILD }),
       findById: jest
         .fn()
         .mockResolvedValue({ id: 'meo', guildClass: 'TO_VAN' }),
@@ -93,7 +96,7 @@ describe('ClassSurveyService', () => {
       const closesAt = vn('2026-11-06T23:59');
 
       await expect(
-        service.open('Update 06/11', closesAt, ADMIN),
+        service.open(GUILD, 'Update 06/11', closesAt, ADMIN),
       ).resolves.toEqual({
         id: 'new',
         title: 'Update 06/11',
@@ -102,6 +105,7 @@ describe('ClassSurveyService', () => {
       });
       expect(prisma.classSurvey.create).toHaveBeenCalledWith({
         data: {
+          guildId: GUILD,
           title: 'Update 06/11',
           closesAt,
           createdAt: NOW,
@@ -117,7 +121,7 @@ describe('ClassSurveyService', () => {
       'refuses a title that is %s before touching the database',
       async (_name, title) => {
         await expect(
-          service.open(title, vn('2026-11-06T23:59'), ADMIN),
+          service.open(GUILD, title, vn('2026-11-06T23:59'), ADMIN),
         ).rejects.toBeInstanceOf(BadRequestException);
         expect(prisma.$transaction).not.toHaveBeenCalled();
         expect(prisma.classSurvey.create).not.toHaveBeenCalled();
@@ -127,7 +131,7 @@ describe('ClassSurveyService', () => {
     it('stores the title trimmed, at exactly the limit', async () => {
       const title = 'x'.repeat(SURVEY_TITLE_MAX_LENGTH);
 
-      await service.open(` ${title} `, vn('2026-11-06T23:59'), ADMIN);
+      await service.open(GUILD, ` ${title} `, vn('2026-11-06T23:59'), ADMIN);
 
       expect(prisma.classSurvey.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ title }) as unknown,
@@ -142,16 +146,23 @@ describe('ClassSurveyService', () => {
       });
 
       await expect(
-        service.open('Đợt hai', vn('2026-11-06T23:59'), ADMIN),
+        service.open(GUILD, 'Đợt hai', vn('2026-11-06T23:59'), ADMIN),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.classSurvey.create).not.toHaveBeenCalled();
     });
 
+    it('takes an advisory lock keyed by the Guild, so each Guild opens its own round', async () => {
+      await service.open(GUILD, 'Đợt', vn('2026-11-06T23:59'), ADMIN);
+
+      const [, lockKey] = prisma.$executeRaw.mock.calls[0] as [unknown, string];
+      expect(lockKey).toBe(`class-survey-open:${GUILD}`);
+    });
+
     it('looks for an open survey as one whose deadline is after now', async () => {
-      await service.open('Đợt', vn('2026-11-06T23:59'), ADMIN);
+      await service.open(GUILD, 'Đợt', vn('2026-11-06T23:59'), ADMIN);
 
       expect(prisma.classSurvey.findFirst).toHaveBeenCalledWith({
-        where: { closesAt: { gt: NOW } },
+        where: { guildId: GUILD, closesAt: { gt: NOW } },
       });
     });
 
@@ -159,7 +170,7 @@ describe('ClassSurveyService', () => {
       ['in the past', vn('2026-10-31T23:59')],
       ['exactly now', NOW],
     ])('refuses a deadline %s', async (_label, closesAt) => {
-      await expect(service.open('Đợt', closesAt, ADMIN)).rejects.toThrow(
+      await expect(service.open(GUILD, 'Đợt', closesAt, ADMIN)).rejects.toThrow(
         BadRequestException,
       );
       expect(prisma.classSurvey.create).not.toHaveBeenCalled();
@@ -180,11 +191,11 @@ describe('ClassSurveyService', () => {
 
     it('returns the open survey when there is one', async () => {
       prisma.classSurvey.findFirst.mockImplementation(
-        (args: { where?: unknown }) =>
-          Promise.resolve(args.where ? OPEN : CLOSED),
+        (args: { orderBy?: unknown }) =>
+          Promise.resolve(args.orderBy ? CLOSED : OPEN),
       );
 
-      const view = await service.current();
+      const view = await service.current(GUILD);
 
       expect(view.survey).toEqual({
         id: 'open',
@@ -196,20 +207,27 @@ describe('ClassSurveyService', () => {
 
     it('falls back to the latest closed survey, marked closed', async () => {
       prisma.classSurvey.findFirst.mockImplementation(
-        (args: { where?: unknown }) =>
-          Promise.resolve(args.where ? null : CLOSED),
+        (args: { orderBy?: unknown }) =>
+          Promise.resolve(args.orderBy ? CLOSED : null),
       );
 
-      const view = await service.current();
+      const view = await service.current(GUILD);
 
       expect(view.survey).toMatchObject({ id: 'closed', isOpen: false });
       expect(prisma.classSurvey.findFirst).toHaveBeenLastCalledWith({
+        where: { guildId: GUILD },
         orderBy: { closesAt: 'desc' },
       });
     });
 
+    it('lists the members of the requested Guild only', async () => {
+      await service.current(GUILD);
+
+      expect(characters.listRowsInGuild).toHaveBeenCalledWith(GUILD);
+    });
+
     it('returns survey null with every member when none has ever run', async () => {
-      const view = await service.current();
+      const view = await service.current(GUILD);
 
       expect(view.survey).toBeNull();
       expect(view.members).toEqual([
@@ -236,7 +254,7 @@ describe('ClassSurveyService', () => {
         },
       ]);
 
-      const view = await service.current();
+      const view = await service.current(GUILD);
 
       expect(view.members).toEqual([
         {
@@ -273,11 +291,13 @@ describe('ClassSurveyService', () => {
     } as const;
 
     beforeEach(() => {
-      prisma.classSurvey.findUnique.mockResolvedValue(OPEN);
+      prisma.classSurvey.findFirst.mockResolvedValue(OPEN);
     });
 
     it('saves a change with the caller class as fromClass and the clock as answeredAt', async () => {
-      await expect(service.answer('open', ADMIN, CHANGE)).resolves.toEqual({
+      await expect(
+        service.answer(GUILD, 'open', ADMIN, CHANGE),
+      ).resolves.toEqual({
         kind: 'CHANGE',
         fromClass: 'TO_VAN',
         targetClass: 'HUYEN_CO',
@@ -307,7 +327,7 @@ describe('ClassSurveyService', () => {
 
     it('saves "keep" with neither target nor confidence', async () => {
       await expect(
-        service.answer('open', ADMIN, { kind: 'KEEP' }),
+        service.answer(GUILD, 'open', ADMIN, { kind: 'KEEP' }),
       ).resolves.toEqual({ kind: 'KEEP', fromClass: 'TO_VAN' });
       expect(prisma.classSurveyAnswer.upsert).toHaveBeenCalledWith({
         where: {
@@ -331,38 +351,59 @@ describe('ClassSurveyService', () => {
     });
 
     it('refuses an unknown survey', async () => {
-      prisma.classSurvey.findUnique.mockResolvedValue(null);
+      prisma.classSurvey.findFirst.mockResolvedValue(null);
 
-      await expect(service.answer('nope', ADMIN, CHANGE)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.answer(GUILD, 'nope', ADMIN, CHANGE),
+      ).rejects.toThrow(NotFoundException);
       expect(prisma.classSurveyAnswer.upsert).not.toHaveBeenCalled();
     });
 
     it('refuses an answer once the deadline has passed', async () => {
-      prisma.classSurvey.findUnique.mockResolvedValue({
+      prisma.classSurvey.findFirst.mockResolvedValue({
         ...OPEN,
         closesAt: vn('2026-11-01T11:00'),
       });
 
-      await expect(service.answer('open', ADMIN, CHANGE)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.answer(GUILD, 'open', ADMIN, CHANGE),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.classSurveyAnswer.upsert).not.toHaveBeenCalled();
+    });
+
+    it('reads the survey only within the active Guild', async () => {
+      await service.answer(GUILD, 'open', ADMIN, CHANGE);
+
+      expect(prisma.classSurvey.findFirst).toHaveBeenCalledWith({
+        where: { id: 'open', guildId: GUILD },
+      });
+    });
+
+    it('refuses a caller who is not a member of the survey’s Guild', async () => {
+      characters.findByDiscordId.mockResolvedValue({
+        id: 'meo',
+        guildClass: 'TO_VAN',
+        guildId: 'lon-ton',
+      });
+
+      await expect(
+        service.answer(GUILD, 'open', ADMIN, CHANGE),
+      ).rejects.toThrow(ForbiddenException);
       expect(prisma.classSurveyAnswer.upsert).not.toHaveBeenCalled();
     });
 
     it('refuses a caller with no Character', async () => {
       characters.findByDiscordId.mockResolvedValue(null);
 
-      await expect(service.answer('open', ADMIN, CHANGE)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.answer(GUILD, 'open', ADMIN, CHANGE),
+      ).rejects.toThrow(NotFoundException);
       expect(prisma.classSurveyAnswer.upsert).not.toHaveBeenCalled();
     });
 
     it('refuses a target equal to the current class', async () => {
       await expect(
-        service.answer('open', ADMIN, {
+        service.answer(GUILD, 'open', ADMIN, {
           ...CHANGE,
           targetClass: GuildClass.TO_VAN,
         }),
@@ -379,17 +420,17 @@ describe('ClassSurveyService', () => {
     };
 
     it('returns the survey, the class now and no answer before the member answers', async () => {
-      prisma.classSurvey.findUnique.mockResolvedValue(SURVEY_ROW);
+      prisma.classSurvey.findFirst.mockResolvedValue(SURVEY_ROW);
 
-      const panel = await service.panelFor('s1', 'meo');
+      const panel = await service.panelFor(GUILD, 's1', 'meo');
 
       expect(panel).toEqual({
         survey: expect.objectContaining({ id: 's1', isOpen: true }) as unknown,
         fromClass: 'TO_VAN',
         answer: null,
       });
-      expect(prisma.classSurvey.findUnique).toHaveBeenCalledWith({
-        where: { id: 's1' },
+      expect(prisma.classSurvey.findFirst).toHaveBeenCalledWith({
+        where: { id: 's1', guildId: GUILD },
       });
       expect(prisma.classSurveyAnswer.findUnique).toHaveBeenCalledWith({
         where: { surveyId_characterId: { surveyId: 's1', characterId: 'meo' } },
@@ -398,7 +439,7 @@ describe('ClassSurveyService', () => {
     });
 
     it('returns the saved answer in contract shape', async () => {
-      prisma.classSurvey.findUnique.mockResolvedValue(SURVEY_ROW);
+      prisma.classSurvey.findFirst.mockResolvedValue(SURVEY_ROW);
       prisma.classSurveyAnswer.findUnique.mockResolvedValue({
         characterId: 'meo',
         fromClass: 'TO_VAN',
@@ -406,7 +447,7 @@ describe('ClassSurveyService', () => {
         confidence: 'SURE',
       });
 
-      const panel = await service.panelFor('s1', 'meo');
+      const panel = await service.panelFor(GUILD, 's1', 'meo');
 
       expect(panel?.answer).toEqual({
         kind: 'CHANGE',
@@ -417,18 +458,18 @@ describe('ClassSurveyService', () => {
     });
 
     it('returns a closed survey marked closed, not null', async () => {
-      prisma.classSurvey.findUnique.mockResolvedValue({
+      prisma.classSurvey.findFirst.mockResolvedValue({
         ...SURVEY_ROW,
         closesAt: vn('2026-10-30T23:59'),
       });
 
-      const panel = await service.panelFor('s1', 'meo');
+      const panel = await service.panelFor(GUILD, 's1', 'meo');
 
       expect(panel?.survey.isOpen).toBe(false);
     });
 
     it('is null for an unknown survey and reads nothing else', async () => {
-      const panel = await service.panelFor('nope', 'meo');
+      const panel = await service.panelFor(GUILD, 'nope', 'meo');
 
       expect(panel).toBeNull();
       expect(prisma.classSurveyAnswer.findUnique).not.toHaveBeenCalled();
@@ -436,27 +477,27 @@ describe('ClassSurveyService', () => {
     });
 
     it('is null for an unknown Character', async () => {
-      prisma.classSurvey.findUnique.mockResolvedValue(SURVEY_ROW);
+      prisma.classSurvey.findFirst.mockResolvedValue(SURVEY_ROW);
       characters.findById.mockResolvedValue(null);
 
-      expect(await service.panelFor('s1', 'ghost')).toBeNull();
+      expect(await service.panelFor(GUILD, 's1', 'ghost')).toBeNull();
     });
 
     it('never reads every answer or every Character', async () => {
-      prisma.classSurvey.findUnique.mockResolvedValue(SURVEY_ROW);
+      prisma.classSurvey.findFirst.mockResolvedValue(SURVEY_ROW);
 
-      await service.panelFor('s1', 'meo');
+      await service.panelFor(GUILD, 's1', 'meo');
 
       expect(prisma.classSurveyAnswer.findMany).not.toHaveBeenCalled();
-      expect(characters.listRows).not.toHaveBeenCalled();
+      expect(characters.listRowsInGuild).not.toHaveBeenCalled();
     });
   });
 
   describe('unanswered', () => {
     it('is null when no survey is open', async () => {
-      await expect(service.unanswered()).resolves.toBeNull();
+      await expect(service.unanswered(GUILD)).resolves.toBeNull();
       expect(prisma.classSurvey.findFirst).toHaveBeenCalledWith({
-        where: { closesAt: { gt: NOW } },
+        where: { guildId: GUILD, closesAt: { gt: NOW } },
       });
     });
 
@@ -470,7 +511,7 @@ describe('ClassSurveyService', () => {
         { characterId: 'meo' },
       ]);
 
-      const result = await service.unanswered();
+      const result = await service.unanswered(GUILD);
 
       expect(result?.survey.id).toBe('open');
       expect(result?.unanswered).toEqual([

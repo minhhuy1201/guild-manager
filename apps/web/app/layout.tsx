@@ -25,8 +25,8 @@ const playfairDisplay = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Mèo Mập Giang Hồ",
-  description: "Điểm danh bang hội - Mèo Mập Giang Hồ",
+  title: "Liên đoàn Mèo Mập",
+  description: "Điểm danh bang hội - Liên đoàn Mèo Mập",
 };
 
 // `viewportFit: "cover"` makes iOS report the home indicator's height through

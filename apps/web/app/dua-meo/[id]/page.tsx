@@ -9,7 +9,7 @@ import { getActor } from "@/features/auth/server";
 import { CatRaceEventScreen } from "@/features/cat-race";
 
 export const metadata: Metadata = {
-  title: "Đua mèo - Mèo Mập Giang Hồ",
+  title: "Đua mèo - Liên đoàn Mèo Mập",
   description: "Màn đua mèo (cần được cấp quyền)",
 };
 

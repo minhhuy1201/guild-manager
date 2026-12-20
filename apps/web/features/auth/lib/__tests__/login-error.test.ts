@@ -6,7 +6,13 @@ import { loginErrorMessage } from "../login-error";
 describe("loginErrorMessage", () => {
   it("dịch mã lỗi backend sang câu tiếng Việt", () => {
     expect(loginErrorMessage("khong-thuoc-bang")).toBe(
-      "Tài khoản Discord này chưa được gán cho thành viên nào trong bang. Liên hệ ADMIN."
+      "Bạn chưa có quyền vào app: tài khoản Discord này chưa có role bang nào trong server Liên đoàn Mèo Mập. Liên hệ ADMIN hoặc Đương Gia để được cấp role."
+    );
+    expect(loginErrorMessage("trung-role-bang")).toBe(
+      "Bạn đang có role của cả 2 bang. Nhờ ADMIN gỡ 1 role rồi đăng nhập lại."
+    );
+    expect(loginErrorMessage("khong-o-server")).toBe(
+      "Tài khoản Discord này chưa vào server Liên đoàn Mèo Mập."
     );
     expect(loginErrorMessage("tu-choi")).toBe(
       "Bạn đã huỷ đăng nhập bằng Discord."

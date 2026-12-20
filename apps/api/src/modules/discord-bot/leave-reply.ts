@@ -51,7 +51,11 @@ export async function submitLeave(
   });
   if (!parsed.success) return ephemeralText(parsed.error.issues[0].message);
 
-  const leave = await deps.leaves.create(parsed.data, caller.actor);
+  const leave = await deps.leaves.create(
+    caller.guildId,
+    parsed.data,
+    caller.actor,
+  );
 
   return ephemeralText(
     `Đã khai nghỉ ${formatLeaveRange(leave.startDate, leave.endDate)}.`,

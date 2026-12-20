@@ -3,8 +3,11 @@ import { Reflector } from '@nestjs/core';
 import { Capability, GrantableCommand, GuildRole } from '@guild/shared/enums';
 
 import { CapabilityGuard } from '../capability.guard';
-import { RequireAdmin } from '../../decorators/require-access.decorator';
-import { RequireCapability } from '../../decorators/require-access.decorator';
+import {
+  RequireAdmin,
+  RequireCapability,
+  RequireGuildLeader,
+} from '../../decorators/require-access.decorator';
 import { TOKEN_TYPE, type RequestActor } from '../../constants/auth.constant';
 
 /** A controller with one route per requirement, so the guard reads real decorator metadata. */
@@ -14,6 +17,9 @@ class Sample {
 
   @RequireAdmin()
   adminOnly(): void {}
+
+  @RequireGuildLeader()
+  leaderOnly(): void {}
 
   undeclared(): void {}
 }
@@ -128,6 +134,45 @@ describe('CapabilityGuard', () => {
       ForbiddenException,
     );
   });
+
+  it('Đương Gia đi qua route đòi Capability mà không cần Grant', () => {
+    expect(
+      guard.canActivate(
+        contextWith('schedule', userOf(GuildRole.GUILD_LEADER)),
+      ),
+    ).toBe(true);
+  });
+
+  it('route chỉ Admin chặn Đương Gia', () => {
+    expect(() =>
+      guard.canActivate(
+        contextWith('adminOnly', userOf(GuildRole.GUILD_LEADER)),
+      ),
+    ).toThrow(ForbiddenException);
+  });
+
+  it.each([GuildRole.ADMIN, GuildRole.GUILD_LEADER])(
+    'route Đương Gia cho %s đi qua',
+    (role) => {
+      expect(guard.canActivate(contextWith('leaderOnly', userOf(role)))).toBe(
+        true,
+      );
+    },
+  );
+
+  it.each([GuildRole.MANAGER, GuildRole.MEMBER])(
+    'route Đương Gia chặn %s dù mang mọi Grant',
+    (role) => {
+      const user = userOf(role, {
+        capabilities: Object.values(Capability),
+        grantedCommands: Object.values(GrantableCommand),
+      });
+
+      expect(() => guard.canActivate(contextWith('leaderOnly', user))).toThrow(
+        ForbiddenException,
+      );
+    },
+  );
 
   it('chặn khi request chưa qua JwtAuthGuard', () => {
     expect(() => guard.canActivate(contextWith('schedule'))).toThrow(

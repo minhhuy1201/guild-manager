@@ -4,7 +4,7 @@ import type { SessionUser } from "@guild/shared/schemas";
 
 import { type ActionResult, toActionResult } from "@/lib/action-result";
 import { ApiError, apiFetch } from "@/lib/api-client";
-import { getAccessToken } from "./session";
+import { getAccessToken, guildHeader } from "./session";
 
 /**
  * Read the full session from the backend (role and the character bound to the account).
@@ -24,7 +24,10 @@ export async function fetchMe(): Promise<ActionResult<SessionUser>> {
     }
 
     return apiFetch<SessionUser>("/auth/me", {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        ...(await guildHeader()),
+      },
     });
   });
 }

@@ -49,24 +49,16 @@ export const envSchema = z.object({
     .string()
     .regex(/^[0-9a-f]{64}$/i, 'DISCORD_PUBLIC_KEY phải là 64 ký tự hex.'),
   /**
-   * Discord ID of the guild role `/thong-bao` mentions.
-   * Enable Developer Mode, then Server Settings → Roles → right-click the role → Copy Role ID.
+   * Id of the Federation's Discord server (Developer Mode → right-click the server → Copy Server
+   * ID). The "Bang hội" settings tab lists this server's roles and channels; each Guild's role and
+   * channels are then picked there, not set in the environment.
    */
-  DISCORD_GUILD_ROLE_ID: z.string().min(1),
-  /**
-   * Discord channel ids the `/chao-mung` welcome message points a new member at.
-   * Enable Developer Mode, then right-click the channel → Copy Channel ID.
-   * Required: a welcome pointing at `<#undefined>` is worse than a boot that fails.
-   */
-  DISCORD_BANG_CHIEN_CHANNEL_ID: z.string().min(1),
-  DISCORD_NGHICH_THUY_HAN_CHANNEL_ID: z.string().min(1),
-  DISCORD_KHAM_ACC_CHANNEL_ID: z.string().min(1),
-  /**
-   * Discord channel id of `#🤒│báo-bận`, linked from the formation announcement so a member who
-   * cannot make it knows where to say so. Required for the same reason as the channels above: a
-   * `<#undefined>` in a message the whole guild reads is worse than a boot that fails.
-   */
-  DISCORD_BAO_BAN_CHANNEL_ID: z.string().min(1),
+  DISCORD_GUILD_ID: z
+    .string()
+    .regex(
+      /^\d{17,19}$/,
+      'DISCORD_GUILD_ID phải là id server Discord (17–19 chữ số).',
+    ),
   /**
    * Bot token, sent as `Authorization: Bot <token>` on every outgoing Discord call.
    * Developer Portal → Bot → Reset Token; shown exactly once.

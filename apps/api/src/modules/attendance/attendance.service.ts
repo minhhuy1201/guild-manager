@@ -11,6 +11,7 @@ import {
   type AttendanceRecord,
   type AttendanceSummary,
   type Character,
+  type GuildId,
   type MarkAttendanceInput,
 } from '@guild/shared/schemas';
 
@@ -47,7 +48,7 @@ const ATTENDANCE_CLOSED = 'Ngày đánh này đã khoá điểm danh.';
 /**
  * The reason to persist alongside an answer.
  * A "Có" answer carries no reason, and an empty string is the same state as never having given one,
- * so both collapse to null — decided here rather than trusted from the request body, which keeps one
+ * so both collapse to null - decided here rather than trusted from the request body, which keeps one
  * representation of "no reason" in the database.
  * @param isPresent - The answer being written
  * @param reason - Reason from the request body, already trimmed by Zod
@@ -75,33 +76,41 @@ export class AttendanceService {
   ) {}
 
   /**
-   * Characters for the attendance screen — the whole guild, whoever is asking.
-   * Attendance is guild-wide information: everyone signed in sees every member, and only the right
-   * to *write* an entry still depends on the role.
-   * @returns Every character in the guild
+   * Characters for the attendance screen - the whole Guild, whoever is asking.
+   * Attendance is Guild-wide information: everyone signed in sees every member of the active Guild,
+   * and only the right to *write* an entry still depends on the role.
+   * @param guildId - The active Guild
+   * @returns Every character in that Guild
    */
-  async getCharacters(): Promise<Character[]> {
+  async getCharacters(guildId: GuildId): Promise<Character[]> {
     // Through `toCharacter`, not `characters.list()`: that one carries the Discord identity, which
     // this screen must not hand out.
-    const rows = await this.characters.listRows();
+    const rows = await this.characters.listRowsInGuild(guildId);
 
     return rows.map(toCharacter);
   }
 
   /**
-   * Attendance entries of one week — the whole guild's, whoever is asking.
+   * Attendance entries of one week - the whole guild's, whoever is asking.
    *
    * The History screen reads past weeks through this, which is why the week is a parameter rather
    * than always the open one: without it, a week rolling over at 22:00 Saturday took the finished
    * week off every member's screen with no way to look it up again.
    *
+   * @param guildId - The active Guild
    * @param weekStart - Any instant inside the week to read; omitted means the open week
    * @returns Every record of that week, newest first
    */
-  async getRecords(weekStart?: string): Promise<AttendanceRecord[]> {
-    const sessions = await this.battleSessions.listByWeek(weekStart);
+  async getRecords(
+    guildId: GuildId,
+    weekStart?: string,
+  ): Promise<AttendanceRecord[]> {
+    const sessions = await this.battleSessions.listByWeek(guildId, weekStart);
 
-    return this.getRecordsForSessions(sessions.map((session) => session.id));
+    return this.getRecordsForSessions(
+      guildId,
+      sessions.map((session) => session.id),
+    );
   }
 
   /**
@@ -110,22 +119,27 @@ export class AttendanceService {
    * Split out of `getRecords` for the caller that has just listed the week itself: `listByWeek`
    * materialises the Guild War, so deriving the week twice meant a second write on every read.
    *
+   * Only the Guild's own members' leaves and Auto-attend imply entries, so a member of the other
+   * Guild never shows up on these days.
+   *
+   * @param guildId - The Guild the sessions belong to; ids of another Guild are dropped
    * @param sessionIds - Sessions to read entries for
    * @returns Their records - pressed answers plus the entries leaves and Auto-attend imply - newest first
    */
   async getRecordsForSessions(
+    guildId: GuildId,
     sessionIds: string[],
   ): Promise<AttendanceRecord[]> {
     const [records, sessions] = await Promise.all([
       this.prisma.attendanceRecord.findMany({
-        where: { sessionId: { in: sessionIds } },
+        where: { sessionId: { in: sessionIds }, session: { guildId } },
         orderBy: { markedAt: 'desc' },
       }),
-      this.battleSessions.readCoverageByIds(sessionIds),
+      this.battleSessions.readCoverageByIds(guildId, sessionIds),
     ]);
     const [windows, autoPeriods] = await Promise.all([
-      this.leaves.windowsForSessions(sessions),
-      this.autoAttend.windowsForSessions(sessions),
+      this.leaves.windowsForSessions(guildId, sessions),
+      this.autoAttend.windowsForSessions(guildId, sessions),
     ]);
 
     return effectiveRecords(
@@ -143,12 +157,17 @@ export class AttendanceService {
    * the two answer the same question at different resolutions, so one of them silently pinned to
    * the open week would make a caller that passes a week to both quietly disagree with itself.
    *
+   * @param guildId - The active Guild
    * @param weekStart - Any instant inside the week to read; omitted means the open week
    * @returns Tallies per session of that week, carrying no identities
    */
-  async getSummary(weekStart?: string): Promise<AttendanceSummary[]> {
-    const sessions = await this.battleSessions.listByWeek(weekStart);
+  async getSummary(
+    guildId: GuildId,
+    weekStart?: string,
+  ): Promise<AttendanceSummary[]> {
+    const sessions = await this.battleSessions.listByWeek(guildId, weekStart);
     const records = await this.getRecordsForSessions(
+      guildId,
       sessions.map((session) => session.id),
     );
 
@@ -168,15 +187,20 @@ export class AttendanceService {
    * Record attendance for a character in a session.
    * Members may only mark their own character, and only while the day is open. Admins may
    * mark on behalf of others and are not blocked by that (used to fix mistakes after a battle).
+   * The character and the day must both belong to the active Guild; either one of another Guild
+   * reads as missing, so no write ever pairs a member with the other Guild's day.
+   * @param guildId - The active Guild
    * @param input - characterId, sessionId, isPresent and the optional absence reason, which is
-   * stored only for a "Không" answer — a "Có" answer clears it
+   * stored only for a "Không" answer - a "Có" answer clears it
    * @param actor - JWT payload of the caller
    * @returns The written record
-   * @throws NotFoundException when the character or session is not in the open week
+   * @throws NotFoundException when the character or session is not in the active Guild, or the
+   * session is not in the open week
    * @throws ForbiddenException when a non-admin marks someone else's character
    * @throws ConflictException when a non-admin marks a session whose attendance is closed
    */
   async mark(
+    guildId: GuildId,
     input: MarkAttendanceInput,
     actor: RequestActor,
   ): Promise<AttendanceRecord> {
@@ -187,12 +211,12 @@ export class AttendanceService {
     // Three independent reads, so one round trip rather than three: a Discord button press answers
     // inside the interaction's 3-second window, and this method sits on that path.
     const [characterExists, own, session] = await Promise.all([
-      this.characters.exists(characterId),
+      this.characters.exists(guildId, characterId),
       this.ownCharacterId(actor),
-      this.battleSessions.findById(sessionId),
+      this.battleSessions.findById(guildId, sessionId),
     ]);
 
-    // The guards stay in their original order — the caller must keep seeing the most specific
+    // The guards stay in their original order - the caller must keep seeing the most specific
     // refusal, not whichever read happened to disqualify first.
     if (!characterExists) {
       throw new NotFoundException('Không tìm thấy thành viên.');

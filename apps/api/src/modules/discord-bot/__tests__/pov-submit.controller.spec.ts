@@ -4,6 +4,9 @@ import { JwtAuthGuard, MemberGuard } from '../../../common';
 import { guardsOf } from '../../../__tests__/guards-of';
 import { PovSubmitController } from '../pov-submit.controller';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 describe('PovSubmitController', () => {
   it('needs a signed-in current member', () => {
     expect(guardsOf(PovSubmitController)).toEqual([JwtAuthGuard, MemberGuard]);
@@ -16,9 +19,9 @@ describe('PovSubmitController', () => {
     const member = { memberId: 'm1', role: GuildRole.MEMBER, capabilities: [] };
     const body = { sessionId: 's1', matchIndex: 1, url: 'https://youtu.be/x' };
 
-    await expect(controller.submit(member, body as never)).resolves.toBe(
+    await expect(controller.submit(GUILD, member, body as never)).resolves.toBe(
       outcome,
     );
-    expect(announcer.submitAndPost).toHaveBeenCalledWith(member, body);
+    expect(announcer.submitAndPost).toHaveBeenCalledWith(GUILD, member, body);
   });
 });

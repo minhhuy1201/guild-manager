@@ -14,6 +14,9 @@ import { TeamBuilderService } from '../../team-builder/team-builder.public';
 import { LeaveService } from '../leave.service';
 import { vn } from '../../../__tests__/vn-date';
 
+/** The active Guild every call in this spec acts in. */
+const GUILD = 'giang-ho';
+
 // Sunday 2026-10-04 12:00 VN.
 const NOW = vn('2026-10-04T12:00');
 const MEMBER_CHARACTER = 'char-1';
@@ -160,14 +163,40 @@ describe('LeaveService', () => {
     it('404 when the character does not exist', async () => {
       characters.exists.mockResolvedValue(false);
 
-      await expect(service.create(createInput(), MEMBER)).rejects.toThrow(
+      await expect(
+        service.create(GUILD, createInput(), MEMBER),
+      ).rejects.toThrow(new NotFoundException('Không tìm thấy thành viên.'));
+    });
+
+    it('404 when the character belongs to another Guild, and reads only that Guild’s days', async () => {
+      characters.exists.mockImplementation((guildId: string) =>
+        Promise.resolve(guildId === 'lon-ton'),
+      );
+
+      await expect(service.create(GUILD, createInput(), ADMIN)).rejects.toThrow(
         new NotFoundException('Không tìm thấy thành viên.'),
+      );
+      expect(characters.exists).toHaveBeenCalledWith(GUILD, MEMBER_CHARACTER);
+      expect(prisma.leave.create).not.toHaveBeenCalled();
+    });
+
+    it('reads the covered days of the active Guild only', async () => {
+      await service.create(GUILD, createInput(), MEMBER);
+
+      expect(battleSessions.readCoverageInRange).toHaveBeenCalledWith(
+        GUILD,
+        expect.any(String),
+        expect.any(String),
       );
     });
 
     it('403 when a member files for somebody else', async () => {
       await expect(
-        service.create(createInput({ characterId: OTHER_CHARACTER }), MEMBER),
+        service.create(
+          GUILD,
+          createInput({ characterId: OTHER_CHARACTER }),
+          MEMBER,
+        ),
       ).rejects.toThrow(
         new ForbiddenException('Bạn chỉ khai nghỉ được cho nhân vật của mình.'),
       );
@@ -177,6 +206,7 @@ describe('LeaveService', () => {
       signInAs('admin-char');
 
       await service.create(
+        GUILD,
         createInput({ characterId: OTHER_CHARACTER }),
         ADMIN,
       );
@@ -192,6 +222,7 @@ describe('LeaveService', () => {
       signInAs(null);
 
       await service.create(
+        GUILD,
         createInput({ characterId: OTHER_CHARACTER }),
         ADMIN,
       );
@@ -205,6 +236,7 @@ describe('LeaveService', () => {
     it('400 when a member starts the leave before today', async () => {
       await expect(
         service.create(
+          GUILD,
           createInput({ startDate: '2026-10-03', endDate: '2026-10-05' }),
           MEMBER,
         ),
@@ -216,6 +248,7 @@ describe('LeaveService', () => {
     it('accepts a member leave starting today', async () => {
       await expect(
         service.create(
+          GUILD,
           createInput({ startDate: '2026-10-04', endDate: '2026-10-05' }),
           MEMBER,
         ),
@@ -227,6 +260,7 @@ describe('LeaveService', () => {
 
       await expect(
         service.create(
+          GUILD,
           createInput({ startDate: '2026-10-01', endDate: '2026-10-03' }),
           ADMIN,
         ),
@@ -241,13 +275,15 @@ describe('LeaveService', () => {
         }),
       ]);
 
-      await expect(service.create(createInput(), MEMBER)).rejects.toThrow(
+      await expect(
+        service.create(GUILD, createInput(), MEMBER),
+      ).rejects.toThrow(
         new ConflictException('Khoảng nghỉ trùng với lần nghỉ 12/10 - 15/10.'),
       );
     });
 
     it('takes the per-character lock before it reads overlaps, so two filings cannot both pass', async () => {
-      await service.create(createInput(), MEMBER);
+      await service.create(GUILD, createInput(), MEMBER);
 
       expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
       expect(prisma.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
@@ -260,7 +296,11 @@ describe('LeaveService', () => {
 
     it('locks nothing and reads nothing when the request is refused before the transaction', async () => {
       await expect(
-        service.create(createInput({ characterId: OTHER_CHARACTER }), MEMBER),
+        service.create(
+          GUILD,
+          createInput({ characterId: OTHER_CHARACTER }),
+          MEMBER,
+        ),
       ).rejects.toThrow(ForbiddenException);
 
       expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -270,15 +310,15 @@ describe('LeaveService', () => {
     it('creates nothing when it overlaps', async () => {
       prisma.leave.findMany.mockResolvedValue([leaveRow()]);
 
-      await expect(service.create(createInput(), MEMBER)).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(
+        service.create(GUILD, createInput(), MEMBER),
+      ).rejects.toThrow(ConflictException);
 
       expect(prisma.leave.create).not.toHaveBeenCalled();
     });
 
     it('only compares against leaves that are not cancelled', async () => {
-      await service.create(createInput(), MEMBER);
+      await service.create(GUILD, createInput(), MEMBER);
 
       expect(prisma.leave.findMany).toHaveBeenCalledWith({
         where: { characterId: MEMBER_CHARACTER, cancelledAt: null },
@@ -294,14 +334,14 @@ describe('LeaveService', () => {
       ]);
 
       await expect(
-        service.create(createInput(), MEMBER),
+        service.create(GUILD, createInput(), MEMBER),
       ).resolves.toBeDefined();
     });
   });
 
   describe('create - side effects', () => {
     it('member: clears the answer and the line-up only for days still open', async () => {
-      await service.create(createInput(), MEMBER);
+      await service.create(GUILD, createInput(), MEMBER);
 
       expect(prisma.attendanceRecord.deleteMany).toHaveBeenCalledWith({
         where: { characterId: MEMBER_CHARACTER, sessionId: { in: ['open'] } },
@@ -317,7 +357,7 @@ describe('LeaveService', () => {
     it('admin: also overrides the answer of a closed day', async () => {
       signInAs('admin-char');
 
-      await service.create(createInput(), ADMIN);
+      await service.create(GUILD, createInput(), ADMIN);
 
       expect(prisma.attendanceRecord.deleteMany).toHaveBeenCalledWith({
         where: {
@@ -329,7 +369,7 @@ describe('LeaveService', () => {
     });
 
     it('stamps createdAt from the clock and a member as non-admin', async () => {
-      await service.create(createInput(), MEMBER);
+      await service.create(GUILD, createInput(), MEMBER);
 
       expect(createdData()).toMatchObject({
         createdAt: NOW,
@@ -344,7 +384,11 @@ describe('LeaveService', () => {
       signInAs('admin-char');
 
       await expect(
-        service.create(createInput({ characterId: OTHER_CHARACTER }), ADMIN),
+        service.create(
+          GUILD,
+          createInput({ characterId: OTHER_CHARACTER }),
+          ADMIN,
+        ),
       ).resolves.toMatchObject({ createdByCharacterId: 'admin-char' });
     });
 
@@ -352,13 +396,17 @@ describe('LeaveService', () => {
       signInAs(null);
 
       await expect(
-        service.create(createInput({ characterId: OTHER_CHARACTER }), ADMIN),
+        service.create(
+          GUILD,
+          createInput({ characterId: OTHER_CHARACTER }),
+          ADMIN,
+        ),
       ).resolves.toMatchObject({ createdByCharacterId: null });
     });
 
     it('returns dates as YYYY-MM-DD', async () => {
       await expect(
-        service.create(createInput(), MEMBER),
+        service.create(GUILD, createInput(), MEMBER),
       ).resolves.toMatchObject({
         startDate: '2026-10-04',
         endDate: '2026-10-12',
@@ -370,9 +418,20 @@ describe('LeaveService', () => {
     it('404 when the leave does not exist', async () => {
       prisma.leave.findUnique.mockResolvedValue(null);
 
-      await expect(service.cancel('nope', MEMBER)).rejects.toThrow(
+      await expect(service.cancel(GUILD, 'nope', MEMBER)).rejects.toThrow(
         NotFoundException,
       );
+    });
+
+    it('looks the leave up among the active Guild’s members only', async () => {
+      prisma.leave.findUnique.mockResolvedValue(null);
+
+      await expect(service.cancel(GUILD, 'leave-1', ADMIN)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.leave.findUnique).toHaveBeenCalledWith({
+        where: { id: 'leave-1', character: { guildId: GUILD } },
+      });
     });
 
     it('403 when a member cancels somebody else’s leave', async () => {
@@ -380,7 +439,7 @@ describe('LeaveService', () => {
         leaveRow({ characterId: OTHER_CHARACTER }),
       );
 
-      await expect(service.cancel('leave-1', MEMBER)).rejects.toThrow(
+      await expect(service.cancel(GUILD, 'leave-1', MEMBER)).rejects.toThrow(
         ForbiddenException,
       );
     });
@@ -389,7 +448,7 @@ describe('LeaveService', () => {
       prisma.leave.findUnique.mockResolvedValue(leaveRow());
       signInAs('admin-char');
 
-      await service.cancel('leave-1', ADMIN);
+      await service.cancel(GUILD, 'leave-1', ADMIN);
 
       expect(prisma.leave.update).toHaveBeenCalledWith({
         where: { id: 'leave-1' },
@@ -406,7 +465,9 @@ describe('LeaveService', () => {
         leaveRow({ cancelledAt: vn('2026-10-03T08:00') }),
       );
 
-      await expect(service.cancel('leave-1', MEMBER)).resolves.toMatchObject({
+      await expect(
+        service.cancel(GUILD, 'leave-1', MEMBER),
+      ).resolves.toMatchObject({
         id: 'leave-1',
       });
       expect(prisma.leave.update).not.toHaveBeenCalled();
@@ -414,11 +475,12 @@ describe('LeaveService', () => {
   });
 
   describe('listActive', () => {
-    it('asks for uncancelled leaves ending today or later, soonest first', async () => {
-      await service.listActive();
+    it('asks for uncancelled leaves of the Guild’s members ending today or later, soonest first', async () => {
+      await service.listActive(GUILD);
 
       expect(prisma.leave.findMany).toHaveBeenCalledWith({
         where: {
+          character: { guildId: GUILD },
           cancelledAt: null,
           endDate: { gte: new Date('2026-10-04T00:00:00Z') },
         },
@@ -429,20 +491,21 @@ describe('LeaveService', () => {
 
   describe('windowsForSessions', () => {
     it('returns nothing without querying when there are no sessions', async () => {
-      await expect(service.windowsForSessions([])).resolves.toEqual([]);
+      await expect(service.windowsForSessions(GUILD, [])).resolves.toEqual([]);
       expect(prisma.leave.findMany).not.toHaveBeenCalled();
     });
 
-    it('reads leaves overlapping the sessions’ days, cancelled ones included', async () => {
+    it('reads the Guild’s members’ leaves overlapping the sessions’ days, cancelled ones included', async () => {
       prisma.leave.findMany.mockResolvedValue([leaveRow()]);
 
-      const windows = await service.windowsForSessions([
+      const windows = await service.windowsForSessions(GUILD, [
         OPEN_SESSION,
         CLOSED_SESSION,
       ]);
 
       expect(prisma.leave.findMany).toHaveBeenCalledWith({
         where: {
+          character: { guildId: GUILD },
           startDate: { lte: new Date('2026-10-10T00:00:00Z') },
           endDate: { gte: new Date('2026-10-04T00:00:00Z') },
         },

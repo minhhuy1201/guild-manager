@@ -7,5 +7,7 @@ export const teamBuilderKeys = {
   weeks: () => [...teamBuilderKeys.all, "weeks"] as const,
   formations: (weekStart?: string) =>
     [...teamBuilderKeys.all, "formations", weekStart ?? "current"] as const,
+  announcementLinks: () =>
+    [...teamBuilderKeys.all, "announcement-links"] as const,
   teamSettings: () => [...teamBuilderKeys.all, "team-settings"] as const,
 };

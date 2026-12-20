@@ -3,6 +3,7 @@ import type {
   GrantableCommand,
   GuildRole,
 } from '@guild/shared/enums';
+import type { GuildId } from '@guild/shared/schemas';
 
 /** The Grants one person holds. */
 export interface Grants {
@@ -15,6 +16,8 @@ export interface CurrentActor extends Grants {
   role: GuildRole;
   /** The Character row id, null for someone with no row (left the guild, or a rescue admin) */
   memberId: string | null;
+  /** The Guild of the member row; null for someone with no row (left the guild, or a rescue admin) */
+  homeGuildId: GuildId | null;
 }
 
 /**

@@ -1,9 +1,13 @@
-import { GrantableCommand } from '@guild/shared/enums';
+import { BotChannelPurpose, GrantableCommand } from '@guild/shared/enums';
+import type { GuildDiscordConfig } from '@guild/shared/schemas';
+
+import { requireChannel } from '../discord-config';
 import { COMMAND_OPTION_TYPE } from '../discord.constants';
+import { guildOptionDefinition } from '../guild-option';
 import { commandOptionValue } from '../interaction.schema';
 import { publicMessage } from '../reply';
 import { requireCommand } from '../require-command';
-import type { CommandLinks, CommandReply, SlashCommand } from './command.types';
+import type { CommandReply, SlashCommand } from './command.types';
 
 /** Option names, used both when registering and when reading the invocation. */
 const MEMBER_OPTION = 'nguoi';
@@ -17,20 +21,28 @@ const SECT_OPTION = 'luu-phai';
  *
  * @param newMemberId - Discord ID of the member being welcomed
  * @param sectChannelId - Channel of the member's sect, picked when the command was typed
- * @param channelIds - The three channels configured once in the environment
+ * @param discord - The welcoming Guild's configuration, holding the three channels it links
  * @returns The message text, ready to post
+ * @throws ConflictException naming the Guild and the channel when one of the three is not picked
  */
 function buildWelcome(
   newMemberId: string,
   sectChannelId: string,
-  channelIds: CommandLinks['channelIds'],
+  discord: GuildDiscordConfig,
 ): string {
+  const bangChien = requireChannel(discord, BotChannelPurpose.BANG_CHIEN);
+  const nghichThuyHan = requireChannel(
+    discord,
+    BotChannelPurpose.NGHICH_THUY_HAN,
+  );
+  const khamAcc = requireChannel(discord, BotChannelPurpose.KHAM_ACC);
+
   return [
     `Chào mừng <@${newMemberId}> gia nhập bang!`,
     '- Chat bang ở đây nha',
-    `- Các thông báo thì ở <#${channelIds.bangChien}> , <#${channelIds.nghichThuyHan}>`,
+    `- Các thông báo thì ở <#${bangChien}> , <#${nghichThuyHan}>`,
     `- Chat lưu phái <#${sectChannelId}>`,
-    `- Bây giờ ông vào <#${channelIds.khamAcc}> để up gear nhé`,
+    `- Bây giờ ông vào <#${khamAcc}> để up gear nhé`,
   ].join('\n');
 }
 
@@ -60,6 +72,7 @@ export const chaoMungCommand: SlashCommand = {
         type: COMMAND_OPTION_TYPE.channel,
         required: true,
       },
+      guildOptionDefinition,
     ],
   },
 
@@ -86,8 +99,12 @@ export const chaoMungCommand: SlashCommand = {
       throw new Error(`Thiếu option ${SECT_OPTION} của /chao-mung.`);
     }
 
+    // The acting Guild (an Admin's `bang` choice, else the caller's own): the new member usually
+    // has no row yet, so theirs cannot be read.
+    const discord = await deps.channels.config(check.caller.guildId);
+
     return publicMessage({
-      content: buildWelcome(newMemberId, sectChannelId, deps.links.channelIds),
+      content: buildWelcome(newMemberId, sectChannelId, discord),
       allowed_mentions: { users: [newMemberId] },
     });
   },

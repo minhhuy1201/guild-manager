@@ -3,31 +3,46 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import type { ReactNode } from "react";
+
 import type { Actor } from "@guild/shared/lib";
 
-import { navItemsFor, type NavItem } from "@/components/shared/nav-items";
+import { MobileManageTab } from "@/components/shared/mobile-manage-tab";
+import {
+  isNavItemActive,
+  manageItemsFor,
+  navItemsFor,
+  type NavItem,
+} from "@/components/shared/nav-items";
+import {
+  TAB_SLOT_ACTIVE_CLASS,
+  TAB_SLOT_CLASS,
+  TAB_SLOT_IDLE_CLASS,
+} from "@/components/shared/tab-slot";
 import { PAGE_NAV_TRANSITION } from "@/lib/page-transition";
 import { cn } from "@/lib/utils";
 
 /**
- * The entries that fit a phone.
- * @param actor - The viewer's role and Grants
- * @returns The viewer's entries minus the desktop-only ones
+ * Keep the entries that fit a phone.
+ * @param items - Entries a viewer may see
+ * @returns The entries minus the desktop-only ones
  */
-function mobileNavItems(actor: Actor): NavItem[] {
-  return navItemsFor(actor).filter((item) => !item.desktopOnly);
+function onPhone(items: NavItem[]): NavItem[] {
+  return items.filter((item) => !item.desktopOnly);
 }
 
 interface MobileTabBarProps {
   /** Role and Grants of the current user (determined on the server) */
   actor: Actor;
+  /** The "Tôi" slot: the account menu, which owns its own trigger */
+  account: ReactNode;
 }
 
 /**
  * The main navigation on a phone: a tab bar fixed to the bottom of the screen, below `sm` only.
- * Members mostly open the site from a Discord link on their phone, where the header had room for
- * four bare icons - and "Điểm danh" and "Lịch sử điểm danh" were two clipboards apart. Here every
- * entry carries its short name under its icon, and the current page takes the header nav's marks:
+ * Four slots at most: Điểm danh, POV, "Quản lý" (a sheet listing the management pages that work on a
+ * phone, left out when the viewer has none) and "Tôi" (the account menu). Every slot carries its
+ * short name under its icon, and the current page takes the header nav's marks:
  * full-strength text, a jade icon and a jade bar, on the top edge this time, and a faint jade wash.
  *
  * `data-slot` is what `globals.css` looks for to reserve the bar's height at the bottom of the page
@@ -41,10 +56,12 @@ interface MobileTabBarProps {
  * Entries flagged `desktopOnly` (the team builder, the tactic map) are left out: they need a wide
  * screen. The header nav still lists them from `sm` up, and their pages stay reachable by link.
  * @param props.actor - Whose entries to show
+ * @param props.account - The account menu's trigger, the last slot
  * @returns The tab bar
  */
-export function MobileTabBar({ actor }: MobileTabBarProps) {
+export function MobileTabBar({ actor, account }: MobileTabBarProps) {
   const pathname = usePathname();
+  const manageItems = onPhone(manageItemsFor(actor));
 
   return (
     <nav
@@ -56,29 +73,31 @@ export function MobileTabBar({ actor }: MobileTabBarProps) {
       className="dark fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-card/80 text-foreground shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.5)] backdrop-blur-xl backdrop-saturate-150 pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
       <ul className="flex h-16">
-        {mobileNavItems(actor).map(({ href, shortLabel, icon: Icon }) => {
-          const isActive = pathname === href;
+        {onPhone(navItemsFor(actor)).map((item) => {
+          const isActive = isNavItemActive(item, pathname);
           return (
-            <li key={href} className="flex-1">
+            <li key={item.href} className="flex-1">
               <Link
-                href={href}
+                href={item.href}
                 transitionTypes={PAGE_NAV_TRANSITION}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex h-full flex-col items-center justify-center gap-1 text-xs font-medium outline-none",
-                  "transition-colors duration-[var(--duration-fast)] focus-visible:bg-foreground/5",
-                  "before:absolute before:inset-x-6 before:top-0 before:h-0.5 before:rounded-full before:bg-jade before:opacity-0 before:shadow-[0_0_10px_var(--jade)]",
-                  isActive
-                    ? "bg-jade/10 text-foreground before:opacity-100 [&_svg]:text-jade"
-                    : "text-muted-foreground"
+                  TAB_SLOT_CLASS,
+                  isActive ? TAB_SLOT_ACTIVE_CLASS : TAB_SLOT_IDLE_CLASS
                 )}
               >
-                <Icon className="size-5" aria-hidden />
-                {shortLabel}
+                <item.icon className="size-5" aria-hidden />
+                {item.shortLabel}
               </Link>
             </li>
           );
         })}
+        {manageItems.length > 0 && (
+          <li className="flex-1">
+            <MobileManageTab items={manageItems} />
+          </li>
+        )}
+        <li className="flex-1">{account}</li>
       </ul>
     </nav>
   );

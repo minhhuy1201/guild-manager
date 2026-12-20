@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 
 import {
+  GUILD,
   buildService,
   createPrisma,
   NOW,
@@ -53,7 +54,7 @@ describe('CatRaceService.draw', () => {
     const prisma = drawable();
     const service = buildService(prisma, () => 2);
 
-    const result = await service.draw('e1', { prizeId: 'p1' }, 'admin');
+    const result = await service.draw(GUILD, 'e1', { prizeId: 'p1' }, 'admin');
 
     const [[created]] = prisma.catRaceRound.create.mock.calls as [
       [{ data: unknown }],
@@ -83,7 +84,7 @@ describe('CatRaceService.draw', () => {
     prisma.catRaceRound.count.mockResolvedValue(1);
 
     await expect(
-      buildService(prisma).draw('e1', { prizeId: 'p1' }, 'admin'),
+      buildService(prisma).draw(GUILD, 'e1', { prizeId: 'p1' }, 'admin'),
     ).rejects.toThrow('Hạng mục đã đủ giải.');
   });
 
@@ -94,7 +95,7 @@ describe('CatRaceService.draw', () => {
     ]);
 
     await expect(
-      buildService(prisma).draw('e1', { prizeId: 'p1' }, 'admin'),
+      buildService(prisma).draw(GUILD, 'e1', { prizeId: 'p1' }, 'admin'),
     ).rejects.toThrow('Cần ít nhất 2 người để đua.');
   });
 
@@ -103,14 +104,19 @@ describe('CatRaceService.draw', () => {
     prisma.catRacePrize.findFirst.mockResolvedValue(null);
 
     await expect(
-      buildService(prisma).draw('e1', { prizeId: 'other' }, 'admin'),
+      buildService(prisma).draw(GUILD, 'e1', { prizeId: 'other' }, 'admin'),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('takes the row lock before it counts the active rounds, on the same transaction', async () => {
     const prisma = drawable();
 
-    await buildService(prisma, () => 0).draw('e1', { prizeId: 'p1' }, 'admin');
+    await buildService(prisma, () => 0).draw(
+      GUILD,
+      'e1',
+      { prizeId: 'p1' },
+      'admin',
+    );
 
     const lock = prisma.$queryRaw.mock.invocationCallOrder[0];
     const count = prisma.catRaceRound.count.mock.invocationCallOrder[0];
@@ -132,7 +138,7 @@ describe('CatRaceService.voidRound', () => {
   it('puts the winner back among the entrants while they are still a participant', async () => {
     const prisma = voidable({ characterId: 'b' });
 
-    await buildService(prisma).voidRound('e1', 'r1', { reason: 'nhầm' });
+    await buildService(prisma).voidRound(GUILD, 'e1', 'r1', { reason: 'nhầm' });
 
     expect(prisma.catRaceRound.update).toHaveBeenCalledWith({
       where: { id: 'r1' },
@@ -147,7 +153,7 @@ describe('CatRaceService.voidRound', () => {
   it('leaves no orphan entrant when the winner was removed from the event', async () => {
     const prisma = voidable(null);
 
-    await buildService(prisma).voidRound('e1', 'r1', { reason: 'nhầm' });
+    await buildService(prisma).voidRound(GUILD, 'e1', 'r1', { reason: 'nhầm' });
 
     expect(prisma.catRaceEntrant.createMany).not.toHaveBeenCalled();
   });
@@ -159,7 +165,7 @@ describe('CatRaceService.voidRound', () => {
       winnerCharacterId: null,
     });
 
-    await buildService(prisma).voidRound('e1', 'r1', { reason: 'nhầm' });
+    await buildService(prisma).voidRound(GUILD, 'e1', 'r1', { reason: 'nhầm' });
 
     expect(prisma.catRaceEntrant.createMany).not.toHaveBeenCalled();
   });
@@ -172,7 +178,7 @@ describe('CatRaceService.voidRound', () => {
     });
 
     await expect(
-      buildService(prisma).voidRound('e1', 'r1', { reason: 'x' }),
+      buildService(prisma).voidRound(GUILD, 'e1', 'r1', { reason: 'x' }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 });
@@ -182,7 +188,7 @@ describe('CatRaceService.end', () => {
     const prisma = createPrisma();
     prisma.catRaceEvent.findUnique.mockResolvedValue(openEvent());
 
-    await buildService(prisma).end('e1');
+    await buildService(prisma).end(GUILD, 'e1');
 
     expect(prisma.catRaceEvent.update).toHaveBeenCalledWith({
       where: { id: 'e1' },
@@ -196,7 +202,7 @@ describe('CatRaceService.end', () => {
       openEvent({ endedAt: NOW }),
     );
 
-    await buildService(prisma).end('e1');
+    await buildService(prisma).end(GUILD, 'e1');
 
     expect(prisma.catRaceEvent.update).not.toHaveBeenCalled();
   });

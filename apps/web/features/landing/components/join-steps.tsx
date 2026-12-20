@@ -21,7 +21,7 @@ export function JoinSteps() {
           id={JOIN_HEADING_ID}
           className="font-heading text-3xl font-semibold tracking-tight"
         >
-          Vào bang thế nào
+          Vào liên đoàn thế nào
         </h2>
         <OrnamentDivider stroke="brush" />
       </div>

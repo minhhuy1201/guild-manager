@@ -5,12 +5,8 @@ import { Button } from "@/components/ui/button";
 import { ROUTES } from "@/config/routes";
 import { DiscordLoginButton } from "@/features/auth";
 
-/**
- * One label for one intent. The landing page asks twice (under the hero, and again at the end) and
- * both times it is asking for the same thing, so both times it says the same words - only the route
- * behind them changes.
- */
-const CTA_LABEL = "Điểm danh ngay";
+/** Signed in there is nothing to log into, so the one button says where it goes. */
+const SIGNED_IN_LABEL = "Vào điểm danh";
 
 interface AttendanceCtaProps {
   /** Whether the visitor already has a session */
@@ -18,7 +14,7 @@ interface AttendanceCtaProps {
 }
 
 /**
- * The landing page's one call to action: go and mark attendance.
+ * The landing page's one login button: sign in and land on attendance.
  *
  * Signed in, it is a plain link to the attendance page. Signed out, it starts the Discord OAuth flow
  * with `redirect` already pointing at the attendance page, rather than dropping the visitor on the
@@ -28,9 +24,7 @@ interface AttendanceCtaProps {
  */
 export function AttendanceCta({ isSignedIn }: AttendanceCtaProps) {
   if (!isSignedIn) {
-    return (
-      <DiscordLoginButton redirect={ROUTES.attendance} label={CTA_LABEL} />
-    );
+    return <DiscordLoginButton redirect={ROUTES.attendance} />;
   }
 
   return (
@@ -40,7 +34,7 @@ export function AttendanceCta({ isSignedIn }: AttendanceCtaProps) {
       render={<Link href={ROUTES.attendance} />}
     >
       <ClipboardCheck />
-      {CTA_LABEL}
+      {SIGNED_IN_LABEL}
     </Button>
   );
 }
