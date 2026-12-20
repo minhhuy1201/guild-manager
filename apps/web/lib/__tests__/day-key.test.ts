@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { fromDayKey, toDayKey } from "../day-key";
 
-describe("leave day keys", () => {
+describe("day keys", () => {
   it("toDayKey đọc ngày theo lịch của người chọn, không lệch múi giờ", () => {
     // A calendar click yields local midnight; going through UTC would shift it back a day east of GMT.
     expect(toDayKey(new Date(2026, 9, 5))).toBe("2026-10-05");
