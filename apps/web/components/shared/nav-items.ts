@@ -42,8 +42,8 @@ export interface NavItem {
 }
 
 /**
- * The pages open to everyone, in display order. They are the phone's tab bar slots; the header nav
- * regroups them with `MANAGE_ITEMS` (see `HEADER_BAR_HREFS`).
+ * The pages open to everyone, in display order. The phone's tab bar shows those that are not
+ * `desktopOnly`; the header nav regroups them with `MANAGE_ITEMS` (see `HEADER_BAR_HREFS`).
  * "Lịch sử điểm danh" is a tab of the attendance page, so the attendance entry stays current there.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -116,13 +116,16 @@ export const MANAGE_ITEMS: readonly NavItem[] = [
 
 /**
  * The pages the header nav shows as links, in this order. Every other page a viewer may open sits
- * in its "Quản lý" menu, in the order of `NAV_ITEMS` then `MANAGE_ITEMS`.
+ * in its "Quản lý" menu, in the order of `ALL_ITEMS`.
  */
 const HEADER_BAR_HREFS: readonly string[] = [
   ROUTES.attendance,
   ROUTES.teamBuilder,
   ROUTES.settings,
 ];
+
+/** Every page, in the order the header's "Quản lý" menu lists those that are not header links. */
+const ALL_ITEMS: readonly NavItem[] = [...NAV_ITEMS, ...MANAGE_ITEMS];
 
 /**
  * Keep the entries a viewer may see.
@@ -175,7 +178,7 @@ export function manageItemsFor(actor: Actor): NavItem[] {
  * @returns The links to show before the "Quản lý" menu
  */
 export function headerBarItemsFor(actor: Actor): NavItem[] {
-  const visible = visibleTo([...NAV_ITEMS, ...MANAGE_ITEMS], actor);
+  const visible = visibleTo(ALL_ITEMS, actor);
 
   return HEADER_BAR_HREFS.flatMap((href) =>
     visible.filter((item) => item.href === href)
@@ -189,7 +192,7 @@ export function headerBarItemsFor(actor: Actor): NavItem[] {
  * @returns The pages behind the menu, in display order
  */
 export function headerMenuItemsFor(actor: Actor): NavItem[] {
-  return visibleTo([...NAV_ITEMS, ...MANAGE_ITEMS], actor).filter(
+  return visibleTo(ALL_ITEMS, actor).filter(
     (item) => !HEADER_BAR_HREFS.includes(item.href)
   );
 }
