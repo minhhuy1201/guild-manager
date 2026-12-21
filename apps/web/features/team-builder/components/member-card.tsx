@@ -1,7 +1,7 @@
 import { GUILD_CLASS_LABEL } from "@guild/shared/enums";
-import type { Character } from "@guild/shared/schemas";
 import { TriangleAlert } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Tooltip,
@@ -10,10 +10,11 @@ import {
 } from "@/components/ui/tooltip";
 import { GUILD_CLASS_IMAGE, guildClassSurface } from "@/lib/guild-class";
 import { cn } from "@/lib/utils";
+import type { PoolCandidate } from "../lib/pool";
 
 interface MemberCardProps {
-  /** Character to display */
-  character: Character;
+  /** Member or Guest to display */
+  character: PoolCandidate;
   /** Why this placement needs attention, e.g. the member dropped out */
   warning?: string;
   /** Short note shown under the name, e.g. "đang đánh trận 1" */
@@ -72,6 +73,11 @@ export function MemberCard({
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="line-clamp-2 text-sm font-medium break-words">
                 {character.name}
+                {character.isGuest ? (
+                  <Badge variant="secondary" className="ml-1.5 align-middle">
+                    Khách
+                  </Badge>
+                ) : null}
               </span>
               {warning ? (
                 <span className="flex items-center gap-1 text-xs text-destructive">

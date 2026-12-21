@@ -75,7 +75,7 @@ describe("MemberPool - layout column", () => {
   it("vẫn có tiêu đề, và vùng thả bao phần danh sách", () => {
     const area = renderPool(false, "column");
 
-    expect(screen.getByText("Thành viên chưa xếp")).toBeTruthy();
+    expect(screen.getByText("Chưa xếp")).toBeTruthy();
     expect(area).not.toBeNull();
   });
 

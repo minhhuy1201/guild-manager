@@ -4,6 +4,8 @@ import { BattleSessionsModule } from '../battle-sessions/battle-sessions.module'
 import { CharactersModule } from '../characters/characters.module';
 import { GuildsModule } from '../guilds/guilds.module';
 import { AnnouncementLinksController } from './announcement-links.controller';
+import { GuestsController } from './guests.controller';
+import { GuestsService } from './guests.service';
 import { TeamBuilderController } from './team-builder.controller';
 import { TeamColorsController } from './team-colors.controller';
 import { TeamBuilderService } from './team-builder.service';
@@ -19,8 +21,9 @@ import { TeamBuilderService } from './team-builder.service';
     TeamBuilderController,
     TeamColorsController,
     AnnouncementLinksController,
+    GuestsController,
   ],
-  providers: [TeamBuilderService],
+  providers: [TeamBuilderService, GuestsService],
   // Attendance writes through this service: answering "Không" takes the member out of the day's
   // formation, and the slot rules stay in exactly one module.
   exports: [TeamBuilderService],

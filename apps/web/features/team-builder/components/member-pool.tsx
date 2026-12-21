@@ -1,7 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import type { Character } from "@guild/shared/schemas";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -9,7 +9,11 @@ import { SectionTitle } from "@/components/shared/section-title";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { POOL_DROPPABLE_ID, type PoolDropData } from "../lib/dnd-data";
-import { toggleGuildClass, type GuildClassCount } from "../lib/pool";
+import {
+  toggleGuildClass,
+  type GuildClassCount,
+  type PoolCandidate,
+} from "../lib/pool";
 import { usePoolFilterStore } from "../store/pool-filter-store";
 import { DraggableMember } from "./draggable-member";
 import { PoolClassChips } from "./pool-class-chips";
@@ -23,7 +27,7 @@ export type MemberPoolLayout = "card" | "column";
 
 interface MemberPoolProps {
   /** Members available for the battle on screen, already filtered */
-  pool: Character[];
+  pool: PoolCandidate[];
   /** Members left to place per guild class, before the filters */
   classCounts: GuildClassCount[];
   /** Hide the pool entirely — a past week or a battle already fought */
@@ -34,6 +38,8 @@ interface MemberPoolProps {
   activeMatchIndex: number;
   /** How the pool is drawn, a card by default */
   layout?: MemberPoolLayout;
+  /** The Guest list, drawn under the members; hidden with the rest of the pool when read-only */
+  guests?: ReactNode;
 }
 
 /**
@@ -51,6 +57,7 @@ interface MemberPoolProps {
  * @param otherMatchIds - Ids of members already placed in the day's other match
  * @param activeMatchIndex - Which match is on screen, 0-based
  * @param layout - How the pool is drawn
+ * @param guests - The Guest list, drawn under the members
  * @returns Card holding the filters and the available members, or nothing when read-only
  */
 export function MemberPool({
@@ -60,6 +67,7 @@ export function MemberPool({
   otherMatchIds,
   activeMatchIndex,
   layout = "card",
+  guests,
 }: MemberPoolProps) {
   const data: PoolDropData = { type: "pool" };
   const { setNodeRef, isOver } = useDroppable({
@@ -109,7 +117,7 @@ export function MemberPool({
           <EmptyState
             message={
               isFiltering
-                ? "Không có thành viên nào khớp bộ lọc."
+                ? "Không có ai khớp bộ lọc."
                 : "Không còn ai để xếp cho trận này."
             }
           />
@@ -141,9 +149,10 @@ export function MemberPool({
   if (isColumn) {
     return (
       <div className="flex h-full min-h-0 flex-col gap-4 p-4">
-        <SectionTitle count={pool.length}>Thành viên chưa xếp</SectionTitle>
+        <SectionTitle count={pool.length}>Chưa xếp</SectionTitle>
         {filters}
         {list}
+        {guests}
       </div>
     );
   }
@@ -151,11 +160,12 @@ export function MemberPool({
   return (
     <Card variant="inset">
       <CardHeader>
-        <SectionTitle count={pool.length}>Thành viên chưa xếp</SectionTitle>
+        <SectionTitle count={pool.length}>Chưa xếp</SectionTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {filters}
         {list}
+        {guests}
       </CardContent>
     </Card>
   );

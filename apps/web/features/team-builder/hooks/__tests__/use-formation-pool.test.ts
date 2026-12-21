@@ -2,7 +2,7 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { GuildClass } from "@guild/shared/enums";
-import type { Character, SessionFormation } from "@guild/shared/schemas";
+import type { Character, Guest, SessionFormation } from "@guild/shared/schemas";
 
 import type { AttendanceRecordLike } from "../../lib/session-pool";
 import { useFormationStore } from "../../store/formation-store";
@@ -58,6 +58,7 @@ interface PoolArgs {
   assignment: Assignment;
   matches: MatchDraft[];
   activeMatchIndex: number;
+  guests: Guest[] | undefined;
   seedFrom: (proposal: MatchDraft[]) => void;
 }
 
@@ -76,6 +77,7 @@ function makeSeedFrom() {
 
 /** Fixtures shared by most cases: the lone battle, nobody placed, all present. */
 const DEFAULT_ARGS: Omit<PoolArgs, "seedFrom"> = {
+  guests: [],
   sessions: LONE_SESSION,
   activeSessionId: SESSION_ID,
   editable: true,
@@ -108,6 +110,7 @@ function renderPool(
         args.activeSessionId,
         args.editable,
         CHARACTERS,
+        args.guests,
         args.records,
         args.assignment,
         args.matches,
@@ -177,10 +180,10 @@ describe("useFormationPool — pool", () => {
     ]);
   });
 
-  it("charactersById tra được mọi người trong bang, kể cả người đã nghỉ", () => {
+  it("occupantsById tra được mọi người trong bang, kể cả người đã nghỉ", () => {
     const { result } = renderPool({ records: [] });
 
-    expect(result.current.charactersById.get("char-1")?.name).toBe("An");
+    expect(result.current.occupantsById.get("char-1")?.name).toBe("An");
   });
 });
 
@@ -359,5 +362,90 @@ describe("useFormationPool — thông báo điền sẵn", () => {
     expect(
       useFormationStore.getState().drafts[SESSION_ID][0].assignment[SLOT]
     ).toBe("char-1");
+  });
+});
+
+describe("useFormationPool - Khách", () => {
+  const GUEST: Guest = { id: "g1", name: "Khách A", guildClass: GuildClass.THIET_Y };
+  const GUEST_ID = "guest:g1";
+  const WAR_SESSION = [makeSession(SESSION_ID, { isGuildWar: true })];
+
+  it("ngày scrim: Khách vào pool dù không điểm danh, mang nhãn isGuest", () => {
+    const { result } = renderPool({ guests: [GUEST], records: [] });
+
+    expect(result.current.pool.map((c) => [c.id, c.isGuest])).toEqual([[GUEST_ID, true]]);
+  });
+
+  it("ngày bang chiến: Khách không vào pool", () => {
+    const { result } = renderPool({ guests: [GUEST], sessions: WAR_SESSION });
+
+    expect(result.current.pool.some((c) => c.isGuest)).toBe(false);
+  });
+
+  it("Khách được tính vào đếm lưu phái", () => {
+    const { result } = renderPool({ guests: [GUEST], records: [] });
+
+    expect(result.current.classCounts).toEqual([{ guildClass: GuildClass.THIET_Y, count: 1 }]);
+  });
+
+  it("Khách đã xếp rời pool và không bao giờ bị đánh dấu nghỉ", () => {
+    const { result } = renderPool({
+      guests: [GUEST],
+      records: [],
+      assignment: { [SLOT]: GUEST_ID },
+      matches: [{ assignment: { [SLOT]: GUEST_ID }, notes: {} }],
+    });
+
+    expect(result.current.pool).toEqual([]);
+    expect(result.current.absentIds.has(GUEST_ID)).toBe(false);
+  });
+
+  it("Khách đứng ở trận kia vẫn xếp được ở trận này", () => {
+    const { result } = renderPool({
+      guests: [GUEST],
+      matches: [
+        { assignment: {}, notes: {} },
+        { assignment: { [SLOT]: GUEST_ID }, notes: {} },
+      ],
+    });
+
+    expect(result.current.otherMatchIds.has(GUEST_ID)).toBe(true);
+    expect(result.current.pool.map((c) => c.id)).toContain(GUEST_ID);
+  });
+
+  it("occupantsById tra được Khách", () => {
+    const { result } = renderPool({ guests: [GUEST] });
+
+    expect(result.current.occupantsById.get(GUEST_ID)?.name).toBe("Khách A");
+  });
+
+  it("điền sẵn từ scrim giữ Khách", () => {
+    const { result } = renderPool(
+      { guests: [GUEST], sessions: [
+        makeSession("thu-4", { matches: [{ slots: { [SLOT]: GUEST_ID }, notes: {} }] }),
+        makeSession(SESSION_ID),
+      ] }
+    );
+
+    expect(result.current.prefill?.assignment[SLOT]).toBe(GUEST_ID);
+  });
+
+  it("điền sẵn sang bang chiến làm trống ô Khách và đếm vào số bị bỏ", () => {
+    const { result } = renderPool({
+      guests: [GUEST],
+      sessions: [
+        makeSession("thu-4", { matches: [{ slots: { [SLOT]: GUEST_ID }, notes: {} }] }),
+        makeSession(SESSION_ID, { isGuildWar: true }),
+      ],
+    });
+
+    expect(result.current.prefill?.assignment[SLOT]).toBeNull();
+    expect(result.current.prefill?.droppedCount).toBe(1);
+  });
+
+  it("chưa tải xong Khách thì chưa điền sẵn", () => {
+    const { result } = renderPool({ guests: undefined, sessions: SESSIONS_WITH_SOURCE });
+
+    expect(result.current.prefill).toBeNull();
   });
 });

@@ -10,4 +10,5 @@ export const teamBuilderKeys = {
   announcementLinks: () =>
     [...teamBuilderKeys.all, "announcement-links"] as const,
   teamSettings: () => [...teamBuilderKeys.all, "team-settings"] as const,
+  guests: () => [...teamBuilderKeys.all, "guests"] as const,
 };

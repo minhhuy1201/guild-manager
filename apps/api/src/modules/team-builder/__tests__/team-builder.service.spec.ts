@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   NotFoundException,
   PreconditionFailedException,
@@ -9,7 +10,9 @@ import { FixedClock } from '../../../common';
 import { BattleSessionsService } from '../../battle-sessions/battle-sessions.public';
 import { CharactersService } from '../../characters/characters.public';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
+import type { GuestsService } from '../guests.service';
 import { TeamBuilderService } from '../team-builder.service';
+import { guestsStub } from './guests-stub';
 import { vn } from '../../../__tests__/vn-date';
 
 /** The active Guild every call in this spec acts in. */
@@ -52,14 +55,31 @@ const FORMATION_MATCH_ROWS = [
     sessionId: 'session-sat',
     matchIndex: 1,
     slots: [
-      { slotId: 'team-1-pos-1', characterId: 'char-1', note: 'giữ buồng' },
-      { slotId: 'team-1-pos-4', characterId: null, note: 'chừa cho X' },
+      {
+        slotId: 'team-1-pos-1',
+        characterId: 'char-1',
+        guestId: null,
+        note: 'giữ buồng',
+      },
+      {
+        slotId: 'team-1-pos-4',
+        characterId: null,
+        guestId: null,
+        note: 'chừa cho X',
+      },
     ],
   },
   {
     sessionId: 'session-sat',
     matchIndex: 2,
-    slots: [{ slotId: 'team-1-pos-1', characterId: 'char-2', note: null }],
+    slots: [
+      {
+        slotId: 'team-1-pos-1',
+        characterId: 'char-2',
+        guestId: null,
+        note: null,
+      },
+    ],
   },
 ];
 
@@ -102,6 +122,7 @@ describe('TeamBuilderService.getFormations', () => {
       prisma as unknown as PrismaService,
       battleSessions as unknown as BattleSessionsService,
       characters as unknown as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });
@@ -282,6 +303,7 @@ describe('TeamBuilderService.getWeeks', () => {
       prisma as unknown as PrismaService,
       battleSessions as unknown as BattleSessionsService,
       characters as unknown as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });
@@ -356,6 +378,7 @@ describe('TeamBuilderService.purgeExpiredFormations', () => {
       prisma as unknown as PrismaService,
       {} as unknown as BattleSessionsService,
       {} as unknown as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });
@@ -450,6 +473,7 @@ describe('TeamBuilderService.saveFormation', () => {
       prisma as unknown as PrismaService,
       battleSessions as unknown as BattleSessionsService,
       characters as unknown as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });
@@ -468,7 +492,14 @@ describe('TeamBuilderService.saveFormation', () => {
       sessionId: 'session-thu',
       matchIndex: 1,
       slots: {
-        create: [{ slotId: 'team-1-pos-1', characterId: 'char-1', note: null }],
+        create: [
+          {
+            slotId: 'team-1-pos-1',
+            characterId: 'char-1',
+            guestId: null,
+            note: null,
+          },
+        ],
       },
     });
     expect(tx.formationMatch.create.mock.calls[1][0].data.matchIndex).toBe(2);
@@ -506,7 +537,14 @@ describe('TeamBuilderService.saveFormation', () => {
     });
 
     expect(tx.formationMatch.create.mock.calls[0][0].data.slots.create).toEqual(
-      [{ slotId: 'team-1-pos-1', characterId: 'char-1', note: null }],
+      [
+        {
+          slotId: 'team-1-pos-1',
+          characterId: 'char-1',
+          guestId: null,
+          note: null,
+        },
+      ],
     );
     expect(result.matches).toEqual([
       { slots: { 'team-1-pos-1': 'char-1' }, notes: {} },
@@ -520,7 +558,14 @@ describe('TeamBuilderService.saveFormation', () => {
     });
 
     expect(tx.formationMatch.create.mock.calls[0][0].data.slots.create).toEqual(
-      [{ slotId: 'team-1-pos-4', characterId: null, note: 'chừa cho X' }],
+      [
+        {
+          slotId: 'team-1-pos-4',
+          characterId: null,
+          guestId: null,
+          note: 'chừa cho X',
+        },
+      ],
     );
   });
 
@@ -536,7 +581,14 @@ describe('TeamBuilderService.saveFormation', () => {
     });
 
     expect(tx.formationMatch.create.mock.calls[0][0].data.slots.create).toEqual(
-      [{ slotId: 'team-1-pos-1', characterId: 'char-1', note: 'giữ buồng' }],
+      [
+        {
+          slotId: 'team-1-pos-1',
+          characterId: 'char-1',
+          guestId: null,
+          note: 'giữ buồng',
+        },
+      ],
     );
   });
 
@@ -552,7 +604,14 @@ describe('TeamBuilderService.saveFormation', () => {
     });
 
     expect(tx.formationMatch.create.mock.calls[0][0].data.slots.create).toEqual(
-      [{ slotId: 'team-1-pos-2', characterId: null, note: 'vào sau' }],
+      [
+        {
+          slotId: 'team-1-pos-2',
+          characterId: null,
+          guestId: null,
+          note: 'vào sau',
+        },
+      ],
     );
     expect(result.matches).toEqual([
       { slots: {}, notes: { 'team-1-pos-2': 'vào sau' } },
@@ -776,6 +835,82 @@ describe('TeamBuilderService.saveFormation', () => {
       expect(saved.matchCount).toBe(2);
     });
   });
+
+  describe('khách', () => {
+    /**
+     * Rebuild the service with a Guild that owns the given Guests.
+     * @param guestIds - Ids the Guild's Guest list holds
+     */
+    function withGuests(guestIds: string[]): void {
+      service = new TeamBuilderService(
+        prisma as unknown as PrismaService,
+        battleSessions as unknown as BattleSessionsService,
+        characters as unknown as CharactersService,
+        {
+          listIds: jest.fn().mockResolvedValue(new Set(guestIds)),
+        } as unknown as GuestsService,
+        new FixedClock(WEDNESDAY),
+      );
+    }
+
+    it('lưu khách của bang vào guestId, không vào characterId', async () => {
+      withGuests(['g1']);
+
+      await service.saveFormation(GUILD, 'session-thu', {
+        matches: [{ slots: { 'team-1-pos-1': 'guest:g1' }, notes: {} }],
+        version: 0,
+      });
+
+      expect(
+        tx.formationMatch.create.mock.calls[0][0].data.slots.create,
+      ).toEqual([
+        {
+          slotId: 'team-1-pos-1',
+          characterId: null,
+          guestId: 'g1',
+          note: null,
+        },
+      ]);
+    });
+
+    it('bỏ khách không thuộc bang', async () => {
+      withGuests(['g1']);
+
+      const result = await service.saveFormation(GUILD, 'session-thu', {
+        matches: [{ slots: { 'team-1-pos-1': 'guest:g-khac' }, notes: {} }],
+        version: 0,
+      });
+
+      expect(result.matches).toEqual([{ slots: {}, notes: {} }]);
+    });
+
+    it('bỏ ô "guest:" không có id', async () => {
+      withGuests(['g1']);
+
+      const result = await service.saveFormation(GUILD, 'session-thu', {
+        matches: [{ slots: { 'team-1-pos-1': 'guest:' }, notes: {} }],
+        version: 0,
+      });
+
+      expect(result.matches).toEqual([{ slots: {}, notes: {} }]);
+    });
+
+    it('từ chối khách ở ngày Bang Chiến và không ghi gì', async () => {
+      withGuests(['g1']);
+      battleSessions.findById.mockResolvedValue({
+        ...SAVED_DAY,
+        isGuildWar: true,
+      });
+
+      await expect(
+        service.saveFormation(GUILD, 'session-thu', {
+          matches: [{ slots: { 'team-1-pos-1': 'guest:g1' }, notes: {} }],
+          version: 0,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe('TeamBuilderService.releaseCharacterFromSession', () => {
@@ -812,6 +947,7 @@ describe('TeamBuilderService.releaseCharacterFromSession', () => {
       prisma as unknown as PrismaService,
       {} as unknown as BattleSessionsService,
       { listIds: jest.fn() } as unknown as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });
@@ -929,6 +1065,7 @@ describe('TeamBuilderService.getSavedFormation', () => {
       prisma as unknown as PrismaService,
       {} as BattleSessionsService,
       {} as CharactersService,
+      guestsStub(),
       new FixedClock(WEDNESDAY),
     );
   });

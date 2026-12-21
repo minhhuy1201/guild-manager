@@ -33,6 +33,7 @@ import {
   PrismaService,
   type PrismaTransactionClient,
 } from '../../infrastructure/prisma/prisma.service';
+import { isRecordNotFound } from '../../infrastructure/prisma/is-record-not-found';
 import { isUniqueViolation } from '../../infrastructure/prisma/is-unique-violation';
 import { AuditService } from '../audit/audit.public';
 import { isSessionLocked } from '../battle-sessions/battle-sessions.public';
@@ -58,9 +59,6 @@ export interface NewRegistrant {
   discordUsername: string;
   discordAvatar: string | null;
 }
-
-/** Prisma error code for a write whose `where` matched no row. */
-const RECORD_NOT_FOUND = 'P2025';
 
 /** Column name as it appears in both Prisma conflict shapes, and inside `Character_discordId_key`. */
 const DISCORD_ID_COLUMN = 'discordId';
@@ -905,19 +903,5 @@ function isDiscordIdViolation(error: unknown): boolean {
   return (
     (constraintName ?? '').includes(DISCORD_ID_COLUMN) ||
     (columns ?? []).includes(DISCORD_ID_COLUMN)
-  );
-}
-
-/**
- * Whether this error is Prisma's "the row to update does not exist".
- * @param error - The caught error
- * @returns true for P2025
- */
-function isRecordNotFound(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === RECORD_NOT_FOUND
   );
 }

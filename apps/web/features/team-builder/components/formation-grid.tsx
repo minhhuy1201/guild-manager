@@ -4,11 +4,12 @@ import { useMemo } from "react";
 
 import { SLOTS_PER_TEAM } from "@guild/shared/lib";
 import type { TeamColor, TeamIcon } from "@guild/shared/enums";
-import type { Character, TeamColors, TeamIcons, TeamNames } from "@guild/shared/schemas";
+import type { TeamColors, TeamIcons, TeamNames } from "@guild/shared/schemas";
 
 import { Spinner } from "@/components/shared/spinner";
 import { cn } from "@/lib/utils";
 import { createMockFormation } from "../lib/mock-formation";
+import type { PoolCandidate } from "../lib/pool";
 import { teamLabel } from "../lib/team-label";
 import { useTeamViewStore } from "../store/team-view-store";
 import type {
@@ -38,8 +39,8 @@ interface FormationGridProps {
   locked: boolean;
   /** Assignment currently shown — a draft, or the saved copy */
   assignment: Assignment;
-  /** Full roster indexed by character id */
-  charactersById: Map<string, Character>;
+  /** Members and Guests indexed by occupant id */
+  occupantsById: Map<string, PoolCandidate>;
   /** Render without drag handles */
   readOnly?: boolean;
   /** Ids of members who are placed but marked absent for this battle */
@@ -97,7 +98,7 @@ interface FormationGridProps {
  * @param isGuildWar - Whether the battle on screen is the Guild War
  * @param locked - Whether the battle on screen is already played
  * @param assignment - Assignment currently shown
- * @param charactersById - Full roster indexed by character id
+ * @param occupantsById - Members and Guests indexed by occupant id
  * @param readOnly - Render without drag handles
  * @param absentIds - Ids of placed members who dropped out
  * @param notes - Notes currently shown, keyed by slot id
@@ -118,7 +119,7 @@ export function FormationGrid({
   isGuildWar,
   locked,
   assignment,
-  charactersById,
+  occupantsById,
   readOnly = false,
   absentIds,
   notes,
@@ -165,16 +166,16 @@ export function FormationGrid({
   }, [teams]);
 
   const occupants = useMemo(() => {
-    const map = new Map<string, Character>();
+    const map = new Map<string, PoolCandidate>();
 
     for (const [slotId, characterId] of Object.entries(assignment)) {
       if (characterId === null) continue;
-      const character = charactersById.get(characterId);
+      const character = occupantsById.get(characterId);
       if (character) map.set(slotId, character);
     }
 
     return map;
-  }, [assignment, charactersById]);
+  }, [assignment, occupantsById]);
 
   /**
    * Count the slots of a team that hold someone.

@@ -21,7 +21,12 @@ describe('encodeMatch', () => {
     });
 
     expect(rows).toEqual([
-      { slotId: 'team-1-pos-4', characterId: null, note: 'chừa cho X' },
+      {
+        slotId: 'team-1-pos-4',
+        characterId: null,
+        guestId: null,
+        note: 'chừa cho X',
+      },
     ]);
   });
 
@@ -32,7 +37,12 @@ describe('encodeMatch', () => {
     });
 
     expect(rows).toEqual([
-      { slotId: 'team-1-pos-1', characterId: 'char-1', note: 'giữ buồng' },
+      {
+        slotId: 'team-1-pos-1',
+        characterId: 'char-1',
+        guestId: null,
+        note: 'giữ buồng',
+      },
     ]);
   });
 
@@ -43,7 +53,12 @@ describe('encodeMatch', () => {
     });
 
     expect(rows).toEqual([
-      { slotId: 'team-1-pos-1', characterId: 'char-1', note: null },
+      {
+        slotId: 'team-1-pos-1',
+        characterId: 'char-1',
+        guestId: null,
+        note: null,
+      },
     ]);
   });
 
@@ -52,10 +67,44 @@ describe('encodeMatch', () => {
   });
 });
 
+describe('encodeMatch với Khách', () => {
+  it('occupant Khách ghi vào guestId, characterId null', () => {
+    const rows = encodeMatch({
+      slots: { 'team-1-pos-1': 'guest:g-1' },
+      notes: { 'team-1-pos-1': 'mượn' },
+    });
+
+    expect(rows).toEqual([
+      {
+        slotId: 'team-1-pos-1',
+        characterId: null,
+        guestId: 'g-1',
+        note: 'mượn',
+      },
+    ]);
+  });
+});
+
 describe('decodeMatch', () => {
+  it('hàng có guestId đọc thành occupant guest:<id>', () => {
+    const match = decodeMatch([
+      { slotId: 'team-1-pos-1', characterId: null, guestId: 'g-1', note: null },
+    ]);
+
+    expect(match).toEqual({
+      slots: { 'team-1-pos-1': 'guest:g-1' },
+      notes: {},
+    });
+  });
+
   it('hàng chỉ có ghi chú không lọt vào slots', () => {
     const match = decodeMatch([
-      { slotId: 'team-1-pos-4', characterId: null, note: 'chừa cho X' },
+      {
+        slotId: 'team-1-pos-4',
+        characterId: null,
+        guestId: null,
+        note: 'chừa cho X',
+      },
     ]);
 
     expect(match.slots).not.toHaveProperty('team-1-pos-4');
@@ -71,6 +120,7 @@ describe('decodeMatch', () => {
     const row = {
       slotId: 'team-1-pos-1',
       characterId: 'char-1',
+      guestId: null,
       note: null,
       matchId: 'match-1',
     };
@@ -104,6 +154,13 @@ describe('round-trip encode → decode', () => {
       },
     ],
     ['trận rỗng', { slots: {}, notes: {} }],
+    [
+      'lưới có cả Member và Khách',
+      {
+        slots: { 'team-1-pos-1': 'char-1', 'team-1-pos-2': 'guest:g-1' },
+        notes: { 'team-1-pos-2': 'mượn bang bạn' },
+      },
+    ],
   ];
 
   it.each(cases)('%s', (_name, match) => {
@@ -114,9 +171,24 @@ describe('round-trip encode → decode', () => {
 describe('round-trip decode → encode', () => {
   it('các hàng đọc lên rồi ghi lại giữ nguyên nội dung', () => {
     const rows = [
-      { slotId: 'team-1-pos-1', characterId: 'char-1', note: 'giữ buồng' },
-      { slotId: 'team-1-pos-4', characterId: null, note: 'chừa cho X' },
-      { slotId: 'team-2-pos-3', characterId: 'char-2', note: null },
+      {
+        slotId: 'team-1-pos-1',
+        characterId: 'char-1',
+        guestId: null,
+        note: 'giữ buồng',
+      },
+      {
+        slotId: 'team-1-pos-4',
+        characterId: null,
+        guestId: null,
+        note: 'chừa cho X',
+      },
+      {
+        slotId: 'team-2-pos-3',
+        characterId: 'char-2',
+        guestId: null,
+        note: null,
+      },
     ];
 
     expect(bySlotId(encodeMatch(decodeMatch(rows)))).toEqual(bySlotId(rows));

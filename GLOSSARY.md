@@ -146,6 +146,12 @@ An optional symbol from a fixed set, shown before a team's name, that says the t
 Công, Thủ, Trụ or a lane.
 _Avoid_: badge, avatar, insignia
 
+**Guest** (UI: "Khách"):
+A player from outside the **Guild**, known only by a name and a class, whom a **Guild** keeps on
+its own list to fill places in scrim line-ups. A Guest never signs in, never answers attendance,
+and never plays in a Guild War.
+_Avoid_: outsider, sub, mercenary, ngoại bang, guest member
+
 ## Tactics
 
 **Insignia** (UI: "Quân hiệu"):

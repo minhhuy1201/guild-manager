@@ -3,16 +3,17 @@ import { act } from "@testing-library/react";
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import { describe, expect, it, vi } from "vitest";
 import { GuildClass } from "@guild/shared/enums";
-import type { Character } from "@guild/shared/schemas";
 
+import type { PoolCandidate } from "../../lib/pool";
 import { POOL_DROPPABLE_ID } from "../../lib/dnd-data";
 import { useFormationDnd } from "../use-formation-dnd";
 import { renderFormationHook } from "./render-formation-hook";
 
-const CHARACTER: Character = {
+const CHARACTER: PoolCandidate = {
   id: "char-1",
   name: "An",
   guildClass: GuildClass.TO_VAN,
+  isGuest: false,
 };
 
 const CHARACTERS_BY_ID = new Map([[CHARACTER.id, CHARACTER]]);

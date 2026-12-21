@@ -7,6 +7,7 @@ export * from "./cat-race.schema";
 export * from "./character.schema";
 export * from "./class-survey.schema";
 export * from "./formation.schema";
+export * from "./guest.schema";
 export * from "./guild.schema";
 export * from "./leave.schema";
 export * from "./paged-list.schema";

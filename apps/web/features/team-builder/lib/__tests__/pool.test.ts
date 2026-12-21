@@ -10,9 +10,9 @@ import {
 } from "../pool";
 
 const CHARACTERS: PoolCandidate[] = [
-  { id: "MeoMap01", name: "Mèo Mập", guildClass: GuildClass.THIET_Y },
-  { id: "LongNho02", name: "Long Nhỏ", guildClass: GuildClass.LONG_NGAM },
-  { id: "ToVan03", name: "Tố Vân", guildClass: GuildClass.TO_VAN },
+  { id: "MeoMap01", name: "Mèo Mập", guildClass: GuildClass.THIET_Y, isGuest: false },
+  { id: "LongNho02", name: "Long Nhỏ", guildClass: GuildClass.LONG_NGAM, isGuest: false },
+  { id: "ToVan03", name: "Tố Vân", guildClass: GuildClass.TO_VAN, isGuest: false },
 ];
 
 const NO_FILTER = { search: "", guildClasses: [] };
@@ -60,7 +60,7 @@ describe("countByGuildClass", () => {
   it("đếm theo lưu phái, theo thứ tự GUILD_CLASS_OPTIONS", () => {
     const counts = countByGuildClass([
       ...CHARACTERS,
-      { id: "ToVan04", name: "Tố Vân 2", guildClass: GuildClass.TO_VAN },
+      { id: "ToVan04", name: "Tố Vân 2", guildClass: GuildClass.TO_VAN, isGuest: false },
     ]);
 
     const expectedOrder = GUILD_CLASS_OPTIONS.filter((guildClass) =>

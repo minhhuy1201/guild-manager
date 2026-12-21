@@ -9,9 +9,9 @@ import {
 } from "../session-pool";
 
 const CHARACTERS: PoolCandidate[] = [
-  { id: "MeoMap01", name: "Mèo Mập", guildClass: GuildClass.THIET_Y },
-  { id: "LongNho02", name: "Long Nhỏ", guildClass: GuildClass.LONG_NGAM },
-  { id: "ToVan03", name: "Tố Vân", guildClass: GuildClass.TO_VAN },
+  { id: "MeoMap01", name: "Mèo Mập", guildClass: GuildClass.THIET_Y, isGuest: false },
+  { id: "LongNho02", name: "Long Nhỏ", guildClass: GuildClass.LONG_NGAM, isGuest: false },
+  { id: "ToVan03", name: "Tố Vân", guildClass: GuildClass.TO_VAN, isGuest: false },
 ];
 
 const RECORDS: AttendanceRecordLike[] = [

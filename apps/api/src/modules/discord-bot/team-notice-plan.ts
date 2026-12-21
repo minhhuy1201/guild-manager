@@ -1,4 +1,4 @@
-import { parseSlotId } from '@guild/shared/lib';
+import { assertNever, occupantOf, parseSlotId } from '@guild/shared/lib';
 import type { MatchFormation, NotifyMembersInput } from '@guild/shared/schemas';
 
 /** The columns of a guild member this service reads. */
@@ -20,7 +20,9 @@ export interface Placement {
 /**
  * Every placement of a formation, in the order notices are sent: match, then team, then position.
  *
- * A member who stands in two cells of one match gets one notice for it, from the first cell.
+ * A member who stands in two cells of one match gets one notice for it, from the first cell. A Guest
+ * is skipped before the roster lookup: they have no Discord ID and no attendance, so they belong in
+ * neither the "missing Discord ID" nor the "not present" group.
  *
  * @param matches - The day's saved matches, match 1 first
  * @param members - Guild members by id; a placed id missing from it is dropped
@@ -34,7 +36,10 @@ export function placementsOf(
     const seen = new Set<string>();
     const placements: Placement[] = [];
 
-    for (const [slotId, characterId] of Object.entries(match.slots)) {
+    for (const [slotId, occupantId] of Object.entries(match.slots)) {
+      const characterId = memberIdOf(occupantId);
+      if (characterId === null) continue;
+
       const coordinates = parseSlotId(slotId);
       const member = members.get(characterId);
 
@@ -55,6 +60,23 @@ export function placementsOf(
         return true;
       });
   });
+}
+
+/**
+ * The member an occupant id points at.
+ * @param occupantId - A value of `MatchFormation.slots`
+ * @returns The characterId, or null for a Guest
+ */
+function memberIdOf(occupantId: string): string | null {
+  const occupant = occupantOf(occupantId);
+  switch (occupant.kind) {
+    case 'member':
+      return occupant.characterId;
+    case 'guest':
+      return null;
+    default:
+      return assertNever(occupant);
+  }
 }
 
 /**

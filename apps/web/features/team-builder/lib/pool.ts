@@ -48,7 +48,7 @@ export function toggleGuildClass(
     : [...selected, guildClass];
 }
 
-/** Minimal shape the pool needs from a character. */
+/** Minimal shape the pool needs from a Member or a Guest. */
 export interface PoolCandidate {
   /** In-game id */
   id: string;
@@ -56,6 +56,8 @@ export interface PoolCandidate {
   name: string;
   /** Guild class */
   guildClass: GuildClass;
+  /** Whether this is a Guest, who is not a Member and never attends */
+  isGuest: boolean;
 }
 
 /**
