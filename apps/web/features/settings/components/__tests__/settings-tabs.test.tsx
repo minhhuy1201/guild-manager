@@ -128,7 +128,7 @@ describe("SettingsTabs - tab nằm trên URL", () => {
 });
 
 // Two full labels are wider than a phone screen: the tab strip overflows, the whole page widens
-// and the bottom tab bar slips off screen. Below sm the text shortens, while a screen reader still
+// and the bottom tab bar slips off screen. Below lg the text shortens, while a screen reader still
 // reads the full name.
 describe("SettingsTabs - vừa màn điện thoại", () => {
   it.each([
@@ -136,17 +136,17 @@ describe("SettingsTabs - vừa màn điện thoại", () => {
     ["Quản lý thành viên", "Thành viên"],
     ["Nghỉ phép của thành viên", "Nghỉ phép"],
   ])(
-    "tab %s: tên truy cập là nhãn đầy đủ, dưới sm hiện chữ ngắn %s",
+    "tab %s: tên truy cập là nhãn đầy đủ, dưới lg hiện chữ ngắn %s",
     (fullLabel, shortLabel) => {
       render(<SettingsTabs actor={ADMIN} />);
 
       const trigger = screen.getByRole("tab", { name: fullLabel });
 
       expect(within(trigger).getByText(shortLabel).className).toContain(
-        "sm:hidden"
+        "lg:hidden"
       );
       expect(within(trigger).getByText(fullLabel).className).toContain(
-        "max-sm:hidden"
+        "max-lg:hidden"
       );
     }
   );
@@ -155,7 +155,7 @@ describe("SettingsTabs - vừa màn điện thoại", () => {
 // Even with short names three tabs overflow a 375px screen when each keeps its icon beside its text
 // and its content width as a minimum. jsdom does no layout, so this pins the classes that stack the
 // icon over the text and let the three triggers share the row equally. They are prefixed with
-// `max-sm:` on purpose: unprefixed, `min-w-0` squeezes the longest full name on desktop.
+// `max-lg:` on purpose: unprefixed, `min-w-0` squeezes the longest full name on desktop.
 describe("SettingsTabs - ba tab chia đều một hàng trên điện thoại", () => {
   it.each([
     "Thiết lập lịch đánh",
@@ -169,8 +169,8 @@ describe("SettingsTabs - ba tab chia đều một hàng trên điện thoại", 
 
       const { className } = screen.getByRole("tab", { name: fullLabel });
 
-      expect(className).toContain("max-sm:flex-col");
-      expect(className).toContain("max-sm:min-w-0");
+      expect(className).toContain("max-lg:flex-col");
+      expect(className).toContain("max-lg:min-w-0");
     }
   );
 });

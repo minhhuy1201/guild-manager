@@ -32,7 +32,7 @@ export function GuildPillars() {
     // accessible name, and every other block on the page gets one from its own heading.
     <section
       aria-label="Định hướng của liên đoàn"
-      className="grid gap-4 md:grid-cols-3 md:grid-rows-2"
+      className="grid grid-cols-1 gap-4 md:grid-cols-3 md:grid-rows-2"
     >
       <article
         className="relative flex min-h-72 flex-col justify-end overflow-hidden rounded-container shadow-md md:col-span-2 md:row-span-2 md:min-h-[26rem]"

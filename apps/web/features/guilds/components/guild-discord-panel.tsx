@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Hash, Shield, Swords } from "lucide-react";
+import Image from "next/image";
+import { Shield } from "lucide-react";
 
 import {
   BOT_CHANNEL_PURPOSE_LABEL,
@@ -20,9 +21,11 @@ import { QueryBoundary } from "@/components/shared/query-boundary";
 import { SectionTitle } from "@/components/shared/section-title";
 import { toastSuccess } from "@/components/shared/toast";
 import { UnsavedChangesBar } from "@/components/shared/unsaved-changes-bar";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSessionRecovery } from "@/hooks/use-session-recovery";
 import { errorMessageOf } from "@/lib/error-message";
+import { GUILD_CLASS_IMAGE, guildClassSurface } from "@/lib/guild-class";
 import { combineQueries } from "@/lib/query-group";
 import {
   useClassRoles,
@@ -31,12 +34,19 @@ import {
   useUpdateClassRoles,
   useUpdateGuildDiscordConfig,
 } from "../hooks/use-guild-discord";
+import { CHANNEL_PURPOSE_DISPLAY } from "../lib/channel-purposes";
 import {
   changedCount,
   channelPickOptions,
   rolePickOptions,
 } from "../lib/discord-picks";
 import { DiscordPickField } from "./discord-pick-field";
+
+/**
+ * The grid of dropdowns. `grid-cols-1` is load-bearing: an implicit column grows to its longest
+ * unbroken channel name and widens the whole page on a phone.
+ */
+const FIELD_GRID = "grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2";
 
 /** Shown in the save bar when a save failed without a message of its own. */
 const SAVE_FALLBACK_ERROR = "Không lưu được cấu hình Discord.";
@@ -143,70 +153,93 @@ function GuildDiscordForm({ config, classRoles, server }: GuildDiscordFormProps)
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-4">
-        <SectionTitle>Discord của {config.guildName}</SectionTitle>
-        {config.roleId === null ? (
-          <ErrorNotice
-            message={`${config.guildName} chưa nối Discord: chưa chọn role bang. Thành viên đã có vẫn đăng nhập được, nhưng người mới chưa vào được và bot chưa ping được bang.`}
-          />
-        ) : null}
-        <p className="text-sm text-muted-foreground">
-          Danh sách lấy trực tiếp từ server Discord. Kênh bot không xem được sẽ không có trong danh
-          sách.
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <DiscordPickField
-            id="guild-role"
-            label="Role bang"
-            icon={<Shield />}
-            value={guildPicks.roleId}
-            options={rolePickOptions(server.roles, guildPicks.roleId)}
-            onChange={(roleId) => setGuildDraft({ ...guildPicks, roleId })}
-          />
-          {BOT_CHANNEL_PURPOSES.map((purpose) => (
-            <DiscordPickField
-              key={purpose}
-              id={`guild-channel-${purpose}`}
-              label={`Kênh ${BOT_CHANNEL_PURPOSE_LABEL[purpose]}`}
-              icon={<Hash />}
-              value={guildPicks.channels[purpose]}
-              options={channelPickOptions(
-                purpose,
-                server.channels,
-                guildPicks.channels[purpose]
-              )}
-              onChange={(channelId) =>
-                setGuildDraft({
-                  ...guildPicks,
-                  channels: { ...guildPicks.channels, [purpose]: channelId },
-                })
-              }
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          <SectionTitle>Discord của {config.guildName}</SectionTitle>
+          {config.roleId === null ? (
+            <ErrorNotice
+              message={`${config.guildName} chưa nối Discord: chưa chọn role bang. Thành viên đã có vẫn đăng nhập được, nhưng người mới chưa vào được và bot chưa ping được bang.`}
             />
-          ))}
-        </div>
-      </section>
+          ) : null}
+          <p className="text-sm text-muted-foreground">
+            Danh sách lấy trực tiếp từ server Discord. Kênh bot không xem được sẽ không có trong danh
+            sách.
+          </p>
+          <div className={FIELD_GRID}>
+            <DiscordPickField
+              id="guild-role"
+              label="Role bang"
+              icon={<Shield />}
+              hint="Người mới cần role này để vào bang. Bot ping role này khi gọi cả bang."
+              value={guildPicks.roleId}
+              options={rolePickOptions(server.roles, guildPicks.roleId)}
+              onChange={(roleId) => setGuildDraft({ ...guildPicks, roleId })}
+            />
+            {BOT_CHANNEL_PURPOSES.map((purpose) => {
+              const { icon: Icon, hint } = CHANNEL_PURPOSE_DISPLAY[purpose];
+
+              return (
+                <DiscordPickField
+                  key={purpose}
+                  id={`guild-channel-${purpose}`}
+                  label={`Kênh ${BOT_CHANNEL_PURPOSE_LABEL[purpose]}`}
+                  icon={<Icon />}
+                  hint={hint}
+                  value={guildPicks.channels[purpose]}
+                  options={channelPickOptions(
+                    purpose,
+                    server.channels,
+                    guildPicks.channels[purpose]
+                  )}
+                  onChange={(channelId) =>
+                    setGuildDraft({
+                      ...guildPicks,
+                      channels: { ...guildPicks.channels, [purpose]: channelId },
+                    })
+                  }
+                />
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       {classPicks ? (
-        <section className="flex flex-col gap-4">
-          <SectionTitle>Role phái</SectionTitle>
-          <p className="text-sm text-muted-foreground">
-            Chung cho cả Liên đoàn. Mỗi role chỉ gán được cho một phái.
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {GUILD_CLASS_OPTIONS.map((guildClass) => (
-              <DiscordPickField
-                key={guildClass}
-                id={`class-role-${guildClass}`}
-                label={GUILD_CLASS_LABEL[guildClass]}
-                icon={<Swords />}
-                value={classPicks[guildClass]}
-                options={rolePickOptions(server.roles, classPicks[guildClass])}
-                onChange={(roleId) => setClassDraft({ ...classPicks, [guildClass]: roleId })}
-              />
-            ))}
-          </div>
-        </section>
+        <Card>
+          <CardContent className="flex flex-col gap-4">
+            <SectionTitle>Role phái</SectionTitle>
+            <p className="text-sm text-muted-foreground">
+              Chung cho cả Liên đoàn. Mỗi role chỉ gán được cho một phái.
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {GUILD_CLASS_OPTIONS.map((guildClass) => (
+                <div
+                  key={guildClass}
+                  className="rounded-inner border p-3"
+                  style={guildClassSurface(guildClass)}
+                >
+                  <DiscordPickField
+                    id={`class-role-${guildClass}`}
+                    label={GUILD_CLASS_LABEL[guildClass]}
+                    icon={
+                      <Image
+                        src={GUILD_CLASS_IMAGE[guildClass]}
+                        alt=""
+                        width={32}
+                        height={32}
+                        className="size-8 rounded-full object-cover"
+                      />
+                    }
+                    value={classPicks[guildClass]}
+                    options={rolePickOptions(server.roles, classPicks[guildClass])}
+                    onChange={(roleId) => setClassDraft({ ...classPicks, [guildClass]: roleId })}
+                  />
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       ) : null}
 
       {changes > 0 ? (
@@ -232,10 +265,12 @@ const SKELETON_FIELDS = 8;
  */
 function GuildDiscordSkeleton() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {Array.from({ length: SKELETON_FIELDS }, (_, index) => (
-        <Skeleton key={index} className="h-14 w-full rounded-lg" />
-      ))}
-    </div>
+    <Card>
+      <CardContent className={FIELD_GRID}>
+        {Array.from({ length: SKELETON_FIELDS }, (_, index) => (
+          <Skeleton key={index} className="h-20 w-full rounded-lg" />
+        ))}
+      </CardContent>
+    </Card>
   );
 }

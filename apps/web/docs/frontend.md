@@ -688,7 +688,7 @@ One scale for every control, written in `components/ui/` and nowhere else:
   take `max-sm:size-10`, `TabsList` takes `h-12` (its tabs sit inside a 3px padding). A small size
   is for a dense row on a desk screen; on a phone it would be a target a thumb misses.
 
-One exception: the settings tab strip stacks each trigger's icon over a short name below `sm`, so
+One exception: the settings tab strip stacks each trigger's icon over a short name below `lg`, so
 its `TabsList` drops `h-12` for `h-auto` and sizes to its content, still above the 44px floor.
 
 A screen that needs something smaller takes the existing `sm`/`xs` variant — never a hand-written
@@ -714,8 +714,11 @@ The app is used on phones first - members open it from a Discord link. What it m
   and `xs` buttons grow to `h-10`, `icon-sm` and `icon-xs` to `size-10`, and `TabsList` to `h-12`
   (see *Control sizes*). A hand-made control (the attendance grid's cells) takes `size-10` itself.
 - **The page never scrolls sideways.** A wide table scrolls inside its own container; a row of
-  controls stacks or shortens its labels below `sm` (the settings tabs keep their full names as
-  `aria-label` and show short ones).
+  controls stacks or shortens its labels below `sm`. The settings tabs do it below `lg`, because
+  four full names need about 940px (they keep the full names as `aria-label`).
+- **A grid that gets its columns from a breakpoint also writes `grid-cols-1`.** An implicit column
+  is as wide as its longest unbroken text (a Discord channel name, a prize name), so it widens the
+  page past the phone, and `truncate` inside it never applies.
 - **A short screen** (`max-height: 500px`, a phone turned sideways) **does not pin the header**:
   pinned, it and a save bar took 40% of the height. The save bars stay pinned.
 - **A dialog scrolls inside itself** (`max-h-[calc(100dvh-2rem)]` in `components/ui/dialog.tsx`), so
@@ -786,9 +789,9 @@ a selected state. The convention:
   paint, and until it is measured the active link draws its own underline so a server-rendered page
   is never unmarked. Only colour and the bar's transform change, so the row never shifts.
   Each entry is a plain `Link` styled with `buttonVariants`, never a `Button` rendering a link: Base
-  UI gives that anchor `role="button"`, and navigation must read as links. From `sm` to `lg` the
-  entries show their short names (the full name stays their `aria-label`) and the guild's name
-  drops to screen readers, so the header holds one line on a phone turned sideways or a tablet.
+  UI gives that anchor `role="button"`, and navigation must read as links. From `sm` to `lg` each
+  entry stacks its icon over a small name, and up to `xl` the guild's name drops to screen readers:
+  side by side the row needs about 850px, so it pushed the avatar off a tablet.
   Below `sm` the header keeps only the seal and the avatar, and the same entries (`nav-items.ts`)
   move to `mobile-tab-bar.tsx`, fixed to the bottom of the screen with a short name under each icon;
   the jade bar sits on its top edge. The bar's height is reserved through `--app-bottom-inset`

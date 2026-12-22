@@ -60,10 +60,10 @@ export function GuildSwitcher({
         )}
       >
         {children}
-        {/* The chevron is what says "this opens"; under `lg` the seal alone leads, so it hides. */}
+        {/* The chevron is what says "this opens"; under `xl` the seal alone leads, so it hides. */}
         <ChevronDown
           aria-hidden
-          className="hidden size-4 shrink-0 text-muted-foreground lg:block"
+          className="hidden size-4 shrink-0 text-muted-foreground xl:block"
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent
