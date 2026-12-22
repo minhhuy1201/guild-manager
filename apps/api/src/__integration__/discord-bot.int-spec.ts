@@ -1,12 +1,11 @@
-import { GuildClass, GuildRole } from '@guild/shared/enums';
+import { BotChannelPurpose, GuildClass, GuildRole } from '@guild/shared/enums';
 
 import { vn } from '../__tests__/vn-date';
 import { AttendanceModule } from '../modules/attendance/attendance.module';
 import { BattleSessionsModule } from '../modules/battle-sessions/battle-sessions.module';
 import {
   ActorResolver,
-  AdminAlertService,
-  DmSenderService,
+  DiscordRestClient,
   GUILD_CHOICES,
   ReminderService,
 } from '../modules/discord-bot/discord-bot.public';
@@ -30,6 +29,9 @@ const MEMBER_B = 'bot-discord-member-b';
 const SCRIM_A = 'bot-scrim-a';
 const SCRIM_B = 'bot-scrim-b';
 
+const CHANNEL_A = '300000000000000001';
+const CHANNEL_B = '300000000000000002';
+
 /** A Thursday scrim of the open week whose deadline falls due for today's reminder. */
 const SCRIM = {
   dateTime: vn('2026-07-23T20:00'),
@@ -40,7 +42,7 @@ const SCRIM = {
 
 /**
  * The Discord bot's per-Guild behaviour against a real PostgreSQL with two Guilds: the cron reminds
- * each Guild's own members about its own battle days and alerts its own channel, an Admin picks the
+ * each Guild's own members about its own battle days in its own channel, an Admin picks the
  * Guild they act in, and the `bang` choices are the Guild rows.
  */
 describe('Discord bot across Guilds (real Postgres)', () => {
@@ -92,7 +94,27 @@ describe('Discord bot across Guilds (real Postgres)', () => {
     await prisma.battleSession.createMany({
       data: [
         { ...SCRIM, id: SCRIM_A, guildId: GUILD_A },
-        { ...SCRIM, id: SCRIM_B, guildId: GUILD_B },
+        {
+          ...SCRIM,
+          // Another hour, so each Guild's message names a deadline of its own.
+          deadline: vn('2026-07-23T09:00'),
+          id: SCRIM_B,
+          guildId: GUILD_B,
+        },
+      ],
+    });
+    await prisma.botChannel.createMany({
+      data: [
+        {
+          guildId: GUILD_A,
+          purpose: BotChannelPurpose.BANG_CHIEN,
+          channelId: CHANNEL_A,
+        },
+        {
+          guildId: GUILD_B,
+          purpose: BotChannelPurpose.BANG_CHIEN,
+          channelId: CHANNEL_B,
+        },
       ],
     });
   });
@@ -104,6 +126,7 @@ describe('Discord bot across Guilds (real Postgres)', () => {
 
   /** Remove every row this suite writes; Guild Wars are generated at read time, so all of them go. */
   async function cleanUp(): Promise<void> {
+    await prisma.botChannel.deleteMany({});
     await prisma.battleSession.deleteMany({});
     await prisma.character.deleteMany({
       where: { id: { startsWith: 'bot-' } },
@@ -111,18 +134,9 @@ describe('Discord bot across Guilds (real Postgres)', () => {
   }
 
   describe('the reminder cron', () => {
-    it('reminds each Guild’s members about that Guild’s days and alerts that Guild’s channel', async () => {
-      const sendAll = jest
-        .spyOn(harness.get(DmSenderService), 'sendAll')
-        .mockImplementation((recipients) =>
-          Promise.resolve(
-            recipients.map((recipient) =>
-              recipient.discordId === MEMBER_A ? 'blocked' : 'sent',
-            ),
-          ),
-        );
+    it('reminds each Guild’s members about that Guild’s days in that Guild’s channel', async () => {
       const post = jest
-        .spyOn(harness.get(AdminAlertService), 'post')
+        .spyOn(harness.get(DiscordRestClient), 'postMessage')
         .mockResolvedValue(undefined);
 
       const outcomes = await harness.get(ReminderService).runScheduled();
@@ -131,15 +145,22 @@ describe('Discord bot across Guilds (real Postgres)', () => {
         GUILD_A,
         GUILD_B,
       ]);
-      const recipients = sendAll.mock.calls.map(([batch]) =>
-        batch.map((recipient) => recipient.discordId),
+      const posts = new Map(post.mock.calls);
+      // One message per Guild and no alert: nobody is pinged about the other Guild's day.
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(posts.get(CHANNEL_A)?.allowed_mentions?.users).toHaveLength(2);
+      expect(posts.get(CHANNEL_A)?.allowed_mentions?.users).toEqual(
+        expect.arrayContaining([ADMIN_A, MEMBER_A]),
       );
-      // One batch per Guild: nobody is reminded about the other Guild's day.
-      expect(recipients).toHaveLength(2);
-      expect(recipients).toContainEqual([ADMIN_A, MEMBER_A]);
-      expect(recipients).toContainEqual([MEMBER_B]);
-      // Only Guild A had someone unreachable, so only its alert fired.
-      expect(post.mock.calls.map(([guildId]) => guildId)).toEqual([GUILD_A]);
+      expect(posts.get(CHANNEL_B)?.allowed_mentions?.users).toEqual([MEMBER_B]);
+      expect(posts.get(CHANNEL_A)?.embeds?.[0].description).toContain('11:00');
+      expect(posts.get(CHANNEL_A)?.embeds?.[0].description).not.toContain(
+        '09:00',
+      );
+      expect(posts.get(CHANNEL_B)?.embeds?.[0].description).toContain('09:00');
+      expect(posts.get(CHANNEL_B)?.embeds?.[0].description).not.toContain(
+        '11:00',
+      );
     });
   });
 

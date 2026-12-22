@@ -98,6 +98,16 @@ describe("GuildDiscordPanel", () => {
     expect(screen.getByText("Role phái")).not.toBeNull();
   });
 
+  it("ô kênh Bang chiến nói rõ bot đăng cả đội hình lẫn tin nhắc điểm danh ở đó", () => {
+    q.config.current = config("1");
+
+    render(<GuildDiscordPanel isAdmin />);
+
+    expect(
+      screen.getByText("Bot đăng đội hình bang chiến và nhắc điểm danh ở đây.")
+    ).not.toBeNull();
+  });
+
   it("Đương Gia: thấy role và kênh của bang mình, không thấy khối Role phái", () => {
     q.config.current = config("1");
 

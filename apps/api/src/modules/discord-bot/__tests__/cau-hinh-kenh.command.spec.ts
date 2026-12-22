@@ -163,7 +163,7 @@ describe('/cau-hinh-kenh', () => {
     expect(postMessage).not.toHaveBeenCalled();
   });
 
-  it('muc-dich = ADMIN_ALERT: đặt kênh admin, nói rõ kênh nhận cả lỗi lẫn người không nhận được tin nhắc', async () => {
+  it('muc-dich = ADMIN_ALERT: đặt kênh admin, nói rõ kênh nhận cả lỗi lẫn người không nhận được tin nhắn đội hình', async () => {
     const postMessage = jest.fn().mockResolvedValue(undefined);
     const { deps, set } = makeDeps(actor(GuildRole.ADMIN), postMessage);
 
@@ -175,10 +175,24 @@ describe('/cau-hinh-kenh', () => {
     expect(set).toHaveBeenCalledWith(GUILD, 'ADMIN_ALERT', '424242');
     expect(postMessage).toHaveBeenCalledWith('424242', {
       content:
-        '✅ Channel này đã được đặt làm kênh "Cảnh báo admin" của Mèo Mập Giang Hồ: nơi bot báo lỗi và danh sách người không nhận được tin nhắc điểm danh.',
+        '✅ Channel này đã được đặt làm kênh "Cảnh báo admin" của Mèo Mập Giang Hồ: nơi bot báo lỗi và danh sách người không nhận được tin nhắn đội hình.',
     });
     expect(reply.data.content).toBe(
-      'Đã lưu kênh "Cảnh báo admin" cho Mèo Mập Giang Hồ. Từ giờ đây là nơi bot báo lỗi và danh sách người không nhận được tin nhắc điểm danh.',
+      'Đã lưu kênh "Cảnh báo admin" cho Mèo Mập Giang Hồ. Từ giờ đây là nơi bot báo lỗi và danh sách người không nhận được tin nhắn đội hình.',
+    );
+  });
+
+  it('muc-dich = BANG_CHIEN: câu xác nhận nói cả việc nhắc điểm danh', async () => {
+    const postMessage = jest.fn().mockResolvedValue(undefined);
+    const { deps } = makeDeps(actor(GuildRole.ADMIN), postMessage);
+
+    const reply = await cauHinhKenhCommand.execute(
+      withPurpose('BANG_CHIEN'),
+      deps,
+    );
+
+    expect(reply.data.content).toBe(
+      'Đã lưu kênh "Bang chiến" cho Mèo Mập Giang Hồ. Từ giờ đây là nơi bot đăng đội hình bang chiến, nhắc điểm danh, và được tin nhắn đội hình trỏ tới.',
     );
   });
 

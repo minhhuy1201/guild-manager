@@ -31,10 +31,10 @@ export class ReminderController {
    * The body is not run through `verifyResponse`: this shape is internal to the job, never part of
    * the api ↔ web contract that `packages/shared` owns, and the caller ignores it.
    *
-   * The body carries the outcome, including who could not be reached, so the Vercel log shows what
+   * The body carries the outcome, including who could not be pinged, so the Vercel log shows what
    * a quiet morning did without reading Discord.
    *
-   * A run that threw, or left someone without their reminder, also posts in the admin channel; a
+   * A run that threw, or had no channel to remind in, also posts in the admin channel; a
    * thrown error still fails the request so Vercel records it.
    *
    * Always the `today` scope: the schedule is the daily rule, and only an admin asking by hand may

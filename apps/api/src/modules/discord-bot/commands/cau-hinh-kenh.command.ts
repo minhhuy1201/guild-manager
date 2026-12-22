@@ -35,13 +35,13 @@ const PURPOSE_CHOICES = BOT_CHANNEL_PURPOSES.map((purpose) => ({
  */
 const PURPOSE_ROLE: Record<BotChannelPurpose, string> = {
   [BotChannelPurpose.BANG_CHIEN]:
-    'bot đăng đội hình bang chiến và tin nhắn đội hình trỏ tới',
+    'bot đăng đội hình bang chiến, nhắc điểm danh, và được tin nhắn đội hình trỏ tới',
   [BotChannelPurpose.BAO_BAN]: 'thông báo đội hình nhắc mọi người báo bận',
   [BotChannelPurpose.NGHICH_THUY_HAN]: 'lời chào /chao-mung chỉ tới',
   [BotChannelPurpose.KHAM_ACC]: 'lời chào /chao-mung nhắc người mới up gear',
   [BotChannelPurpose.GENERAL_NOTI]: 'bot gửi thông báo chung',
   [BotChannelPurpose.ADMIN_ALERT]:
-    'bot báo lỗi và danh sách người không nhận được tin nhắc điểm danh',
+    'bot báo lỗi và danh sách người không nhận được tin nhắn đội hình',
   [BotChannelPurpose.POV]: 'bot đăng POV mới nộp',
 };
 

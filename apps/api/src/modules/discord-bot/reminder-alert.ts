@@ -1,7 +1,7 @@
 import { MAX_CONTENT_LENGTH } from './discord.constants';
 import { takeWithinLimit } from './message-limits';
 
-/** The three groups of people a reminder run could not reach, each by character name. */
+/** The three groups of people a direct message could not reach, each by name. */
 export interface UndeliveredGroups {
   /** No Discord ID filled in, so there was nobody to message */
   unlinked: string[];
@@ -10,10 +10,6 @@ export interface UndeliveredGroups {
   /** Not sent for any other reason: a rate limit, the time budget, a Discord error */
   unsent: string[];
 }
-
-/** What the reminder's `unsent` line tells the admin to do about it. */
-export const REMINDER_UNSENT_LABEL =
-  'Chưa gửi được (chạy /nhac-diem-danh để nhắc bù)';
 
 /**
  * Heading of each group, in the order they are listed. `unsent` is the caller's: what to do about
@@ -75,16 +71,34 @@ export function undeliveredLines(
   });
 }
 
+/** Where an admin picks the channel the reminder is posted in. */
+const HOW_TO_PICK_CHANNEL =
+  'ADMIN chọn trong Thiết lập / Bang hội, hoặc chạy /cau-hinh-kenh trong channel muốn dùng.';
+
+/** What an admin grants the bot when Discord refuses the post. */
+const HOW_TO_GRANT =
+  'Bật View Channel, Send Messages, Embed Links cho bot ở channel đó.';
+
+/** What `/nhac-diem-danh` answers when the Guild has no "Bang chiến" channel. */
+export const REMINDER_NO_CHANNEL_REPLY = `Chưa nhắc được: chưa chọn channel "Bang chiến". ${HOW_TO_PICK_CHANNEL}`;
+
+/** What `/nhac-diem-danh` answers when Discord refuses the post for lack of permission. */
+export const REMINDER_FORBIDDEN_REPLY = `Chưa nhắc được: bot thiếu quyền ở channel Bang chiến. ${HOW_TO_GRANT}`;
+
 /**
- * The admin alert for a scheduled reminder that left some people unreached.
- * @param groups - Who the run could not reach
- * @returns The message to post in the admin channel
+ * The admin alert for a scheduled reminder with people to remind and no channel to do it in.
+ * @returns The sentence to post in the admin channel
  */
-export function reminderUndeliveredText(groups: UndeliveredGroups): string {
-  return [
-    '⚠️ Nhắc điểm danh 9h: có người không nhận được tin nhắc.',
-    ...undeliveredLines(groups, REMINDER_UNSENT_LABEL),
-  ].join('\n');
+export function reminderNoChannelText(): string {
+  return `⚠️ Nhắc điểm danh 9h chưa đăng được: chưa chọn channel "Bang chiến". ${HOW_TO_PICK_CHANNEL} Sau đó chạy /nhac-diem-danh để nhắc bù.`;
+}
+
+/**
+ * The admin alert for a scheduled reminder Discord refused for lack of permission.
+ * @returns The sentence to post in the admin channel
+ */
+export function reminderForbiddenText(): string {
+  return `⚠️ Nhắc điểm danh 9h thất bại: bot thiếu quyền ở channel Bang chiến. ${HOW_TO_GRANT} Sau đó chạy /nhac-diem-danh để nhắc bù.`;
 }
 
 /**
