@@ -29,7 +29,7 @@ const RESERVED_LENGTH = 300;
 /**
  * Whether the run reached everyone it meant to.
  * @param groups - Who the run could not reach
- * @returns true when at least one person did not get their reminder
+ * @returns true when at least one person did not get their direct message
  */
 export function hasUndelivered(groups: UndeliveredGroups): boolean {
   return [groups.unlinked, groups.blocked, groups.unsent].some(
@@ -38,7 +38,7 @@ export function hasUndelivered(groups: UndeliveredGroups): boolean {
 }
 
 /**
- * The lines naming who did not get a reminder, one per non-empty group.
+ * The lines naming who a direct message did not reach, one per non-empty group.
  *
  * Each group's names are trimmed to an equal share of one Discord message, so a crowded group
  * cannot push the others out and the whole text is always postable.

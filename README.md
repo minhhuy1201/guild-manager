@@ -118,7 +118,7 @@ process: Discord `POST`s each interaction — a slash command or a button press 
 
 Both attendance commands reply with a private message whose buttons record attendance through the
 same service the website writes through. An absence reason can still only be typed on the website.
-A Vercel Cron job posts the same reminder every morning for deadlines falling the next day, and
+A Vercel Cron job posts the same reminder every morning for the deadlines due for a reminder that day, and
 `/xep-team` can push the day's roster images into the announcement channel from the website.
 
 Adding a command is one file in `apps/api/src/modules/discord-bot/commands/` plus one line in

@@ -235,10 +235,7 @@ describe('ReminderService.run', () => {
   // The leave arrives as one more record from AttendanceService, so "has a record" stays the whole test.
   it('không nhắc người có lần nghỉ phủ trận, vẫn nhắc người khác', async () => {
     const { service, postMessage } = makeService({
-      members: [
-        { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
-        { id: 'cun', name: 'Cún', discordId: '222' },
-      ],
+      members: TWO_MEMBERS,
       records: [
         {
           characterId: 'meo-beo',
@@ -261,10 +258,7 @@ describe('ReminderService.run', () => {
   // Auto-attend arrives the same way as a leave: one more record from AttendanceService.
   it('không nhắc người đang bật tự động điểm danh, vẫn nhắc người khác', async () => {
     const { service, postMessage } = makeService({
-      members: [
-        { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
-        { id: 'cun', name: 'Cún', discordId: '222' },
-      ],
+      members: TWO_MEMBERS,
       records: [
         {
           characterId: 'meo-beo',
