@@ -46,7 +46,7 @@ export function GrantChecklist<T extends string>({
       <legend className="px-1 text-sm font-medium text-muted-foreground">
         {legend}
       </legend>
-      <div className="grid gap-x-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
         {options.map((option) => {
           const id = `${idPrefix}-${option}`;
 
