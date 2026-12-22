@@ -540,10 +540,7 @@ describe('InteractionRouter', () => {
           status: 'sent',
           sessionCount: 2,
           missingCount: 5,
-          deliveredCount: 5,
           unlinked: [],
-          blocked: [],
-          unsent: [],
         }),
       );
 
@@ -551,7 +548,7 @@ describe('InteractionRouter', () => {
       await backgroundDone();
 
       expect(edit).toHaveBeenCalledWith('777', 'interaction-token', {
-        content: 'Đã nhắc 5/5 người cho 2 ngày đánh.',
+        content: 'Đã nhắc 5 người cho 2 ngày đánh.',
       });
     });
 

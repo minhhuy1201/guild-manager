@@ -79,7 +79,7 @@ by default, and each writes to whatever database it names.
 | `DISCORD_ADMIN_IDS` | The guild admin's Discord ID. **Forget this and nobody can sign in**, because no `Character` has a `discordId` yet |
 | `DISCORD_PUBLIC_KEY` | Public key of the production Discord Application (General Information), 64 hex characters. **Set it before the first deploy that ships the bot**: it is required, so a missing value kills the API at boot — and because the web app has no other backend, the whole site goes down with it |
 | `DISCORD_GUILD_ID` | Id of the Federation's Discord server (Developer Mode → right-click the server → Copy Server ID), the same value as in `apps/api/.env.production`. The "Bang hội" settings tab lists this server's roles and channels. **Set it before merging the PR that ships the Federation's Discord configuration**: it is required, so a missing value kills the API at boot, and the web app has no other backend |
-| `DISCORD_BOT_TOKEN` | Bot token of **this environment's** Discord Application (Bot → Reset Token) — mark Sensitive. The reminder job sends its DMs with it. **Set it before merging the PR that ships the reminder**: required, so a missing value kills the API at boot |
+| `DISCORD_BOT_TOKEN` | Bot token of **this environment's** Discord Application (Bot → Reset Token) - mark Sensitive. The reminder job posts its message with it. **Set it before merging the PR that ships the reminder**: required, so a missing value kills the API at boot |
 | `CRON_SECRET` | Secret guarding `GET /api/cron/attendance-reminder`, at least 32 characters (`openssl rand -hex 32`) — mark Sensitive. Vercel attaches it to the scheduled call by itself once the variable exists. **Set it before merging the PR that ships the reminder**: required, so a missing value kills the API at boot |
 | `WEB_ORIGIN` | The web app's real origin (`https://…`) — CORS matches this value exactly |
 | `WEB_PREVIEW_PROJECT` | The web app's Vercel project name (`mmgh-nth`) — makes CORS also accept that project's preview domains. Optional; omit it and only `WEB_ORIGIN` is allowed |
@@ -769,11 +769,13 @@ fires against an unguarded endpoint.
   Vietnam time. The job's rule compares Vietnam calendar dates only, so the whole window gives the
   same answer.
 - Last run: Vercel → the api project → Cron Jobs.
-- The reminder needs no channel: it sends one DM per member still missing an answer. The migration
-  that ships with it deletes the leftover `ATTENDANCE_REMINDER` row, and CI applies it on merge.
-- **Before merging** the PR that ships this, type `/cau-hinh-kenh muc-dich:Cảnh báo admin` once in the
-  admin channel. A run that could not reach some members posts its list to `ADMIN_ALERT`; without it
-  the list only reaches the log and Vercel, as one `warn` line.
+- The reminder is posted in each Guild's "Bang chiến" channel and pings the members still missing an
+  answer. **Before merging** the PR that ships this, pick that channel for each Guild (`/thiet-lap`,
+  tab "Bang hội", or `/cau-hinh-kenh`) and give the bot View Channel, Send Messages and Embed Links
+  there.
+- **Before merging** the PR that ships the reminder, type `/cau-hinh-kenh muc-dich:Cảnh báo admin`
+  once in the admin channel. A run that fails, or has no "Bang chiến" channel to post in, is reported
+  to `ADMIN_ALERT`; without it the report only reaches the log and Vercel.
 - **After the deploy**, run `pnpm --filter api discord:register`: `/cau-hinh-kenh` now requires
   `muc-dich`, and `/nhac-diem-danh` has its deferred reply. Until then Discord shows the old command
   shapes.
@@ -785,8 +787,8 @@ fires against an unguarded endpoint.
   Its `pham-vi` option defaults to `today`, the cron's own rule; `week` reaches every open deadline
   of the week instead. After changing a command's options, run `pnpm --filter api discord:register`
   by hand so Discord shows them.
-- The job **deliberately has no duplicate protection**. If Vercel fires twice each member gets the same
-  DM twice; one extra ping is cheaper than maintaining a "sent today" state table.
+- The job **deliberately has no duplicate protection**. If Vercel fires twice each member is pinged
+  twice; one extra ping is cheaper than maintaining a "sent today" state table.
 
 ### The POV command and channel
 
@@ -815,10 +817,12 @@ it, and the cron walks every Guild.
   pick a Guild. The choices are a fixed list in `discord-bot/guild-option.ts`: a third Guild needs a
   line there and another `discord:register`.
 - `bang` only takes effect for an Admin; for everyone else the bot ignores it and uses their own Guild.
-- The reminder cron reminds each Guild's members about that Guild's battle days and posts its failures
-  and unreachable members to that Guild's own `ADMIN_ALERT` channel. **Before merging**, type
+- The reminder cron posts each Guild's reminder about that Guild's battle days in that Guild's own
+  "Bang chiến" channel, and reports a failed run or a missing channel to that Guild's own
+  `ADMIN_ALERT` channel. **Before merging**, pick each Guild's "Bang chiến" channel, give the bot View
+  Channel, Send Messages and Embed Links there, and type
   `/cau-hinh-kenh muc-dich:Cảnh báo admin bang:<Guild>` in each Guild's admin channel; a Guild without
-  one logs a warning and nothing else.
+  an admin channel only logs a warning.
 - The cron response body is now one outcome per Guild id, not a single outcome.
 
 ### Health check

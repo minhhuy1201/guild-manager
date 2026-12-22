@@ -4,9 +4,12 @@ import type { BattleSession } from '@guild/shared/schemas';
 import { FixedClock } from '../../../common';
 import type { MessagePayload } from '../commands/command.types';
 import { DiscordApiError } from '../discord-rest';
-import { reminderFailureText } from '../reminder-alert';
+import {
+  reminderFailureText,
+  reminderForbiddenText,
+  reminderNoChannelText,
+} from '../reminder-alert';
 import { AdminAlertService } from '../admin-alert.service';
-import { DmSenderService } from '../dm-sender.service';
 import { ReminderService } from '../reminder.service';
 
 /** The active Guild every call in this spec acts in. */
@@ -45,6 +48,8 @@ function session(overrides: Partial<BattleSession> = {}): BattleSession {
 interface Options {
   adminChannelId?: string | null;
   adminChannelGet?: jest.Mock;
+  /** The Guild's "Bang chiến" channel; null means none is picked. */
+  battleChannelId?: string | null;
   sessions?: BattleSession[];
   records?: {
     characterId: string;
@@ -54,18 +59,17 @@ interface Options {
   }[];
   members?: { id: string; name: string; discordId: string | null }[];
   now?: Date;
-  /** Discord's refusal when opening a DM, by Discord ID; anyone absent receives theirs. */
-  dmErrors?: Record<string, Error>;
-  sendAllError?: Error;
+  /** Discord's refusal of every post into the battle channel. */
+  postError?: Error;
   /** The Guilds the cron walks; defaults to Giang Hồ alone. */
   guildIds?: string[];
 }
 
-/** One DM handed to the sender. */
-interface SentDm {
-  discordId: string;
-  payload: MessagePayload;
-}
+/** One message the bot posted. */
+type Post = [channelId: string, payload: MessagePayload];
+
+/** The channel a Guild picked as "Bang chiến" unless a test says otherwise. */
+const BATTLE_CHANNEL = 'battle';
 
 /**
  * Build the service around stubbed collaborators.
@@ -73,7 +77,11 @@ interface SentDm {
  * @returns The service plus the mocks, for assertions
  */
 function makeService(options: Options = {}) {
-  const postMessage = jest.fn().mockResolvedValue(undefined);
+  const postMessage = jest.fn((channelId: string) =>
+    options.postError && channelId.startsWith(BATTLE_CHANNEL)
+      ? Promise.reject(options.postError)
+      : Promise.resolve(),
+  );
   const listByWeek = jest
     .fn()
     .mockResolvedValue(options.sessions ?? [session()]);
@@ -90,41 +98,31 @@ function makeService(options: Options = {}) {
         options.adminChannelId === undefined ? '999' : options.adminChannelId,
       ),
     );
-  // The real sender over a faked Discord, so a refusal reaches the service the way it would live.
-  const dmRest = {
-    openDm: jest.fn((discordId: string) => {
-      const error = options.dmErrors?.[discordId];
+  const find = jest.fn(async (guildId: string, purpose: string) => {
+    const channelId =
+      purpose === 'ADMIN_ALERT'
+        ? ((await get(guildId, purpose)) as string | null)
+        : options.battleChannelId === undefined
+          ? BATTLE_CHANNEL
+          : options.battleChannelId;
 
-      return error ? Promise.reject(error) : Promise.resolve(`dm-${discordId}`);
-    }),
-    postMessage: jest.fn().mockResolvedValue(undefined),
-  };
+    return { channelId, guildName: 'Mèo Mập Giang Hồ' };
+  });
   const clock = new FixedClock(options.now ?? NOW);
-  const dmSender = new DmSenderService(dmRest as never, clock);
-  const sendAll = jest.spyOn(dmSender, 'sendAll');
-
-  if (options.sendAllError) sendAll.mockRejectedValue(options.sendAllError);
-
   const listRowsInGuild = jest
     .fn()
     .mockResolvedValue(
       options.members ?? [{ id: 'meo-beo', name: 'Mèo Béo', discordId: '111' }],
     );
   const sweep = jest.fn().mockResolvedValue(0);
+  const channels = { find };
   const service = new ReminderService(
     { listByWeek } as never,
     { getRecords, getRecordsForSessions } as never,
     { listRowsInGuild } as never,
-    new AdminAlertService(
-      {
-        find: async (guildId: string, purpose: string) => ({
-          channelId: (await get(guildId, purpose)) as string | null,
-          guildName: 'Mèo Mập Giang Hồ',
-        }),
-      } as never,
-      { postMessage } as never,
-    ),
-    dmSender,
+    new AdminAlertService(channels as never, { postMessage } as never),
+    channels as never,
+    { postMessage } as never,
     clock,
     { get: () => 'https://mmgh-nth.vercel.app' } as never,
     { ids: () => Promise.resolve(options.guildIds ?? ['giang-ho']) } as never,
@@ -134,7 +132,7 @@ function makeService(options: Options = {}) {
   return {
     service,
     postMessage,
-    sendAll,
+    find,
     listByWeek,
     listRowsInGuild,
     getRecords,
@@ -145,50 +143,99 @@ function makeService(options: Options = {}) {
 }
 
 /**
- * The DMs a mocked `sendAll` call received.
- * @param sendAll - The mock
- * @returns The recipients of the first call
+ * Every post a mocked `postMessage` received.
+ * @param postMessage - The mock
+ * @returns Channel and payload of each call, in order
  */
-function recipientsOf(sendAll: jest.SpyInstance): SentDm[] {
-  return (sendAll.mock.calls[0] as [SentDm[]])[0];
+function postsOf(postMessage: jest.Mock): Post[] {
+  return postMessage.mock.calls as Post[];
 }
 
-/** Discord's answer for a member who does not accept DMs from the bot. */
-const BLOCKED = new DiscordApiError(
+/**
+ * The embed text of the first posted reminder.
+ * @param postMessage - The mock
+ * @returns The embed description
+ */
+function descriptionOf(postMessage: jest.Mock): string {
+  return postsOf(postMessage)[0][1].embeds?.[0].description as string;
+}
+
+/** Discord's answer when the bot lacks a permission in the channel. */
+const FORBIDDEN = new DiscordApiError(
   403,
-  'user',
-  '{"code":50007,"message":"Cannot send messages to this user"}',
+  'battle',
+  '{"code":50013,"message":"Missing Permissions"}',
 );
 
-/** Any other refusal: counted as not sent. */
-const SERVER_ERROR = new DiscordApiError(500, 'user', 'Internal Server Error');
+/** Any other refusal. */
+const SERVER_ERROR = new DiscordApiError(
+  500,
+  'battle',
+  'Internal Server Error',
+);
 
-const SENT_NONE_MISSED = { unlinked: [], blocked: [], unsent: [] };
+/** Two linked members, for the cases that need someone left after another is excluded. */
+const TWO_MEMBERS = [
+  { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
+  { id: 'cun', name: 'Cún', discordId: '222' },
+];
 
 describe('ReminderService.run', () => {
-  it('gửi một DM cho người thiếu, không đăng vào channel nào', async () => {
-    const { service, postMessage, sendAll } = makeService();
+  it('đăng vào channel Bang chiến của bang, ping người thiếu', async () => {
+    const { service, postMessage, find } = makeService();
 
     await expect(service.run(GUILD, 'today')).resolves.toEqual({
       status: 'sent',
       sessionCount: 1,
       missingCount: 1,
-      deliveredCount: 1,
-      ...SENT_NONE_MISSED,
+      unlinked: [],
     });
-    expect(sendAll).toHaveBeenCalledTimes(1);
-    expect(recipientsOf(sendAll)).toHaveLength(1);
-    expect(recipientsOf(sendAll)[0].discordId).toBe('111');
+    expect(find).toHaveBeenCalledWith(GUILD, 'BANG_CHIEN');
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(postsOf(postMessage)[0][0]).toBe(BATTLE_CHANNEL);
+    expect(postsOf(postMessage)[0][1].content).toContain('<@111>');
+  });
+
+  it('chưa chọn channel mà có người cần nhắc: no-channel, không đăng gì', async () => {
+    const { service, postMessage } = makeService({ battleChannelId: null });
+
+    await expect(service.run(GUILD, 'today')).resolves.toEqual({
+      status: 'no-channel',
+    });
     expect(postMessage).not.toHaveBeenCalled();
+  });
+
+  it('chưa chọn channel nhưng không ai cần nhắc: nothing-due', async () => {
+    const { service, find } = makeService({
+      battleChannelId: null,
+      records: [
+        { characterId: 'meo-beo', sessionId: 'gw-giang-ho-2026-09-05' },
+      ],
+    });
+
+    await expect(service.run(GUILD, 'today')).resolves.toEqual({
+      status: 'nothing-due',
+    });
+    expect(find).not.toHaveBeenCalled();
+  });
+
+  it('Discord từ chối tin sau: ném lỗi, không gửi lại', async () => {
+    const members = Array.from({ length: 300 }, (_, index) => ({
+      id: `m${index}`,
+      name: `M${index}`,
+      discordId: `10000000000${String(index).padStart(7, '0')}`,
+    }));
+    const { service, postMessage } = makeService({ members });
+    postMessage.mockResolvedValueOnce().mockRejectedValueOnce(SERVER_ERROR);
+
+    await expect(service.run(GUILD, 'today')).rejects.toBe(SERVER_ERROR);
+    expect(postMessage).toHaveBeenCalledTimes(2);
   });
 
   // The leave arrives as one more record from AttendanceService, so "has a record" stays the whole test.
   it('không nhắc người có lần nghỉ phủ trận, vẫn nhắc người khác', async () => {
-    const { service, sendAll } = makeService({
-      members: [
-        { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
-        { id: 'cun', name: 'Cún', discordId: '222' },
-      ],
+    const { service, postMessage } = makeService({
+      members: TWO_MEMBERS,
       records: [
         {
           characterId: 'meo-beo',
@@ -203,16 +250,15 @@ describe('ReminderService.run', () => {
       status: 'sent',
       missingCount: 1,
     });
-    expect(recipientsOf(sendAll).map((dm) => dm.discordId)).toEqual(['222']);
+    expect(postsOf(postMessage)[0][1].allowed_mentions).toEqual({
+      users: ['222'],
+    });
   });
 
   // Auto-attend arrives the same way as a leave: one more record from AttendanceService.
   it('không nhắc người đang bật tự động điểm danh, vẫn nhắc người khác', async () => {
-    const { service, sendAll } = makeService({
-      members: [
-        { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
-        { id: 'cun', name: 'Cún', discordId: '222' },
-      ],
+    const { service, postMessage } = makeService({
+      members: TWO_MEMBERS,
       records: [
         {
           characterId: 'meo-beo',
@@ -227,11 +273,13 @@ describe('ReminderService.run', () => {
       status: 'sent',
       missingCount: 1,
     });
-    expect(recipientsOf(sendAll).map((dm) => dm.discordId)).toEqual(['222']);
+    expect(postsOf(postMessage)[0][1].allowed_mentions).toEqual({
+      users: ['222'],
+    });
   });
 
   it('không gửi gì khi không ngày nào tới lượt nhắc hôm nay', async () => {
-    const { service, sendAll } = makeService({
+    const { service, postMessage } = makeService({
       // A 17:00 deadline on Thursday 10/09 - more than a day away.
       sessions: [session({ deadline: '2026-09-10T10:00:00.000Z' })],
     });
@@ -239,13 +287,13 @@ describe('ReminderService.run', () => {
     await expect(service.run(GUILD, 'today')).resolves.toEqual({
       status: 'nothing-due',
     });
-    expect(sendAll).not.toHaveBeenCalled();
+    expect(postMessage).not.toHaveBeenCalled();
   });
 
   // The new rule nudges on the deadline day too, so running /nhac-diem-danh by hand in the
   // afternoon meets a deadline that has already passed.
   it('bỏ trận đã quá hạn dù hôm nay là ngày nhắc của nó', async () => {
-    const { service, sendAll } = makeService({
+    const { service, postMessage } = makeService({
       now: AFTERNOON,
       sessions: [
         session(),
@@ -263,23 +311,22 @@ describe('ReminderService.run', () => {
       status: 'sent',
       sessionCount: 1,
     });
-    const description =
-      recipientsOf(sendAll)[0].payload.embeds?.[0].description;
+    const description = descriptionOf(postMessage);
     expect(description).not.toContain('Bang Chiến');
     expect(description).toContain('Thứ 6 · 20:30');
   });
 
   it('chỉ còn trận đã quá hạn thì không gửi gì', async () => {
-    const { service, sendAll } = makeService({ now: AFTERNOON });
+    const { service, postMessage } = makeService({ now: AFTERNOON });
 
     await expect(service.run(GUILD, 'today')).resolves.toEqual({
       status: 'nothing-due',
     });
-    expect(sendAll).not.toHaveBeenCalled();
+    expect(postMessage).not.toHaveBeenCalled();
   });
 
   it('không gửi gì khi mọi người đã trả lời', async () => {
-    const { service, sendAll } = makeService({
+    const { service, postMessage } = makeService({
       records: [
         { characterId: 'meo-beo', sessionId: 'gw-giang-ho-2026-09-05' },
       ],
@@ -288,12 +335,12 @@ describe('ReminderService.run', () => {
     await expect(service.run(GUILD, 'today')).resolves.toEqual({
       status: 'nothing-due',
     });
-    expect(sendAll).not.toHaveBeenCalled();
+    expect(postMessage).not.toHaveBeenCalled();
   });
 
   // A record means they answered; isPresent is only what the answer said.
   it('người trả lời "Không" cũng tính là đã điểm danh', async () => {
-    const { service, sendAll } = makeService({
+    const { service, postMessage } = makeService({
       records: [
         {
           characterId: 'meo-beo',
@@ -306,11 +353,11 @@ describe('ReminderService.run', () => {
     await expect(service.run(GUILD, 'today')).resolves.toEqual({
       status: 'nothing-due',
     });
-    expect(sendAll).not.toHaveBeenCalled();
+    expect(postMessage).not.toHaveBeenCalled();
   });
 
   it('bỏ ngày đã đủ người, giữ ngày còn thiếu', async () => {
-    const { service, sendAll } = makeService({
+    const { service, postMessage } = makeService({
       sessions: [
         session(),
         session({ id: 's1', label: 'Thứ 5 · 20:30', isGuildWar: false }),
@@ -323,8 +370,7 @@ describe('ReminderService.run', () => {
       sessionCount: 1,
     });
 
-    const description =
-      recipientsOf(sendAll)[0].payload.embeds?.[0].description;
+    const description = descriptionOf(postMessage);
     expect(description).toContain('Bang Chiến');
     expect(description).not.toContain('Thứ 5 · 20:30');
   });
@@ -381,85 +427,26 @@ describe('ReminderService.run', () => {
     ]);
   });
 
-  it('một người thiếu nhiều ngày nhận đúng một DM chứa mọi ngày thiếu của họ', async () => {
-    const { service, sendAll } = makeService({
-      members: [
-        { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
-        { id: 'cun', name: 'Cún', discordId: '222' },
-      ],
+  it('một người thiếu nhiều ngày chỉ được ping một lần và đếm một lần', async () => {
+    const { service, postMessage } = makeService({
+      members: TWO_MEMBERS,
       sessions: [
         session(),
         session({ id: 's1', label: 'Thứ 5 · 20:30', isGuildWar: false }),
       ],
-      // Cún answered the scrim, so only Mèo Béo is missing both days.
       records: [{ characterId: 'cun', sessionId: 's1' }],
     });
 
     await expect(service.run(GUILD, 'today')).resolves.toMatchObject({
       sessionCount: 2,
       missingCount: 2,
-      deliveredCount: 2,
     });
 
-    const [meo, cun] = recipientsOf(sendAll);
-    expect(recipientsOf(sendAll)).toHaveLength(2);
-    expect(meo.discordId).toBe('111');
-    expect(meo.payload.embeds?.[0].description).toContain('Bang Chiến');
-    expect(meo.payload.embeds?.[0].description).toContain('Thứ 5 · 20:30');
-    expect(cun.discordId).toBe('222');
-    expect(cun.payload.embeds?.[0].description).toContain('Bang Chiến');
-    expect(cun.payload.embeds?.[0].description).not.toContain('Thứ 5 · 20:30');
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(postsOf(postMessage)[0][1].content.match(/<@111>/g)).toHaveLength(1);
   });
 
-  it('DM không nhắc tên người khác và không mention ai', async () => {
-    const { service, sendAll } = makeService({
-      members: [
-        { id: 'meo-beo', name: 'Mèo Béo', discordId: '111' },
-        { id: 'cun', name: 'Cún', discordId: '222' },
-      ],
-    });
-
-    await service.run(GUILD, 'today');
-
-    const payload = JSON.stringify(recipientsOf(sendAll)[0].payload);
-    expect(payload).not.toContain('Cún');
-    expect(payload).not.toContain('<@');
-    expect(recipientsOf(sendAll)[0].payload.allowed_mentions).toEqual({
-      parse: [],
-    });
-  });
-
-  it('phân loại người không nhận được: chưa liên kết, chặn DM, chưa gửi được', async () => {
-    const { service, sendAll } = makeService({
-      members: [
-        { id: 'a', name: 'Mèo Béo', discordId: '111' },
-        { id: 'b', name: 'Cún Con', discordId: '222' },
-        { id: 'c', name: 'Chim Sẻ', discordId: null },
-        { id: 'd', name: 'Gà Mờ', discordId: '444' },
-        { id: 'e', name: 'Vịt Bầu', discordId: '555' },
-      ],
-      dmErrors: { '222': BLOCKED, '444': SERVER_ERROR },
-    });
-
-    await expect(service.run(GUILD, 'today')).resolves.toEqual({
-      status: 'sent',
-      sessionCount: 1,
-      missingCount: 5,
-      deliveredCount: 2,
-      unlinked: ['Chim Sẻ'],
-      blocked: ['Cún Con'],
-      unsent: ['Gà Mờ'],
-    });
-    // Chim Sẻ has no Discord ID, so there is nobody to hand to the sender.
-    expect(recipientsOf(sendAll).map((dm) => dm.discordId)).toEqual([
-      '111',
-      '222',
-      '444',
-      '555',
-    ]);
-  });
-
-  it('một người thiếu nhiều ngày chỉ tính một lần trong nhóm không nhận được', async () => {
+  it('trả tên người chưa liên kết Discord, mỗi người một lần', async () => {
     const { service } = makeService({
       sessions: [
         session(),
@@ -468,9 +455,10 @@ describe('ReminderService.run', () => {
       members: [{ id: 'c', name: 'Chim Sẻ', discordId: null }],
     });
 
-    await expect(service.run(GUILD, 'today')).resolves.toMatchObject({
+    await expect(service.run(GUILD, 'today')).resolves.toEqual({
+      status: 'sent',
+      sessionCount: 2,
       missingCount: 1,
-      deliveredCount: 0,
       unlinked: ['Chim Sẻ'],
     });
   });
@@ -497,15 +485,14 @@ describe('ReminderService.run - phạm vi cả tuần', () => {
   ];
 
   it('nhắc cả trận chưa tới ngày nhắc, nhưng vẫn bỏ trận đã quá hạn', async () => {
-    const { service, sendAll } = makeService({ sessions });
+    const { service, postMessage } = makeService({ sessions });
 
     await expect(service.run(GUILD, 'week')).resolves.toMatchObject({
       status: 'sent',
       sessionCount: 2,
       missingCount: 1,
     });
-    const description =
-      recipientsOf(sendAll)[0].payload.embeds?.[0].description;
+    const description = descriptionOf(postMessage);
     expect(description).toContain('Thứ 7 · 16:00');
     expect(description).not.toContain('Thứ 4 · 20:30');
   });
@@ -520,12 +507,12 @@ describe('ReminderService.run - phạm vi cả tuần', () => {
   });
 
   it('mọi trận trong tuần đã quá hạn thì không gửi gì', async () => {
-    const { service, sendAll } = makeService({ sessions: [sessions[2]] });
+    const { service, postMessage } = makeService({ sessions: [sessions[2]] });
 
     await expect(service.run(GUILD, 'week')).resolves.toEqual({
       status: 'nothing-due',
     });
-    expect(sendAll).not.toHaveBeenCalled();
+    expect(postMessage).not.toHaveBeenCalled();
   });
 });
 
@@ -548,13 +535,17 @@ describe('ReminderService.runScheduled', () => {
     });
   });
 
-  it('gửi trót lọt: không đăng gì vào kênh admin', async () => {
-    const { service, postMessage } = makeService();
+  it('đăng được: không đăng gì vào kênh admin, kể cả khi có người chưa liên kết', async () => {
+    const { service, postMessage } = makeService({
+      members: [{ id: 'c', name: 'Chim Sẻ', discordId: null }],
+    });
 
     await expect(service.runScheduled()).resolves.toMatchObject({
       'giang-ho': { status: 'sent' },
     });
-    expect(postMessage).not.toHaveBeenCalled();
+    expect(postsOf(postMessage).map(([channelId]) => channelId)).toEqual([
+      BATTLE_CHANNEL,
+    ]);
   });
 
   it('nothing-due: không đăng gì', async () => {
@@ -566,89 +557,62 @@ describe('ReminderService.runScheduled', () => {
     expect(postMessage).not.toHaveBeenCalled();
   });
 
-  it('có người không nhận được: đăng một tin vào kênh admin liệt kê ba nhóm', async () => {
-    const { service, postMessage } = makeService({
-      members: [
-        { id: 'a', name: 'Mèo Béo', discordId: '111' },
-        { id: 'b', name: 'Cún Con', discordId: '222' },
-        { id: 'c', name: 'Chim Sẻ', discordId: null },
-      ],
-      dmErrors: { '111': BLOCKED, '222': SERVER_ERROR },
-    });
+  it('no-channel: cảnh báo kênh admin, không tính là lỗi', async () => {
+    const { service, postMessage } = makeService({ battleChannelId: null });
 
-    await expect(service.runScheduled()).resolves.toMatchObject({
-      'giang-ho': { status: 'sent', deliveredCount: 0 },
+    await expect(service.runScheduled()).resolves.toEqual({
+      'giang-ho': { status: 'no-channel' },
     });
-    expect(postMessage).toHaveBeenCalledTimes(1);
-    const [channelId, payload] = postMessage.mock.calls[0] as [
-      string,
-      { content: string },
-    ];
-    expect(channelId).toBe('999');
-    expect(payload.content).toContain('Chim Sẻ');
-    expect(payload.content).toContain('Mèo Béo');
-    expect(payload.content).toContain('Cún Con');
+    expect(postsOf(postMessage)).toEqual([
+      ['999', { content: reminderNoChannelText() }],
+    ]);
   });
 
-  it('có người không nhận được mà thiếu kênh admin: chỉ log, vẫn trả outcome', async () => {
-    const { service, postMessage } = makeService({
-      adminChannelId: null,
-      dmErrors: { '111': BLOCKED },
-    });
+  it('403: cảnh báo nêu quyền rồi ném lại lỗi gốc', async () => {
+    const { service, postMessage } = makeService({ postError: FORBIDDEN });
 
-    await expect(service.runScheduled()).resolves.toMatchObject({
-      'giang-ho': { status: 'sent' },
+    await expect(service.runScheduled()).rejects.toBe(FORBIDDEN);
+    expect(postMessage).toHaveBeenLastCalledWith('999', {
+      content: reminderForbiddenText(),
     });
-    expect(postMessage).not.toHaveBeenCalled();
   });
 
-  it('run ném: báo rồi ném lại chính lỗi gốc', async () => {
-    const boom = new DiscordApiError(500, '1', '{}');
-    const { service, postMessage } = makeService({ sendAllError: boom });
+  it('lỗi khác: cảnh báo lỗi hệ thống rồi ném lại lỗi gốc', async () => {
+    const { service, postMessage } = makeService({ postError: SERVER_ERROR });
 
-    await expect(service.runScheduled()).rejects.toBe(boom);
-    expect(postMessage).toHaveBeenCalledWith('999', {
+    await expect(service.runScheduled()).rejects.toBe(SERVER_ERROR);
+    expect(postMessage).toHaveBeenLastCalledWith('999', {
       content: reminderFailureText(),
     });
   });
 
-  it('thiếu kênh admin: không gửi, vẫn ném lỗi gốc', async () => {
-    const boom = new Error('boom');
+  it('thiếu kênh admin: chỉ đăng tin nhắc, vẫn ném lỗi gốc', async () => {
     const { service, postMessage } = makeService({
       adminChannelId: null,
-      sendAllError: boom,
+      postError: SERVER_ERROR,
     });
 
-    await expect(service.runScheduled()).rejects.toBe(boom);
-    expect(postMessage).not.toHaveBeenCalled();
+    await expect(service.runScheduled()).rejects.toBe(SERVER_ERROR);
+    expect(postMessage).toHaveBeenCalledTimes(1);
   });
 
   it('gửi tin báo cũng lỗi: lỗi ném ra vẫn là lỗi gốc', async () => {
-    const boom = new Error('boom');
-    const { service, postMessage } = makeService({ sendAllError: boom });
-    postMessage.mockRejectedValue(new Error('discord down'));
+    const { service, postMessage } = makeService();
+    postMessage
+      .mockRejectedValueOnce(SERVER_ERROR)
+      .mockRejectedValueOnce(new Error('discord down'));
 
-    await expect(service.runScheduled()).rejects.toBe(boom);
+    await expect(service.runScheduled()).rejects.toBe(SERVER_ERROR);
   });
 
   it('đọc kênh admin ném: lỗi ném ra vẫn là lỗi gốc', async () => {
-    const boom = new Error('boom');
-    const adminChannelGet = jest.fn(() => Promise.reject(new Error('db down')));
-    const { service } = makeService({ adminChannelGet, sendAllError: boom });
-
-    await expect(service.runScheduled()).rejects.toBe(boom);
-  });
-
-  it('có người không nhận được mà đọc kênh admin ném: vẫn trả outcome', async () => {
     const adminChannelGet = jest.fn(() => Promise.reject(new Error('db down')));
     const { service } = makeService({
       adminChannelGet,
-      dmErrors: { '111': BLOCKED },
+      postError: SERVER_ERROR,
     });
 
-    await expect(service.runScheduled()).resolves.toMatchObject({
-      'giang-ho': { status: 'sent' },
-    });
+    await expect(service.runScheduled()).rejects.toBe(SERVER_ERROR);
   });
 
   it('chạy từng bang với bang của nó, alert về kênh admin của bang đó', async () => {
@@ -658,7 +622,7 @@ describe('ReminderService.runScheduled', () => {
     const { service, listByWeek, postMessage } = makeService({
       guildIds: ['giang-ho', 'lon-ton'],
       adminChannelGet,
-      dmErrors: { '111': BLOCKED },
+      battleChannelId: null,
     });
 
     const outcomes = await service.runScheduled();
@@ -668,7 +632,7 @@ describe('ReminderService.runScheduled', () => {
       'giang-ho',
       'lon-ton',
     ]);
-    expect(postMessage.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+    expect(postsOf(postMessage).map(([channelId]) => channelId)).toEqual([
       'admin-giang-ho',
       'admin-lon-ton',
     ]);
@@ -683,6 +647,9 @@ describe('ReminderService.runScheduled', () => {
 
     await expect(service.runScheduled()).rejects.toBe(boom);
     expect(listByWeek).toHaveBeenCalledTimes(2);
-    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(postsOf(postMessage).map(([channelId]) => channelId)).toEqual([
+      '999',
+      BATTLE_CHANNEL,
+    ]);
   });
 });

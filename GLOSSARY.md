@@ -64,9 +64,9 @@ _Avoid_: message, extra announcement, thông báo thêm
 ## Attendance on Discord
 
 **Attendance reminder** (UI: "Nhắc điểm danh"):
-A direct message to one guild character, of any role, listing the battle days whose attendance deadline is near and that
-they have not answered yet.
-_Avoid_: ping, nhắc chung, DM
+A message posted into a **Guild**'s battle channel that pings the characters, of any role, who have not answered the
+battle days whose attendance deadline is near.
+_Avoid_: ping (the mention inside it, not the message), DM, nhắc riêng
 
 ## Cat race
 

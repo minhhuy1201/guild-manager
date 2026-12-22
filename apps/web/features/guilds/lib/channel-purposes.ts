@@ -24,7 +24,7 @@ export const CHANNEL_PURPOSE_DISPLAY: Record<
 > = {
   [BotChannelPurpose.BANG_CHIEN]: {
     icon: Swords,
-    hint: "Bot đăng đội hình bang chiến ở đây.",
+    hint: "Bot đăng đội hình bang chiến và nhắc điểm danh ở đây.",
   },
   [BotChannelPurpose.BAO_BAN]: {
     icon: CalendarOff,

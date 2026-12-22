@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { BotChannelPurpose } from '@guild/shared/enums';
 import type { BattleSession, GuildId } from '@guild/shared/schemas';
 
 import { Clock } from '../../common';
@@ -14,31 +15,34 @@ import {
 import { CharactersService } from '../characters/characters.public';
 import { GuildsService } from '../guilds/guilds.public';
 import { AdminAlertService } from './admin-alert.service';
-import { DmSenderService } from './dm-sender.service';
-import { buildReminder } from './reminder';
+import { BotChannelService } from './bot-channel.service';
+import { missingChannelMessage } from './discord-config';
+import { DiscordRestClient, isDiscordForbidden } from './discord-rest';
+import { buildReminder, type DueSession } from './reminder';
 import {
-  hasUndelivered,
   reminderFailureText,
-  reminderUndeliveredText,
-  type UndeliveredGroups,
+  reminderForbiddenText,
+  reminderNoChannelText,
 } from './reminder-alert';
 
 /**
  * What one run did - the cron response body, and what `/nhac-diem-danh` reports back.
  *
- * A tagged union rather than `{ sent: boolean }`, because `nothing-due` is the ordinary quiet
- * morning while `sent` may still carry people who could not be reached.
+ * A tagged union rather than `{ sent: boolean }`, because the two ways of posting nothing are not
+ * the same event: `no-channel` is waiting on an admin, `nothing-due` is the ordinary quiet morning.
  */
 export type ReminderOutcome =
-  | ({
+  | {
       status: 'sent';
-      /** Battle days the reminders covered */
+      /** Battle days the reminder covered */
       sessionCount: number;
       /** People who had to be reminded, each counted once however many days they are missing from */
       missingCount: number;
-      /** How many of them received their reminder */
-      deliveredCount: number;
-    } & UndeliveredGroups)
+      /** Names of those with no Discord ID, who are named in the message but not pinged */
+      unlinked: string[];
+    }
+  /** People are due a reminder, but the Guild has no "Bang chiến" channel picked. */
+  | { status: 'no-channel' }
   /** Nothing in the scope is due, or everyone has already answered for what is. */
   | { status: 'nothing-due' };
 
@@ -48,9 +52,6 @@ interface MemberReminder {
   discordId: string | null;
   sessions: BattleSession[];
 }
-
-/** A member with a Discord ID, the only kind a DM can reach. */
-type LinkedReminder = MemberReminder & { discordId: string };
 
 /**
  * Key identifying one person's answer for one battle day.
@@ -67,7 +68,8 @@ function answerKey(sessionId: string, characterId: string): string {
 }
 
 /**
- * Finds who still has not answered for a deadline due for a reminder, and DMs each of them once.
+ * Finds who still has not answered for a deadline due for a reminder, and pings them in the Guild's
+ * battle channel.
  *
  * Both the cron endpoint and `/nhac-diem-danh` call `run`: a scheduled reminder and a hand-run one
  * must not be able to disagree about who is missing. They may differ only in which deadlines they
@@ -80,7 +82,8 @@ export class ReminderService {
     private readonly attendance: AttendanceService,
     private readonly characters: CharactersService,
     private readonly alerts: AdminAlertService,
-    private readonly dmSender: DmSenderService,
+    private readonly channels: BotChannelService,
+    private readonly rest: DiscordRestClient,
     private readonly clock: Clock,
     private readonly config: ConfigService<Env, true>,
     private readonly guilds: GuildsService,
@@ -91,7 +94,7 @@ export class ReminderService {
 
   /**
    * The cron's run: `run('today')` for every Guild in turn, each posting in its own admin channel
-   * when it threw or when someone could not be reached. A clean run stays silent.
+   * when it threw or has no channel to remind in. A clean run stays silent.
    *
    * One Guild failing does not stop the next: every Guild runs, then the first error is rethrown so
    * Vercel still records the run as failed. `/nhac-diem-danh` keeps calling `run`: the admin
@@ -147,14 +150,16 @@ export class ReminderService {
       outcome = await this.run(guildId, 'today');
     } catch (error) {
       await this.alerts.post(guildId, () => ({
-        content: reminderFailureText(),
+        content: isDiscordForbidden(error)
+          ? reminderForbiddenText()
+          : reminderFailureText(),
       }));
       throw error;
     }
 
-    if (outcome.status === 'sent' && hasUndelivered(outcome)) {
+    if (outcome.status === 'no-channel') {
       await this.alerts.post(guildId, () => ({
-        content: reminderUndeliveredText(outcome),
+        content: reminderNoChannelText(),
       }));
     }
 
@@ -162,14 +167,17 @@ export class ReminderService {
   }
 
   /**
-   * DM every member who has not answered for a due day, one message each covering all their days.
+   * Post one reminder in the Guild's battle channel, pinging every member who has not answered for a
+   * due day.
    *
    * Silence is a normal outcome, not a failure: no deadline in the scope is due, or everyone has
    * already answered for the ones that are.
    *
    * @param guildId - The Guild whose members are reminded about its own battle days
    * @param scope - Which deadlines to look at: `today` for the daily rule, `week` for every open one
-   * @returns What the run did, including who could not be reached
+   * @returns What the run did
+   * @throws DiscordApiError when Discord rejects any of the messages. Nothing is resent: a second
+   *   run pings again those an earlier message already reached
    */
   async run(guildId: GuildId, scope: ReminderScope): Promise<ReminderOutcome> {
     const now = this.clock.now();
@@ -213,60 +221,44 @@ export class ReminderService {
 
     if (reminders.length === 0) return { status: 'nothing-due' };
 
-    const groups = await this.deliver(reminders);
+    // Looked up only now, so a Guild with nothing to remind is never told its channel is missing.
+    const { channelId, guildName } = await this.channels.find(
+      guildId,
+      BotChannelPurpose.BANG_CHIEN,
+    );
+
+    if (!channelId) {
+      this.logger.warn(
+        missingChannelMessage(guildName, BotChannelPurpose.BANG_CHIEN),
+      );
+
+      return { status: 'no-channel' };
+    }
+
+    const due: DueSession[] = dueSessions
+      .map((session) => ({
+        session,
+        missing: reminders.filter((reminder) =>
+          reminder.sessions.includes(session),
+        ),
+      }))
+      .filter((day) => day.missing.length > 0);
+    const messages = buildReminder(
+      due,
+      this.config.get('WEB_ORIGIN', { infer: true }),
+    );
+
+    for (const message of messages) {
+      await this.rest.postMessage(channelId, message);
+    }
 
     return {
       status: 'sent',
-      sessionCount: new Set(
-        reminders.flatMap((reminder) =>
-          reminder.sessions.map((session) => session.id),
-        ),
-      ).size,
+      sessionCount: due.length,
       missingCount: reminders.length,
-      deliveredCount:
-        reminders.length -
-        groups.unlinked.length -
-        groups.blocked.length -
-        groups.unsent.length,
-      ...groups,
+      unlinked: reminders
+        .filter((reminder) => reminder.discordId === null)
+        .map((reminder) => reminder.name),
     };
-  }
-
-  /**
-   * Send each linked member their reminder and sort everyone who did not get one.
-   * @param reminders - Who to remind and for which days
-   * @returns The names of the people who could not be reached, by reason
-   */
-  private async deliver(
-    reminders: readonly MemberReminder[],
-  ): Promise<UndeliveredGroups> {
-    const webOrigin = this.config.get('WEB_ORIGIN', { infer: true });
-    const groups: UndeliveredGroups = { unlinked: [], blocked: [], unsent: [] };
-    const linked: LinkedReminder[] = [];
-
-    for (const reminder of reminders) {
-      if (reminder.discordId === null) {
-        groups.unlinked.push(reminder.name);
-        continue;
-      }
-
-      linked.push({ ...reminder, discordId: reminder.discordId });
-    }
-
-    const results = await this.dmSender.sendAll(
-      linked.map((member) => ({
-        discordId: member.discordId,
-        payload: buildReminder(member.sessions, webOrigin),
-      })),
-    );
-
-    linked.forEach((member, index) => {
-      const result = results[index];
-
-      if (result === 'blocked') groups.blocked.push(member.name);
-      else if (result === 'unsent') groups.unsent.push(member.name);
-    });
-
-    return groups;
   }
 }

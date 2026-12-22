@@ -9,7 +9,6 @@
 export { commandDefinitions } from './commands';
 export type { SlashCommandDefinition } from './commands/command.types';
 export { ActorResolver } from './actor-resolver';
-export { AdminAlertService } from './admin-alert.service';
-export { DmSenderService } from './dm-sender.service';
+export { DiscordRestClient } from './discord-rest';
 export { GUILD_CHOICES } from './guild-option';
 export { ReminderService } from './reminder.service';

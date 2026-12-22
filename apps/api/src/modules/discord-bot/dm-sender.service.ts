@@ -54,8 +54,7 @@ type DeliveryResult = DmResult | 'too-fast';
 /**
  * Sends direct messages one recipient at a time and sorts each ending into a {@link DmResult}.
  *
- * Shared by every feature that DMs members (Team notice, Attendance reminder) so the rate-limit and
- * time-budget rules live in one place.
+ * Used by the Team notices; the rate-limit and time-budget rules of direct messages live here.
  */
 @Injectable()
 export class DmSenderService {
