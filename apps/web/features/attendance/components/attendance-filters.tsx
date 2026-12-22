@@ -52,7 +52,7 @@ export function AttendanceFilters({
   const setShowFought = useAttendanceFilterStore((s) => s.setShowFought);
 
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
       <RosterFilterBar
         idPrefix={scope}
         value={filter}

@@ -22,6 +22,8 @@ interface DiscordPickFieldProps {
   label: string;
   /** Icon before the label */
   icon: ReactNode;
+  /** What the pick is used for, shown under the label */
+  hint?: string;
   /** The picked id, null when nothing is picked */
   value: string | null;
   /** The server's roles or channels */
@@ -39,33 +41,61 @@ export function DiscordPickField({
   id,
   label,
   icon,
+  hint,
   value,
   options,
   onChange,
 }: DiscordPickFieldProps) {
   const picked = options.find((option) => option.id === value);
+  const hintId = `${id}-hint`;
 
   return (
     <div className="flex flex-col gap-1.5">
       <FieldLabel htmlFor={id} icon={icon}>
         {label}
       </FieldLabel>
+      {hint ? (
+        <p id={hintId} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
       <Select
         value={value ?? NONE}
         onValueChange={(next) =>
           onChange(next === NONE || next === null ? null : String(next))
         }
       >
-        <SelectTrigger id={id} className="w-full">
+        {/* `mt-auto`: hints wrap to different heights, the dropdowns of one row still line up. */}
+        <SelectTrigger
+          id={id}
+          aria-describedby={hint ? hintId : undefined}
+          className="mt-auto w-full"
+        >
           <SelectValue>
-            {() => picked?.label ?? <span className="text-muted-foreground">Chưa chọn</span>}
+            {() =>
+              picked ? (
+                <span className="truncate">
+                  {picked.label}
+                  {picked.detail ? (
+                    <span className="text-muted-foreground"> · {picked.detail}</span>
+                  ) : null}
+                </span>
+              ) : (
+                <span className="text-muted-foreground">Chưa chọn</span>
+              )
+            }
           </SelectValue>
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           <SelectItem value={NONE}>Chưa chọn</SelectItem>
           {options.map((option) => (
             <SelectItem key={option.id} value={option.id}>
-              {option.label}
+              <span className="flex min-w-0 flex-col">
+                <span className="wrap-anywhere">{option.label}</span>
+                {option.detail ? (
+                  <span className="text-sm text-muted-foreground">{option.detail}</span>
+                ) : null}
+              </span>
             </SelectItem>
           ))}
         </SelectContent>

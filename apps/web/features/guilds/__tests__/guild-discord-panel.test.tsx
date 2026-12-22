@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BotChannelPurpose, GuildClass } from "@guild/shared/enums";
+import { BotChannelPurpose, GUILD_CLASS_LABEL, GuildClass } from "@guild/shared/enums";
 import type { GuildDiscordConfig } from "@guild/shared/schemas";
 
 import { ApiError } from "@/lib/api-client";
+import { GUILD_CLASS_IMAGE } from "@/lib/guild-class";
 
 const q = vi.hoisted(() => ({
   config: { current: null as unknown },
@@ -36,7 +37,12 @@ vi.mock("../hooks/use-guild-discord", () => ({
       : { ...query(undefined), isPending: true },
   useDiscordServerOptions: () =>
     query(
-      { roles: [{ id: "1", name: "Giang Hồ" }], channels: [] },
+      {
+        roles: [{ id: "1", name: "Giang Hồ" }],
+        channels: [
+          { id: "7", name: "pov", kind: "text", category: "Bang chiến" },
+        ],
+      },
       q.serverError.current
     ),
   useUpdateGuildDiscordConfig: () => ({ isPending: false, mutateAsync: vi.fn() }),
@@ -116,5 +122,48 @@ describe("GuildDiscordPanel", () => {
       screen.getByText("Không lấy được danh sách role và kênh từ Discord.")
     ).not.toBeNull();
     expect(screen.queryByLabelText("Role bang")).toBeNull();
+  });
+
+  it("mỗi phái mang icon của phái đó, tên ô vẫn chỉ là tên phái", () => {
+    q.config.current = config("1");
+
+    render(<GuildDiscordPanel isAdmin />);
+
+    for (const guildClass of Object.values(GuildClass)) {
+      const field = screen.getByLabelText(GUILD_CLASS_LABEL[guildClass]);
+      const label = document.querySelector(`label[for="${field.id}"]`);
+
+      expect(label?.querySelector("img")?.getAttribute("src")).toContain(
+        encodeURIComponent(GUILD_CLASS_IMAGE[guildClass])
+      );
+    }
+  });
+
+  it("ô kênh nói bot dùng kênh đó làm gì", () => {
+    q.config.current = config("1");
+
+    render(<GuildDiscordPanel isAdmin />);
+
+    const hintId = screen
+      .getByLabelText("Kênh POV")
+      .getAttribute("aria-describedby");
+
+    expect(document.getElementById(hintId ?? "")?.textContent).toBe(
+      "Bot đăng POV mới nộp ở đây."
+    );
+  });
+
+  it("kênh đã chọn hiện tên kèm danh mục", () => {
+    const linked = config("1");
+    q.config.current = {
+      ...linked,
+      channels: { ...linked.channels, [BotChannelPurpose.POV]: "7" },
+    };
+
+    render(<GuildDiscordPanel isAdmin />);
+
+    expect(screen.getByLabelText("Kênh POV").textContent).toContain(
+      "#pov · Bang chiến"
+    );
   });
 });

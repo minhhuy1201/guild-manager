@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 /**
  * Layout of the brand block, shared by its link and its plain-text form. The padding, cancelled by
  * an equal negative margin, grows the touch target past the seal without moving anything: below
- * `lg` the seal alone is the home link, and it is smaller than a finger.
+ * `xl` the seal alone is the home link, and it is smaller than a finger.
  */
 const BRAND =
   "-m-1 flex min-w-0 items-center gap-3 rounded-lg p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -38,19 +38,19 @@ function GuildName({ name }: GuildNameProps) {
   return (
     <>
       <GuildSeal />
-      {/* Below `lg` the header has no room for it: under `sm` it is the seal and the avatar only
-          (the nav moves to the tab bar at the bottom), and from `sm` to `lg` the nav takes the row,
+      {/* Below `xl` the header has no room for it: under `sm` it is the seal and the avatar only
+          (the nav moves to the tab bar at the bottom), and from `sm` to `xl` the nav takes the row,
           which squeezed the name to nothing and broke 逆水寒 into one glyph per line. "Mèo ..."
           cut short reads worse than the seal alone - so the name drops to screen readers only,
           which keeps the home link named. */}
-      <span className="sr-only min-w-0 flex-col leading-tight lg:not-sr-only lg:flex">
+      <span className="sr-only min-w-0 flex-col leading-tight xl:not-sr-only xl:flex">
         <span className="truncate font-heading text-lg font-semibold tracking-tight sm:text-xl">
           {name}
         </span>
         {/* `lang` so the browser picks a Chinese face for the glyphs rather than a Vietnamese one. */}
         <span
           lang="zh"
-          className="hidden text-xs tracking-[0.3em] text-muted-foreground lg:block"
+          className="hidden text-xs tracking-[0.3em] text-muted-foreground xl:block"
         >
           逆水寒
         </span>

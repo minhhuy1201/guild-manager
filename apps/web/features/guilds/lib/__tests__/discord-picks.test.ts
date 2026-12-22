@@ -39,7 +39,7 @@ describe("rolePickOptions", () => {
 describe("channelPickOptions", () => {
   it("tên kênh kèm danh mục khi có", () => {
     expect(channelPickOptions(BotChannelPurpose.BANG_CHIEN, CHANNELS, null)).toEqual([
-      { id: "10", label: "#bang-chien · Bang hội" },
+      { id: "10", label: "#bang-chien", detail: "Bang hội" },
       { id: "11", label: "#chung" },
     ]);
   });

@@ -11,6 +11,8 @@ import type {
 export interface PickOption {
   id: string;
   label: string;
+  /** The channel's category, shown after its name */
+  detail?: string;
 }
 
 /**
@@ -68,9 +70,8 @@ export function channelPickOptions(
       .filter((channel) => purposeAcceptsChannelKind(purpose, channel.kind))
       .map((channel) => ({
         id: channel.id,
-        label: channel.category
-          ? `#${channel.name} · ${channel.category}`
-          : `#${channel.name}`,
+        label: `#${channel.name}`,
+        detail: channel.category ?? undefined,
       })),
     current,
     (id) => `Kênh bot không thấy (${id})`

@@ -100,6 +100,7 @@ Screens must look like one app. A new display convention goes here; its reason g
 
 - Design phone first. Reference 420x930, floor 360 wide. Every page works well in portrait 360-430; nothing overflows in landscape (640-932) and tablet (768); the layout does not break at 320.
 - Keep the root font at 115% below `sm`, 120% from `sm` (`globals.css`). Do not change it without re-checking `h-10` stays 44px and a `text-sm` field stays 16px (iOS zooms below it).
+- Write `grid-cols-1` on a grid that only gets columns from `sm` up. An implicit column grows to its longest unbroken text (a Discord channel name) and widens the page.
 - Keep 44px as the touch target floor below `sm`. A hand-made control takes `size-10`.
 - Never let the page scroll sideways. A wide table scrolls inside its own container; a row of controls stacks or shortens labels below `sm` (keep the full name as `aria-label`).
 - Do not pin the header on a short screen (`max-height: 500px`). Save bars stay pinned.
