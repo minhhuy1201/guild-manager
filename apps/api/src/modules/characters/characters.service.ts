@@ -304,6 +304,10 @@ export class CharactersService {
         return toGuildMember(row);
       }
 
+      // The web always sends the current role, so only a different one is an appointment. It holds in
+      // the destination, which is where a Guild Leader takes a seat.
+      const isAppointment =
+        data.role !== undefined && data.role !== currentRole;
       // One transaction, so a move that fails leaves the field edits unwritten too.
       const now = this.clock.now();
       const { row, change } = await this.prisma.$transaction(async (tx) => {
@@ -312,11 +316,18 @@ export class CharactersService {
           data,
           currentRole,
           tx,
+          moveTo,
         );
 
         return {
           row: written,
-          change: await this.moveInTransaction(tx, id, moveTo, now),
+          change: await this.moveInTransaction(
+            tx,
+            id,
+            moveTo,
+            now,
+            isAppointment,
+          ),
         };
       });
       if (change) await this.afterMove(change, moveTo, 'ADMIN', now);
@@ -359,6 +370,8 @@ export class CharactersService {
    * @param judgedRole - The role the checks were made against; the write only lands while the row
    * still holds it, so the rank rule and the Grant invariant judge the row that changes
    * @param tx - The caller's transaction to write in, when the write is one step of a larger one
+   * @param leaderGuildId - The Guild a new Guild Leader takes a seat in: the destination when the
+   * same save moves the member
    * @returns The updated Character row
    * @throws BadRequestException when this would demote the last admin, or appoint a Guild Leader
    * past the cap
@@ -368,6 +381,7 @@ export class CharactersService {
     data: UpdateCharacterInput,
     judgedRole: GuildRole,
     tx?: PrismaTransactionClient,
+    leaderGuildId: GuildId = target.guildId,
   ): Promise<GuildMemberRow> {
     const where = { ...target, role: judgedRole };
 
@@ -382,7 +396,7 @@ export class CharactersService {
     const guarded = async (db: PrismaTransactionClient) => {
       await this.ensureNotLastAdmin(db, target.id);
       if (data.role === GuildRole.GUILD_LEADER) {
-        await this.ensureLeaderSeat(db, target.guildId);
+        await this.ensureLeaderSeat(db, leaderGuildId);
       }
 
       return db.character.update({ where, data });
@@ -494,7 +508,8 @@ export class CharactersService {
    * Move a member to another Guild. The one writer of `Character.guildId`: a sign-in whose Discord
    * role changed and an Admin picking a Guild in the members tab both come here.
    *
-   * In one transaction: the member takes the role {@link roleAfterMove} gives them, and leaves every
+   * In one transaction: the member takes the role {@link roleAfterMove} gives them (unless the save
+   * that moves them also appoints a new one, see `update`), and leaves every
    * formation cell of the old Guild's battle days that are still to be played (the cell keeps its note,
    * as when someone answers "Không"). Attendance, POVs and cat races stay with their parents in the
    * old Guild; leave and Auto-attend follow the person.
@@ -530,6 +545,8 @@ export class CharactersService {
    * @param memberId - The member to move
    * @param to - The destination Guild
    * @param now - The time the move happened
+   * @param isAppointment - The same transaction already wrote a new role and its Grants, which the
+   * member keeps instead of taking {@link roleAfterMove}
    * @returns The row before and after, null when the member is already in `to`
    * @throws NotFoundException when no such member exists
    */
@@ -538,6 +555,7 @@ export class CharactersService {
     memberId: string,
     to: GuildId,
     now: Date,
+    isAppointment = false,
   ): Promise<GuildMove | null> {
     const member = await tx.character.findUnique({ where: { id: memberId } });
     if (!member) throw new NotFoundException(NOT_FOUND);
@@ -546,7 +564,10 @@ export class CharactersService {
     await this.releaseUnplayedCells(tx, member.id, member.guildId, now);
     const moved = await tx.character.update({
       where: { id: memberId },
-      data: { guildId: to, ...roleAfterMove(member.role as GuildRole) },
+      data: {
+        guildId: to,
+        ...(!isAppointment && roleAfterMove(member.role as GuildRole)),
+      },
     });
 
     return { member, moved };

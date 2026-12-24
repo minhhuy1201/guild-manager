@@ -10,12 +10,12 @@ Web luôn gửi kèm role hiện tại, nên "đổi có chủ ý" nghĩa là kh
 
 **Model:** sonnet - luật role và quyền trong một transaction
 
-**Status:** todo
+**Status:** done
 
-- [ ] Chuyển bang kèm bổ nhiệm Đương Gia: ở bang đích với role Đương Gia
-- [ ] Bang đích đủ ghế Đương Gia: từ chối, không đổi gì, kể cả bang; bang cũ đủ ghế thì không cản
-- [ ] Chuyển bang kèm bổ nhiệm Quản lý với quyền: giữ role và quyền đã gửi
-- [ ] Chuyển bang mà role không đổi: về Member và mất quyền như hôm nay; Admin vẫn là Admin
-- [ ] Hạ Admin cuối cùng kèm chuyển bang vẫn bị từ chối
-- [ ] Nhật ký hai bang ghi đúng role cuối cùng
-- [ ] Test cho các trường hợp trên
+- [x] Chuyển bang kèm bổ nhiệm Đương Gia: ở bang đích với role Đương Gia
+- [x] Bang đích đủ ghế Đương Gia: từ chối, không đổi gì, kể cả bang; bang cũ đủ ghế thì không cản
+- [x] Chuyển bang kèm bổ nhiệm Quản lý với quyền: giữ role và quyền đã gửi
+- [x] Chuyển bang mà role không đổi: về Member và mất quyền như hôm nay; Admin vẫn là Admin
+- [x] Hạ Admin cuối cùng kèm chuyển bang vẫn bị từ chối
+- [x] Nhật ký hai bang ghi đúng role cuối cùng
+- [x] Test cho các trường hợp trên
