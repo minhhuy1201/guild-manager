@@ -21,6 +21,7 @@ import { hasUnsavedWork } from "@/hooks/use-unsaved-work";
 import { PAGE_NAV_TRANSITION } from "@/lib/page-transition";
 import { cn } from "@/lib/utils";
 import { useSwitchGuild } from "../hooks/use-switch-guild";
+import { StaleGuildDialog } from "./stale-guild-dialog";
 import { SwitchGuildDialog } from "./switch-guild-dialog";
 
 interface GuildSwitcherProps {
@@ -36,7 +37,8 @@ interface GuildSwitcherProps {
 
 /**
  * The Admin's Guild picker, worn by the header's logo: pick a Guild and the page reloads on it, or
- * leave for the Federation's home page. A page with unsaved changes is asked about first.
+ * leave for the Federation's home page. A page with unsaved changes is asked about first. It also
+ * covers the page once another tab moves to another Guild (`StaleGuildDialog`).
  * Everyone else gets the brand as a plain link, not this.
  * @param props.activeGuild - The Guild being managed
  * @param props.guilds - Every Guild on offer
@@ -123,6 +125,7 @@ export function GuildSwitcher({
         onClose={() => setAskedGuild(null)}
         onConfirm={switchAndDiscard}
       />
+      <StaleGuildDialog shownGuild={activeGuild} guilds={guilds} />
     </>
   );
 }

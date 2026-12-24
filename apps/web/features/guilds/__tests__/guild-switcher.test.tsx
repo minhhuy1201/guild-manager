@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ switchGuild: vi.fn() }));
@@ -32,9 +33,11 @@ const LON_TON = { id: "lon-ton", name: "Mèo Mập Lon Ton", isLinked: true };
  */
 async function openSwitcher() {
   render(
-    <GuildSwitcher activeGuild={GIANG_HO} guilds={[GIANG_HO, LON_TON]}>
-      <span>Mèo Mập Giang Hồ</span>
-    </GuildSwitcher>
+    <QueryClientProvider client={new QueryClient()}>
+      <GuildSwitcher activeGuild={GIANG_HO} guilds={[GIANG_HO, LON_TON]}>
+        <span>Mèo Mập Giang Hồ</span>
+      </GuildSwitcher>
+    </QueryClientProvider>
   );
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: /Chọn bang/ }));

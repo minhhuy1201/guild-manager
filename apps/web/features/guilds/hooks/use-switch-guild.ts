@@ -3,21 +3,9 @@
 import { useMutation } from "@tanstack/react-query";
 
 import { toastError } from "@/components/shared/toast";
-import { sectionPath } from "@/config/routes";
 import { allowLeave } from "@/hooks/use-unsaved-work";
 import { switchGuild } from "../api/switch-guild";
-
-/**
- * Load the new Guild. A detail page's id belongs to the old Guild and answers 404 in the new one, so
- * it gives way to its feature's page; `replace` keeps the Back button from returning to that id.
- */
-function loadNewGuild(): void {
-  const { pathname } = window.location;
-  const section = sectionPath(pathname);
-
-  if (pathname === section) window.location.reload();
-  else window.location.replace(section);
-}
+import { loadNewGuild } from "../lib/load-new-guild";
 
 interface SwitchRequest {
   /** Slug of the Guild to manage */

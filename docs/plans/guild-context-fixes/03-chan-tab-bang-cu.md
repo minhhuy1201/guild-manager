@@ -10,12 +10,12 @@ Sau ticket này, khi một tab chuyển bang (bằng header, hoặc tự chuyể
 
 **Model:** sonnet - đồng bộ trạng thái giữa nhiều tab
 
-**Status:** todo
+**Status:** done
 
-- [ ] Tab A chuyển bang: tab B hiện hộp thoại, không bấm được Lưu phía sau và phím tắt lưu không chạy
-- [ ] "Tải lại": tab B sang bang mới; ở trang chi tiết thì về trang chính của chức năng như khi chuyển ở header
-- [ ] "Quay về": cookie về bang của tab B, hộp thoại đóng, bản nháp còn nguyên, lưu vào đúng bang; tab A đến lượt nó hiện hộp thoại
-- [ ] Tab đang ở đúng bang mới thì không hiện hộp thoại
-- [ ] Tab lỡ tin (ngủ nền) vẫn phát hiện lệch bang khi được mở lại
-- [ ] Người không phải Admin không bao giờ thấy hộp thoại này
-- [ ] Test web cho các trường hợp trên
+- [x] Tab A chuyển bang: tab B hiện hộp thoại, không bấm được Lưu phía sau và phím tắt lưu không chạy
+- [x] "Tải lại": tab B sang bang mới; ở trang chi tiết thì về trang chính của chức năng như khi chuyển ở header
+- [x] "Quay về": cookie về bang của tab B, hộp thoại đóng, bản nháp còn nguyên, lưu vào đúng bang; tab A đến lượt nó hiện hộp thoại
+- [x] Tab đang ở đúng bang mới thì không hiện hộp thoại
+- [x] Tab lỡ tin (ngủ nền) vẫn phát hiện lệch bang khi được mở lại
+- [x] Người không phải Admin không bao giờ thấy hộp thoại này
+- [x] Test web cho các trường hợp trên
