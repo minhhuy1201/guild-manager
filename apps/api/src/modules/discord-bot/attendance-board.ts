@@ -357,7 +357,7 @@ export async function handleAttendanceButton(
         if (error instanceof ForbiddenException) {
           await deps.audit.record(
             botEntry(
-              resolved,
+              { ...resolved, guildId },
               callerDiscordId(interaction),
               ATTENDANCE_ON_BEHALF_ACTION,
               AuditResult.DENIED,
@@ -377,7 +377,7 @@ export async function handleAttendanceButton(
   if (actor !== resolved.actor) {
     await deps.audit.record(
       botEntry(
-        resolved,
+        { ...resolved, guildId },
         callerDiscordId(interaction),
         ATTENDANCE_ON_BEHALF_ACTION,
         AuditResult.SUCCESS,

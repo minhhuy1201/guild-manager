@@ -8,9 +8,9 @@ Spec: [`docs/specs/federation.md`](../../specs/federation.md) · Decisions: [`do
 
 **Model:** haiku - một file và test của nó, theo mẫu gửi lại Team notice trong `interaction-router.ts`
 
-**Status:** todo
+**Status:** done
 
-- [ ] Admin điểm danh hộ người bang khác bằng nút: dòng `SUCCESS` nằm ở bang của người được điểm danh
-- [ ] Bị từ chối vì thiếu quyền: dòng `DENIED` cũng ghi bang đang thao tác
-- [ ] Điểm danh hộ trong cùng bang: không đổi
-- [ ] Test cho hai trường hợp đầu
+- [x] Admin điểm danh hộ người bang khác bằng nút: dòng `SUCCESS` nằm ở bang của người được điểm danh
+- [x] Bị từ chối vì thiếu quyền: dòng `DENIED` cũng ghi bang đang thao tác
+- [x] Điểm danh hộ trong cùng bang: không đổi
+- [x] Test cho hai trường hợp đầu

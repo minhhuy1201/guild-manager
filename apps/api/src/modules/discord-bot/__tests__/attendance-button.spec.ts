@@ -53,9 +53,13 @@ function makeDeps(options: {
   sessions?: unknown[];
   /** The Guild the pressed button's character belongs to; defaults to the presser's. */
   characterGuildId?: string;
+  /** The audit log stub; a fresh one when not given. */
+  record?: jest.Mock;
 }): CommandDeps {
   return {
-    audit: { record: jest.fn().mockResolvedValue(undefined) },
+    audit: {
+      record: options.record ?? jest.fn().mockResolvedValue(undefined),
+    },
     actors: {
       resolve:
         options.resolve ??
@@ -494,5 +498,66 @@ describe('handleAttendanceButton - điểm danh hộ bằng Grant command', () =
     const actor = await markedBy({ capabilities: [Capability.ATTENDANCE] });
 
     expect(can(actor, Capability.ATTENDANCE)).toBe(true);
+  });
+});
+
+describe('nhật ký điểm danh hộ ghi đúng bang đang thao tác', () => {
+  /** An Admin whose active Guild is GUILD, pressing a button for a character of 'lon-ton'. */
+  function adminResolve() {
+    return jest.fn().mockResolvedValue({
+      actor: {
+        sub: '111',
+        role: GuildRole.ADMIN,
+        type: TOKEN_TYPE.access,
+        capabilities: [],
+        grantedCommands: [],
+      },
+      character: null,
+      guildId: GUILD,
+    });
+  }
+
+  it('Admin điểm danh hộ người bang khác: dòng SUCCESS ghi ở bang của người được điểm danh', async () => {
+    const record = jest.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      mark: jest.fn().mockResolvedValue(undefined),
+      resolve: adminResolve(),
+      characterGuildId: 'lon-ton',
+      record,
+    });
+
+    await handleAttendanceButton(PRESS, deps);
+
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: ATTENDANCE_ON_BEHALF_ACTION,
+        result: AuditResult.SUCCESS,
+        guildId: 'lon-ton',
+      }),
+    );
+  });
+
+  it('Admin bị từ chối điểm danh hộ người bang khác: dòng DENIED cũng ghi ở bang đang thao tác', async () => {
+    const record = jest.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      mark: jest
+        .fn()
+        .mockRejectedValue(new ForbiddenException('Không đủ quyền.')),
+      resolve: adminResolve(),
+      characterGuildId: 'lon-ton',
+      record,
+    });
+
+    await expect(handleAttendanceButton(PRESS, deps)).rejects.toThrow(
+      'Không đủ quyền.',
+    );
+
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: ATTENDANCE_ON_BEHALF_ACTION,
+        result: AuditResult.DENIED,
+        guildId: 'lon-ton',
+      }),
+    );
   });
 });
