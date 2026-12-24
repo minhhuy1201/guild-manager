@@ -8,11 +8,11 @@ Spec: [`docs/specs/federation.md`](../../specs/federation.md) · Decisions: [`do
 
 **Model:** sonnet - luật hiển thị mới ở trang điểm danh và nghỉ phép
 
-**Status:** todo
+**Status:** done
 
-- [ ] Admin ở bang khác bang của nhân vật: không thấy thẻ "Tuần này của bạn", nút xin nghỉ cho mình và công tắc tự động điểm danh
-- [ ] Admin ở bang của mình, và mọi người khác: không đổi
-- [ ] Tài khoản chưa gán nhân vật: vẫn thấy lịch và câu nhắc như hôm nay
-- [ ] Form nghỉ phép mở từ phần quản lý ở bang khác: ô người nghỉ để trống, chỉ liệt kê thành viên bang đang chọn
-- [ ] Trong lúc chưa biết nhân vật thuộc bang nào, không nháy thẻ rồi ẩn
-- [ ] Test cho các trường hợp trên
+- [x] Admin ở bang khác bang của nhân vật: không thấy thẻ "Tuần này của bạn", nút xin nghỉ cho mình và công tắc tự động điểm danh
+- [x] Admin ở bang của mình, và mọi người khác: không đổi
+- [x] Tài khoản chưa gán nhân vật: vẫn thấy lịch và câu nhắc như hôm nay
+- [x] Form nghỉ phép mở từ phần quản lý ở bang khác: ô người nghỉ để trống, chỉ liệt kê thành viên bang đang chọn
+- [x] Trong lúc chưa biết nhân vật thuộc bang nào, không nháy thẻ rồi ẩn
+- [x] Test cho các trường hợp trên

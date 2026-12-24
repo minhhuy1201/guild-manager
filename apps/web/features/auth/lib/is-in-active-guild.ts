@@ -9,3 +9,13 @@ import type { SessionUser } from "@guild/shared/schemas";
 export function isInActiveGuild(session: Pick<SessionUser, "homeGuild" | "activeGuild">): boolean {
   return session.homeGuild?.id === session.activeGuild.id;
 }
+
+/**
+ * Whether the viewer has a Character and it belongs to another Guild than the active one. Unlike
+ * `!isInActiveGuild`, an account without a Character is not visiting: screens keep what they show it.
+ * @param session - The signed-in user
+ * @returns true only for a Character looking at another Guild
+ */
+export function isVisitingGuild(session: Pick<SessionUser, "homeGuild" | "activeGuild">): boolean {
+  return session.homeGuild !== null && !isInActiveGuild(session);
+}
