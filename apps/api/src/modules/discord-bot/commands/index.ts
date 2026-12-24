@@ -11,6 +11,7 @@ import { nhacDiemDanhCommand } from './nhac-diem-danh.command';
 import { pingCommand } from './ping.command';
 import { povCommand } from './pov.command';
 import { thongBaoCommand } from './thong-bao.command';
+import { voiceSnapshotCommand } from './voice-snapshot.command';
 
 /**
  * Every command the bot answers.
@@ -29,6 +30,7 @@ export const commands: readonly SlashCommand<CommandResult>[] = [
   // `discord:register`.
   // khaoSatLuuPhaiCommand,
   povCommand,
+  voiceSnapshotCommand,
 ];
 
 /** Exactly what `discord:register` sends to Discord. */
