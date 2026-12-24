@@ -1,5 +1,7 @@
 import { ApiError } from "./api-client";
 
+const NOT_FOUND_STATUS = 404;
+
 /**
  * The four fields `combineQueries` reads off a TanStack query.
  * Declared here instead of `Pick<UseQueryResult, …>` so the function stays pure
@@ -25,6 +27,8 @@ export interface QueryGroupState {
   isError: boolean;
   /** Message of the first failing query — empty string when there is no error. */
   errorMessage: string;
+  /** True when that query failed with a 404, which a retry cannot fix */
+  isNotFound?: boolean;
   /** Refetches every query in the group at once. */
   refetch: () => void;
 }
@@ -52,6 +56,9 @@ export function combineQueries(
       failing === undefined
         ? ""
         : readErrorMessage(failing.error, fallbackMessage),
+    isNotFound:
+      failing?.error instanceof ApiError &&
+      failing.error.statusCode === NOT_FOUND_STATUS,
     // Refetch everything at once — never await the queries one by one.
     refetch: () => {
       void Promise.all(queries.map((query) => query.refetch()));

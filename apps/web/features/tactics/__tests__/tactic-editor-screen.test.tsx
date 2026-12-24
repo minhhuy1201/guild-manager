@@ -181,6 +181,21 @@ function renderScreen(canEdit: boolean) {
 }
 
 describe("TacticEditorScreen", () => {
+  it("drops the loading title once the tactic has failed to load", async () => {
+    vi.mocked(fetchTactic).mockResolvedValueOnce({
+      ok: false,
+      message: "Không tìm thấy chiến thuật.",
+      statusCode: 404,
+    });
+
+    renderScreen(true);
+
+    expect(await screen.findByText("Không tìm thấy chiến thuật.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Không mở được chiến thuật"
+    );
+  });
+
   // The map is the page: no banner scene spends the top of the screen before it.
   it("opens with a one-line trail and the tactic's name, and no banner", async () => {
     renderScreen(true);

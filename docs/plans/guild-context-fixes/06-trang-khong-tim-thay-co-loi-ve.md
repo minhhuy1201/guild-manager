@@ -8,10 +8,10 @@ Spec: [`docs/specs/federation.md`](../../specs/federation.md) · Decisions: [`do
 
 **Model:** sonnet - chạm bốn màn hình, tách 404 khỏi lỗi khác
 
-**Status:** todo
+**Status:** done
 
-- [ ] `/pov/<id lạ>`, `/pov/tran/<id lạ>`, `/dua-meo/<id lạ>`: có nút về `/pov`, `/pov`, `/dua-meo`, không có "Thử lại"
-- [ ] Lỗi không phải 404 vẫn có "Thử lại" như hôm nay
-- [ ] `/chien-thuat/<id lạ>`: tiêu đề không còn "Đang tải..." khi đã có lỗi
-- [ ] Một cách làm chung cho ba trang, không chép ba lần
-- [ ] Test cho 404 và cho lỗi khác
+- [x] `/pov/<id lạ>`, `/pov/tran/<id lạ>`, `/dua-meo/<id lạ>`: có nút về `/pov`, `/pov`, `/dua-meo`, không có "Thử lại"
+- [x] Lỗi không phải 404 vẫn có "Thử lại" như hôm nay
+- [x] `/chien-thuat/<id lạ>`: tiêu đề không còn "Đang tải..." khi đã có lỗi
+- [x] Một cách làm chung cho ba trang, không chép ba lần
+- [x] Test cho 404 và cho lỗi khác

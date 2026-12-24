@@ -180,6 +180,25 @@ describe("PovScreen", () => {
     expect(screen.queryByRole("link", { name: "Xem POV đang hiện" })).toBeNull();
   });
 
+  it("offers the way to the POV list, not a retry, for a POV that does not exist", async () => {
+    openPov.mockResolvedValue({ ok: false, message: "Không tìm thấy POV.", statusCode: 404 });
+
+    renderScreen();
+
+    expect(await screen.findByText("Không tìm thấy POV.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Về danh sách POV" }).getAttribute("href")).toBe("/pov");
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+  });
+
+  it("keeps the retry for any other failure", async () => {
+    openPov.mockResolvedValue({ ok: false, message: "Máy chủ lỗi.", statusCode: 500 });
+
+    renderScreen();
+
+    expect(await screen.findByRole("button", { name: "Thử lại" })).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
   describe("POV of another Guild", () => {
     const fetchSwitch = vi.fn();
     const reload = vi.fn();

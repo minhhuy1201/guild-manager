@@ -148,6 +148,7 @@ vi.mock("../void-round-dialog", () => ({
     ) : null,
 }));
 
+import { ApiError } from "@/lib/api-client";
 import { useRaceStore } from "../../store/race-store";
 import { CatRaceEventScreen } from "../cat-race-event-screen";
 import { PRIZE, makeEvent } from "./fixtures";
@@ -210,6 +211,19 @@ describe("CatRaceEventScreen", () => {
     m.event.current = { data: undefined, isPending: false, isError: true, error: null, refetch: vi.fn() };
     render(<CatRaceEventScreen id="e1" />);
     expect(screen.getByText("Không tải được đợt đua.")).toBeTruthy();
+  });
+
+  it.each([
+    [404, "/dua-meo", false],
+    [500, null, true],
+  ])("on a %i offers the way out it can use", (statusCode, href, canRetry) => {
+    const error = new ApiError("Hỏng rồi.", statusCode);
+    m.event.current = { data: undefined, isPending: false, isError: true, error, refetch: vi.fn() };
+
+    render(<CatRaceEventScreen id="e1" />);
+
+    expect(screen.queryByRole("link")?.getAttribute("href") ?? null).toBe(href);
+    expect(screen.queryByRole("button", { name: "Thử lại" }) !== null).toBe(canRetry);
   });
 
   it("renders nothing for a resolved query without data", () => {

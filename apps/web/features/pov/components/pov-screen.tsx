@@ -213,7 +213,11 @@ export function PovScreen({ id }: PovScreenProps) {
     <div className="flex flex-col gap-4">
       {result?.status !== "OK" && <PageHeader banner="pov" title="POV" />}
 
-      <QueryBoundary state={state} skeleton={<Skeleton className="aspect-video w-full rounded-container" />}>
+      <QueryBoundary
+        state={state}
+        skeleton={<Skeleton className="aspect-video w-full rounded-container" />}
+        notFoundBack={{ href: ROUTES.pov, label: "Về danh sách POV" }}
+      >
         {result?.status === "OK" && <OpenedPov result={result} />}
         {result && result.status !== "OK" && result.status !== "OTHER_GUILD" && <ClosedPov result={result} />}
       </QueryBoundary>
