@@ -5,6 +5,7 @@ import type { ActionRow } from './commands/command.types';
 import {
   ANNOUNCEMENT_ATTENDANCE_ID,
   ANNOUNCEMENT_AUTO_ATTEND_ID,
+  ANNOUNCEMENT_BOND_ID,
   ANNOUNCEMENT_LEAVE_ID,
 } from './custom-id';
 import { BUTTON_STYLE, COMPONENT_TYPE } from './discord.constants';
@@ -23,7 +24,10 @@ import { BUTTON_STYLE, COMPONENT_TYPE } from './discord.constants';
  * @param guildId - Guild whose message carries the button
  * @returns The absolute URL
  */
-function attendanceEntryUrl(webOrigin: string, guildId: GuildId): string {
+export function attendanceEntryUrl(
+  webOrigin: string,
+  guildId: GuildId,
+): string {
   const target = `/diem-danh?${new URLSearchParams({ [GUILD_LINK_PARAM]: guildId })}`;
 
   return `${webOrigin}/dang-nhap?redirect=${encodeURIComponent(target)}`;
@@ -33,12 +37,12 @@ function attendanceEntryUrl(webOrigin: string, guildId: GuildId): string {
  * The row of buttons under any message the bot addresses to the whole guild.
  *
  * Shared by the weekly announcement and the attendance reminder rather than built inside each: the
- * two messages make the same offer — answer here, ask for leave, answer for every day at once, or go look at the
- * site — and two copies of one row drift the first time a label changes.
+ * two messages make the same offer — answer here, ask for leave, answer for every day at once, go look at the
+ * site, or declare a Bond — and two copies of one row drift the first time a label changes.
  *
  * @param webOrigin - Origin of the web app
  * @param guildId - Guild whose message carries the row
- * @returns One action row holding the four buttons
+ * @returns One action row holding the five buttons, as many as Discord allows in a row
  */
 export function buildEntryButtons(
   webOrigin: string,
@@ -70,6 +74,12 @@ export function buildEntryButtons(
         style: BUTTON_STYLE.link,
         label: '🌐 Mở website',
         url: attendanceEntryUrl(webOrigin, guildId),
+      },
+      {
+        type: COMPONENT_TYPE.button,
+        style: BUTTON_STYLE.secondary,
+        label: '💞 Khai Nhất Tuyến Khiên',
+        custom_id: ANNOUNCEMENT_BOND_ID,
       },
     ],
   };

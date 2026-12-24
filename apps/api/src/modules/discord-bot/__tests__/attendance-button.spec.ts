@@ -314,6 +314,7 @@ describe('người ngoài bấm nút trên bảng công khai', () => {
       {} as never,
       {} as never,
       { record: jest.fn().mockResolvedValue(undefined) } as never,
+      {} as never,
     );
   }
 
@@ -382,6 +383,7 @@ describe('lỗi từ AttendanceService', () => {
       {} as never,
       {} as never,
       { record: jest.fn().mockResolvedValue(undefined) } as never,
+      {} as never,
     );
 
     const reply = await router.route(PRESS);
@@ -438,6 +440,7 @@ describe('Member bấm nút của người khác', () => {
       {} as never,
       {} as never,
       { record } as never,
+      {} as never,
     );
 
     const reply = await router.route(PRESS);

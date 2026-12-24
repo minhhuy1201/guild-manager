@@ -9,5 +9,7 @@ import { BondsService } from './bonds.service';
   imports: [CharactersModule],
   controllers: [BondsController],
   providers: [BondsService],
+  // The Discord bot declares Bonds through this same service.
+  exports: [BondsService],
 })
 export class BondsModule {}

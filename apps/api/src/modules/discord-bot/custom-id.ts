@@ -36,6 +36,15 @@ export const AUTO_ATTEND_ON_ID = 'auto:bat';
 /** custom_id of the panel's "Tắt" button. */
 export const AUTO_ATTEND_OFF_ID = 'auto:tat';
 
+/** custom_id of the "Khai Nhất Tuyến Khiên" button; it opens a private panel for whoever presses it. */
+export const ANNOUNCEMENT_BOND_ID = 'ann:khien';
+
+/** custom_id of the bond panel's "Thêm người" select, on the private message that button opens. */
+export const BOND_ADD_ID = 'bond:them';
+
+/** custom_id of the bond panel's "Gỡ người" select. */
+export const BOND_REMOVE_ID = 'bond:go';
+
 /** custom_id of the leave modal, read back when it is submitted. */
 export const LEAVE_MODAL_ID = 'modal:nghi-phep';
 

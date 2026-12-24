@@ -10,6 +10,7 @@ import { vn } from '../../../__tests__/vn-date';
 import {
   ANNOUNCEMENT_ATTENDANCE_ID,
   ANNOUNCEMENT_AUTO_ATTEND_ID,
+  ANNOUNCEMENT_BOND_ID,
   ANNOUNCEMENT_LEAVE_ID,
   AUTO_ATTEND_OFF_ID,
   AUTO_ATTEND_ON_ID,
@@ -22,6 +23,7 @@ import { INTERACTION_RESPONSE_TYPE, MESSAGE_FLAG } from '../discord.constants';
 import { waitUntil } from '@vercel/functions';
 
 import { INSIGHT_REMOVED, InteractionRouter } from '../interaction-router';
+import { interactionSchema } from '../interaction.schema';
 
 /** The active Guild every call in this spec acts in. */
 const GUILD = 'giang-ho';
@@ -58,6 +60,7 @@ function makeRouter(resolve: unknown = null): InteractionRouter {
     {} as never,
     {} as never,
     { record: jest.fn().mockResolvedValue(undefined) } as never,
+    {} as never,
   );
 }
 
@@ -99,6 +102,7 @@ describe('InteractionRouter', () => {
       { recentMatches } as never,
       {} as never,
       { record: jest.fn().mockResolvedValue(undefined) } as never,
+      {} as never,
     );
 
     const reply = await router.route({
@@ -297,6 +301,7 @@ describe('InteractionRouter', () => {
         {} as never,
         {} as never,
         { record } as never,
+        {} as never,
       );
 
       return { router, edit, notifyMembers, record };
@@ -519,6 +524,7 @@ describe('InteractionRouter', () => {
         {} as never,
         {} as never,
         { record: jest.fn().mockResolvedValue(undefined) } as never,
+        {} as never,
       );
 
       return { router, edit };
@@ -655,6 +661,7 @@ describe('InteractionRouter', () => {
         {} as never,
         {} as never,
         { record: jest.fn().mockResolvedValue(undefined) } as never,
+        {} as never,
       );
     }
 
@@ -757,6 +764,7 @@ describe('InteractionRouter', () => {
         {} as never,
         {} as never,
         { record: jest.fn().mockResolvedValue(undefined) } as never,
+        {} as never,
       );
     }
 
@@ -991,6 +999,7 @@ describe('InteractionRouter - khảo sát lưu phái', () => {
       {} as never,
       {} as never,
       { record: jest.fn().mockResolvedValue(undefined) } as never,
+      {} as never,
     );
   }
 
@@ -1182,6 +1191,264 @@ describe('InteractionRouter - khảo sát lưu phái', () => {
       press('cs:muc:chi-co-hai'),
     )) as Reply;
 
+    expect(reply.data.flags).toBe(MESSAGE_FLAG.ephemeral);
+  });
+});
+
+describe('InteractionRouter - Nhất Tuyến Khiên', () => {
+  const OWN = { id: 'meo-beo', guildId: GUILD, discordId: '111' };
+  const LINKED = {
+    actor: { sub: '111', role: GuildRole.MEMBER, type: TOKEN_TYPE.access },
+    character: OWN,
+  };
+  /** Members the app knows, by Discord ID. */
+  const ROWS: Record<string, unknown> = {
+    '111': OWN,
+    '222': { id: 'onyx', guildId: GUILD, discordId: '222' },
+    '333': { id: 'sen', guildId: OTHER_GUILD, discordId: '333' },
+  };
+  const bondOf = (characterId: string, name: string) => ({
+    characterId,
+    name,
+    guildClass: GuildClass.TO_VAN,
+  });
+  const ONYX = bondOf('onyx', 'Onyx');
+  /** Declared on the web: nothing about it says whether the member has a Discord ID. */
+  const NO_DISCORD = bondOf('vo-danh', 'Vô Danh');
+
+  interface Reply {
+    type: number;
+    data: {
+      content: string;
+      flags?: number;
+      allowed_mentions?: unknown;
+      components?: {
+        components: {
+          type: number;
+          custom_id: string;
+          max_values?: number;
+          default_values?: unknown;
+          options?: { label: string; value: string }[];
+        }[];
+      }[];
+    };
+  }
+
+  /** A router whose Bonds service is a set of stubs. */
+  function bondRouter(
+    bonds: { listOwn?: jest.Mock; add?: jest.Mock; remove?: jest.Mock },
+    resolve: unknown = LINKED,
+  ): InteractionRouter {
+    return new InteractionRouter(
+      {} as never,
+      {} as never,
+      {
+        findByDiscordId: jest.fn((id: string) =>
+          Promise.resolve(ROWS[id] ?? null),
+        ),
+      } as never,
+      { resolve: jest.fn().mockResolvedValue(resolve) } as never,
+      { get: jest.fn().mockReturnValue('https://example.test') } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      bonds as never,
+    );
+  }
+
+  /** A press or a selection, through the schema so what it drops is dropped here too. */
+  const press = (customId: string, values?: string[], bots: string[] = []) =>
+    interactionSchema.parse({
+      type: 3,
+      application_id: '777',
+      token: 'interaction-token',
+      data: {
+        custom_id: customId,
+        ...(values ? { values } : {}),
+        ...(bots.length
+          ? {
+              resolved: {
+                users: Object.fromEntries(
+                  bots.map((id) => [id, { bot: true }]),
+                ),
+              },
+            }
+          : {}),
+      },
+      member: { user: { id: '111' } },
+    });
+
+  const send = async (
+    router: InteractionRouter,
+    interaction: ReturnType<typeof press>,
+  ) => (await router.route(interaction)) as Reply;
+
+  const controlsOf = (reply: Reply) =>
+    (reply.data.components ?? []).flatMap((row) => row.components);
+
+  it('bấm nút mở tin riêng mới có danh sách và hai ô chọn', async () => {
+    const listOwn = jest.fn().mockResolvedValue([ONYX, NO_DISCORD]);
+
+    const reply = await send(
+      bondRouter({ listOwn }),
+      press(ANNOUNCEMENT_BOND_ID),
+    );
+
+    expect(reply.type).toBe(INTERACTION_RESPONSE_TYPE.channelMessageWithSource);
+    expect(reply.data.flags).toBe(MESSAGE_FLAG.ephemeral);
+    expect(reply.data.content).toContain('Onyx');
+    expect(reply.data.content).toContain('Vô Danh');
+    expect(listOwn).toHaveBeenCalledWith(
+      expect.objectContaining({ sub: '111' }),
+    );
+
+    const [add, remove] = controlsOf(reply);
+    expect(add).toMatchObject({
+      type: 5,
+      custom_id: 'bond:them',
+      max_values: 25,
+    });
+    expect(add.default_values).toBeUndefined();
+    expect(remove).toMatchObject({ type: 3, custom_id: 'bond:go' });
+    expect(remove.options?.map((option) => option.value)).toEqual([
+      'onyx',
+      'vo-danh',
+    ]);
+  });
+
+  it('chưa có Bond nào thì không có ô gỡ', async () => {
+    const reply = await send(
+      bondRouter({ listOwn: jest.fn().mockResolvedValue([]) }),
+      press(ANNOUNCEMENT_BOND_ID),
+    );
+
+    expect(controlsOf(reply).map((control) => control.custom_id)).toEqual([
+      'bond:them',
+    ]);
+  });
+
+  it('trên 25 Bond thì ô gỡ có 25 mục và bảng chỉ sang web', async () => {
+    const many = Array.from({ length: 30 }, (_, index) =>
+      bondOf(`m${index}`, `Thành viên ${index}`),
+    );
+
+    const reply = await send(
+      bondRouter({ listOwn: jest.fn().mockResolvedValue(many) }),
+      press(ANNOUNCEMENT_BOND_ID),
+    );
+
+    const [, remove] = controlsOf(reply);
+    expect(remove.options).toHaveLength(25);
+    expect(remove.max_values).toBe(25);
+    expect(reply.data.content).toContain('5 Bond còn lại');
+    expect(reply.data.content).toContain('https://example.test/dang-nhap?');
+  });
+
+  it('danh sách rất dài vẫn nằm trong giới hạn tin của Discord', async () => {
+    const many = Array.from({ length: 200 }, (_, index) =>
+      bondOf(`m${index}`, `Thành viên có tên khá dài số ${index}`),
+    );
+
+    const reply = await send(
+      bondRouter({ listOwn: jest.fn().mockResolvedValue(many) }),
+      press(ANNOUNCEMENT_BOND_ID),
+    );
+
+    expect(reply.data.content.length).toBeLessThanOrEqual(2000);
+    expect(reply.data.content).toContain('người nữa');
+  });
+
+  it('chọn lẫn hợp lệ và không hợp lệ: lưu người hợp lệ, nêu lý do từng loại, không ping', async () => {
+    const add = jest.fn().mockResolvedValue([ONYX]);
+
+    const reply = await send(
+      bondRouter({ add }),
+      press('bond:them', ['222', '111', '999', '444', '333'], ['999']),
+    );
+
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ sub: '111' }), [
+      'onyx',
+    ]);
+    expect(reply.type).toBe(INTERACTION_RESPONSE_TYPE.updateMessage);
+    expect(reply.data.content).toContain('<@111>: là chính bạn');
+    expect(reply.data.content).toContain('<@999>: là bot');
+    expect(reply.data.content).toContain('<@444>: chưa có trong app');
+    expect(reply.data.content).toContain('<@333>: thuộc bang khác');
+    expect(reply.data.content).not.toContain('<@222>');
+    expect(reply.data.allowed_mentions).toEqual({ parse: [] });
+    expect(controlsOf(reply).map((control) => control.custom_id)).toEqual([
+      'bond:them',
+      'bond:go',
+    ]);
+  });
+
+  it('không ai hợp lệ thì không ghi gì, chỉ viết lại bảng kèm lý do', async () => {
+    const add = jest.fn();
+
+    const reply = await send(
+      bondRouter({ add, listOwn: jest.fn().mockResolvedValue([]) }),
+      press('bond:them', ['444']),
+    );
+
+    expect(add).not.toHaveBeenCalled();
+    expect(reply.type).toBe(INTERACTION_RESPONSE_TYPE.updateMessage);
+    expect(reply.data.content).toContain('<@444>: chưa có trong app');
+  });
+
+  it('chọn ở ô gỡ thì gỡ rồi viết lại bảng', async () => {
+    const remove = jest.fn().mockResolvedValue([]);
+
+    const reply = await send(
+      bondRouter({ remove }),
+      press('bond:go', ['vo-danh']),
+    );
+
+    expect(remove).toHaveBeenCalledWith(
+      expect.objectContaining({ sub: '111' }),
+      ['vo-danh'],
+    );
+    expect(reply.type).toBe(INTERACTION_RESPONSE_TYPE.updateMessage);
+    expect(controlsOf(reply).map((control) => control.custom_id)).toEqual([
+      'bond:them',
+    ]);
+  });
+
+  it.each([
+    ['nút mở bảng', ANNOUNCEMENT_BOND_ID, undefined],
+    ['ô thêm', 'bond:them', ['222']],
+    ['ô gỡ', 'bond:go', ['onyx']],
+  ])(
+    'người chưa gắn nhân vật dùng %s thì nhận tin riêng, không ghi gì',
+    async (_name, customId, values) => {
+      const bonds = { listOwn: jest.fn(), add: jest.fn(), remove: jest.fn() };
+
+      const reply = await send(
+        bondRouter(bonds, null),
+        press(customId, values),
+      );
+
+      expect(reply).toEqual({
+        type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
+        data: { content: NOT_LINKED, flags: MESSAGE_FLAG.ephemeral },
+      });
+      expect(bonds.listOwn).not.toHaveBeenCalled();
+      expect(bonds.add).not.toHaveBeenCalled();
+      expect(bonds.remove).not.toHaveBeenCalled();
+    },
+  );
+
+  it('custom_id lạ trên bảng cũ nhận tin riêng, không lỗi', async () => {
+    const reply = await send(bondRouter({}), press('bond:cu', ['222']));
+
+    expect(reply.type).toBe(INTERACTION_RESPONSE_TYPE.channelMessageWithSource);
     expect(reply.data.flags).toBe(MESSAGE_FLAG.ephemeral);
   });
 });

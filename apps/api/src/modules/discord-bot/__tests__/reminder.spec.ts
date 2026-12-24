@@ -164,7 +164,7 @@ describe('buildReminder', () => {
   it('mang cùng hàng nút với thông báo tuần', () => {
     const row = firstMessage([GUILD_WAR]).components?.[0];
 
-    expect(row?.components).toHaveLength(4);
+    expect(row?.components).toHaveLength(5);
     expect(row?.components[3]).toMatchObject({
       url: `${WEB_ORIGIN}/dang-nhap?redirect=%2Fdiem-danh%3Fbang%3Dlon-ton`,
     });

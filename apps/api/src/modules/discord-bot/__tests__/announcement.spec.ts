@@ -141,7 +141,7 @@ describe('buildAnnouncement', () => {
     expect(description).not.toContain('🎮');
   });
 
-  it('bốn nút: điểm danh mang custom_id hằng số, mở web là link button', () => {
+  it('năm nút: điểm danh mang custom_id hằng số, mở web là link button', () => {
     const payload = buildAnnouncement([session()], LINKS);
     const [attendance, , , website] = payload.components![0].components;
 
