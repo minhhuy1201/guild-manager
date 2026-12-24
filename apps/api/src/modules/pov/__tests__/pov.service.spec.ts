@@ -193,8 +193,13 @@ describe('PovService', () => {
       findById: jest.fn((id: string) =>
         Promise.resolve(
           id === 'meo'
-            ? { id: 'meo', name: 'Mèo Béo', guildClass: 'THAN_TUONG' }
-            : { id, name: 'Sếp', guildClass: 'TO_VAN' },
+            ? {
+                id: 'meo',
+                guildId: GUILD,
+                name: 'Mèo Béo',
+                guildClass: 'THAN_TUONG',
+              }
+            : { id, guildId: GUILD, name: 'Sếp', guildClass: 'TO_VAN' },
         ),
       ),
     };
@@ -212,6 +217,22 @@ describe('PovService', () => {
 
   describe('submit', () => {
     const INPUT = { sessionId: 'gw-2026-12-07', matchIndex: 2, url: YOUTUBE };
+
+    it('refuses a character of another Guild and saves nothing', async () => {
+      characters.findById.mockResolvedValue({
+        id: 'sep',
+        guildId: 'lon-ton',
+        name: 'Sếp',
+        guildClass: 'TO_VAN',
+      });
+
+      await expect(service.submit(GUILD, ADMIN, INPUT)).rejects.toThrow(
+        new ForbiddenException(
+          'Nhân vật của bạn không thuộc bang này, không nộp được POV.',
+        ),
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
 
     it('thay POV đang hiện cũ rồi tạo POV mới trong một transaction, chụp tên, class, team', async () => {
       await expect(service.submit(GUILD, MEMBER, INPUT)).resolves.toEqual({

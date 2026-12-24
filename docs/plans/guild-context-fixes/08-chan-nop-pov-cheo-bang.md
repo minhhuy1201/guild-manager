@@ -8,9 +8,9 @@ Spec: [`docs/specs/federation.md`](../../specs/federation.md) · Decisions: [`do
 
 **Model:** sonnet - luật mới ở API kèm hiển thị ở web
 
-**Status:** todo
+**Status:** done
 
-- [ ] Nhân vật khác bang: API trả 403, không lưu POV, không đăng Discord
-- [ ] Nhân vật cùng bang: nộp như hôm nay, từ web và từ lệnh `/pov`
-- [ ] Web: Admin ở bang khác bang của nhân vật không thấy nút "Nộp POV"
-- [ ] Test API cho hai trường hợp đầu; test web cho nút
+- [x] Nhân vật khác bang: API trả 403, không lưu POV, không đăng Discord
+- [x] Nhân vật cùng bang: nộp như hôm nay, từ web và từ lệnh `/pov`
+- [x] Web: Admin ở bang khác bang của nhân vật không thấy nút "Nộp POV"
+- [x] Test API cho hai trường hợp đầu; test web cho nút
