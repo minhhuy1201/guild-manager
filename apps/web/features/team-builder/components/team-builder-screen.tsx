@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -17,6 +17,7 @@ import { UnsavedChangesBar } from "@/components/shared/unsaved-changes-bar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFocusMode } from "@/hooks/use-focus-mode";
+import { useUnsavedWork } from "@/hooks/use-unsaved-work";
 import { useFormationAnnounce } from "../hooks/use-formation-announce";
 import { useFormationScreen } from "../hooks/use-formation-screen";
 import { useSaveShortcut } from "../hooks/use-save-shortcut";
@@ -124,20 +125,7 @@ export function TeamBuilderScreen() {
   useUndoShortcut(screen.draft.undo, screen.draft.canUndo && !saving);
 
   // Drafts live in memory, so leaving the page would silently drop them.
-  useEffect(() => {
-    if (!hasUnsaved) return;
-
-    /**
-     * Ask the browser to confirm before discarding unsaved drafts.
-     * @param event - The beforeunload event
-     */
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-    }
-
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [hasUnsaved]);
+  useUnsavedWork(hasUnsaved);
 
   if (screen.week.isError) {
     return (

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { useUnsavedGuard } from "./use-unsaved-guard";
+import { useUnsavedWork } from "@/hooks/use-unsaved-work";
 
 /** What the leave dialog renders from. */
 export interface LeaveGuard {
@@ -22,7 +22,7 @@ export interface LeaveGuard {
 /**
  * Guard an unsaved drawing against every way of leaving the page.
  *
- * A reload or a closed tab gets the browser's own confirmation (`useUnsavedGuard`). An in-app link
+ * A reload or a closed tab gets the browser's own confirmation (`useUnsavedWork`). An in-app link
  * cannot: the App Router has no navigation event to cancel, so the click itself is held back in the
  * capture phase, before it reaches the `<Link>` that would navigate, and the destination waits for
  * the admin's answer.
@@ -38,7 +38,7 @@ export function useLeaveGuard(
   const [leavingTo, setLeavingTo] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useUnsavedGuard(dirty);
+  useUnsavedWork(dirty);
 
   useEffect(() => {
     if (!dirty) {

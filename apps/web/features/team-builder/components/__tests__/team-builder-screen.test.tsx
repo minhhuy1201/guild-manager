@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { hasUnsavedWork } from "@/hooks/use-unsaved-work";
 import { TeamBuilderScreen } from "../team-builder-screen";
 
 const { announceState, formationScreen } = vi.hoisted(() => ({
@@ -181,6 +182,22 @@ describe("TeamBuilderScreen - khu điều khiển", () => {
 
     expect(screen.queryByRole("region", { name: "Điều khiển đội hình" })).toBeNull();
     expect(screen.getByText("Tuần này chưa có trận đánh nào.")).toBeTruthy();
+  });
+});
+
+describe("TeamBuilderScreen - bản nháp", () => {
+  it("còn thay đổi chưa lưu thì báo trang có bản nháp", () => {
+    formationScreen.value = editableScreen();
+    render(<TeamBuilderScreen />);
+    expect(hasUnsavedWork()).toBe(false);
+    cleanup();
+
+    const dirty = editableScreen();
+    dirty.draft.dirtySessionIds = new Set(["s2"]);
+    formationScreen.value = dirty;
+    render(<TeamBuilderScreen />);
+
+    expect(hasUnsavedWork()).toBe(true);
   });
 });
 

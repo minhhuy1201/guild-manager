@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ switchGuild: vi.fn() }));
 
 vi.mock("../hooks/use-switch-guild", () => ({
-  useSwitchGuild: () => ({ switchGuild: m.switchGuild, isSwitching: false }),
+  useSwitchGuild: () => ({
+    switchGuild: m.switchGuild,
+    switchAndDiscard: vi.fn(),
+    isSwitching: false,
+  }),
 }));
 
 import { GuildSwitcher } from "../components/guild-switcher";

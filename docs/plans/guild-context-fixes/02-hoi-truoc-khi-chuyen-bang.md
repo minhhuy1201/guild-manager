@@ -10,12 +10,12 @@ Bốn nơi có bản nháp: xếp team, lưới điểm danh, trình vẽ chiế
 
 **Model:** sonnet - luồng xác nhận mới, chạm bốn màn hình có bản nháp
 
-**Status:** todo
+**Status:** done
 
-- [ ] Có bản nháp, chọn bang khác, bấm Huỷ: không có lời gọi `/chon-bang`, bản nháp còn nguyên, chọn bang vẫn hoạt động bình thường
-- [ ] Có bản nháp, chọn bang khác, đồng ý: chuyển bang và không bị trình duyệt hỏi lần hai
-- [ ] Đồng ý nhưng `/chon-bang` từ chối: báo lỗi, bản nháp còn nguyên, cảnh báo rời trang hoạt động trở lại
-- [ ] Không có bản nháp: chuyển ngay, không hỏi
-- [ ] Tab cấu hình Discord có thay đổi chưa lưu: tải lại hoặc đóng tab thì trình duyệt cảnh báo
-- [ ] Hộp thoại dùng thành phần xác nhận sẵn có của app, chữ tiếng Việt
-- [ ] Test cho bốn trường hợp đầu, và cho việc mỗi màn hình trong bốn màn hình báo có bản nháp
+- [x] Có bản nháp, chọn bang khác, bấm Huỷ: không có lời gọi `/chon-bang`, bản nháp còn nguyên, chọn bang vẫn hoạt động bình thường
+- [x] Có bản nháp, chọn bang khác, đồng ý: chuyển bang và không bị trình duyệt hỏi lần hai
+- [x] Đồng ý nhưng `/chon-bang` từ chối: báo lỗi, bản nháp còn nguyên, cảnh báo rời trang hoạt động trở lại
+- [x] Không có bản nháp: chuyển ngay, không hỏi
+- [x] Tab cấu hình Discord có thay đổi chưa lưu: tải lại hoặc đóng tab thì trình duyệt cảnh báo
+- [x] Hộp thoại dùng thành phần xác nhận sẵn có của app, chữ tiếng Việt
+- [x] Test cho bốn trường hợp đầu, và cho việc mỗi màn hình trong bốn màn hình báo có bản nháp

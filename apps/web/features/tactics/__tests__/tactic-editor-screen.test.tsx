@@ -107,6 +107,7 @@ vi.mock("../api/tactics-api", () => ({
 
 import { fetchTactic } from "../api/tactics-api";
 import { useTacticEditorStore } from "../store/editor-store";
+import { hasUnsavedWork } from "@/hooks/use-unsaved-work";
 import { TacticEditorScreen } from "../components/tactic-editor-screen";
 
 // jsdom ships no matchMedia, which `useReducedMotion` reads. Nothing here turns animation off, so
@@ -388,6 +389,20 @@ describe("TacticEditorScreen", () => {
 
     act(() => useTacticEditorStore.getState().setTool("select"));
     await waitFor(() => expect(canvasProps.current.pickable).toBe(true));
+  });
+
+  it("reports an unsaved drawing to the rest of the page", async () => {
+    renderScreen(true);
+    await waitFor(() => expect(screen.getByTestId("canvas")).toBeTruthy());
+    expect(hasUnsavedWork()).toBe(false);
+
+    act(() => {
+      useTacticEditorStore.getState().commit("s1", [
+        { kind: "text", id: "t1", x: 1, y: 1, text: "Tập kết", color: "red", fontSize: 24 },
+      ]);
+    });
+
+    await waitFor(() => expect(hasUnsavedWork()).toBe(true));
   });
 
   it("keeps saving to the toolbar's own button, with no second bar for it", async () => {
