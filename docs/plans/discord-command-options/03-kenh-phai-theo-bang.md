@@ -10,7 +10,7 @@ Dữ liệu nằm trong một bảng mới, khoá `(bang, lưu phái)`. Cấu h�
 
 **Model:** opus - migration thêm bảng và đổi contract cấu hình Discord của bang
 
-**Status:** todo
+**Status:** done, trừ tiêu chí hiển thị theo bề rộng (chưa xem trên trình duyệt)
 
 - [ ] Migration chỉ thêm bảng, không đổi dữ liệu cũ
 - [ ] Integration test: lưu cho một bang không đổi bang kia; bỏ chọn một ô thì ô đó thành null; hai lưu phái dùng chung một channel được

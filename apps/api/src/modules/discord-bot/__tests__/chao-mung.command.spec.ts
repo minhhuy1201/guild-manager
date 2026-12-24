@@ -102,12 +102,37 @@ function makeDeps(
   return {
     audit: { record: jest.fn().mockResolvedValue(undefined) },
     actors: { resolve: resolveActor },
-    characters: { findByDiscordId: jest.fn().mockResolvedValue(profile) },
+    characters: {
+      findByDiscordId: jest
+        .fn()
+        .mockResolvedValue(profile && memberRow(profile)),
+    },
     channels,
     guildConfig: discordConfig,
     resolveActor,
     links: { webOrigin: 'https://mmgh-nth.vercel.app' },
   } as never;
+}
+
+/**
+ * A whole Character row around the two columns the welcome reads, so the codec accepts it.
+ * @param profile - Guild and class of the welcomed person
+ * @returns The row `findByDiscordId` answers with
+ */
+function memberRow(profile: { guildId: string; guildClass?: GuildClass }) {
+  return {
+    id: 'meo-moi-k7ma3x',
+    name: 'Mèo Mới',
+    guildClass: GuildClass.TOAI_MONG,
+    discordId: '222',
+    discordUsername: null,
+    discordAvatar: null,
+    lastLoginAt: null,
+    role: GuildRole.MEMBER,
+    capabilities: [],
+    grantedCommands: [],
+    ...profile,
+  };
 }
 
 /**

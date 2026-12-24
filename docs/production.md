@@ -84,8 +84,8 @@ by default, and each writes to whatever database it names.
 | `WEB_ORIGIN` | The web app's real origin (`https://…`) — CORS matches this value exactly |
 | `WEB_PREVIEW_PROJECT` | The web app's Vercel project name (`mmgh-nth`) — makes CORS also accept that project's preview domains. Optional; omit it and only `WEB_ORIGIN` is allowed |
 
-Each Guild's Discord role, its seven channels and its class channels are **not** environment variables: right after the
-deploy, an Admin picks them in `/thiet-lap`, tab "Bang hội" (the migration moved the channels
+Each Guild's Discord role, its seven channels and its class channels are **not** environment
+variables: right after the deploy, an Admin picks them in `/thiet-lap`, tab "Bang hội" (the migration moved the channels
 configured before the Federation to Giang Hồ; the role and the four channels that used to live in
 `DISCORD_GUILD_ROLE_ID` and `DISCORD_*_CHANNEL_ID` start empty). Those five old variables are no
 longer read; `docs/plans/federation/rollout.md` says when to delete them from Vercel.
@@ -815,9 +815,8 @@ it, and the cron walks every Guild.
 - The reminder cron posts each Guild's reminder about that Guild's battle days in that Guild's own
   "Bang chiến" channel, and reports a failed run or a missing channel to that Guild's own
   `ADMIN_ALERT` channel. **Before merging**, pick each Guild's "Bang chiến" channel, give the bot View
-  Channel, Send Messages and Embed Links there, and pick each
-  Guild's "Cảnh báo admin" channel (`/thiet-lap`, tab "Bang hội"); a Guild without an admin channel
-  only logs a warning.
+  Channel, Send Messages and Embed Links there, and pick each Guild's "Cảnh báo admin" channel
+  (`/thiet-lap`, tab "Bang hội"); a Guild without an admin channel only logs a warning.
 - The cron response body is now one outcome per Guild id, not a single outcome.
 
 ### Fewer Discord command options

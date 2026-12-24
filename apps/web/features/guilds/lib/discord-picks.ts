@@ -63,6 +63,13 @@ export function classChannelPickOptions(
   channels: readonly DiscordChannelOption[],
   current: string | null
 ): PickOption[] {
+  return toChannelOptions(channels, current);
+}
+
+function toChannelOptions(
+  channels: readonly DiscordChannelOption[],
+  current: string | null
+): PickOption[] {
   return withCurrent(
     channels.map((channel) => ({
       id: channel.id,
@@ -87,7 +94,7 @@ export function channelPickOptions(
   channels: readonly DiscordChannelOption[],
   current: string | null
 ): PickOption[] {
-  return classChannelPickOptions(
+  return toChannelOptions(
     channels.filter((channel) => purposeAcceptsChannelKind(purpose, channel.kind)),
     current
   );

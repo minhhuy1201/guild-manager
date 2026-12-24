@@ -82,10 +82,8 @@ the app dies immediately with a Vietnamese error message instead of half-running
 
 Each Guild's Discord role, its seven channels and its class channels are **not** environment
 variables: an Admin picks them in `/thiet-lap`, tab "Bang hội", from the server named by
-`DISCORD_GUILD_ID`.
-Until a Guild's role is picked, it is "not linked to Discord" and the
-bot refuses to ping it, naming the Guild. A leftover `DISCORD_GUILD_ROLE_ID` or
-`DISCORD_*_CHANNEL_ID` line in an old `.env` is ignored.
+`DISCORD_GUILD_ID`. Until a Guild's role is picked, it is "not linked to Discord" and the bot refuses
+to ping it, naming the Guild. A leftover `DISCORD_GUILD_ROLE_ID` or `DISCORD_*_CHANNEL_ID` line in an old `.env` is ignored.
 
 ### `.env` at the repo root
 

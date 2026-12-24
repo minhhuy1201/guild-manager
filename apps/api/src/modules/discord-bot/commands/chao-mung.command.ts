@@ -7,6 +7,7 @@ import {
 import type { GuildDiscordConfig, GuildId } from '@guild/shared/schemas';
 
 import { classHeldBy, guildsMarkedBy } from '../../auth/auth.public';
+import { toGuildMember } from '../../characters/characters.public';
 import type { ResolvedActor } from '../actor-resolver';
 import { botTargetReply } from '../bot-target-reply';
 import { requireChannel } from '../discord-config';
@@ -129,12 +130,10 @@ export const chaoMungCommand: SlashCommand = {
     const member = resolvedMember(interaction, newMemberId);
     if (!member) return ephemeralText(NOT_IN_SERVER);
 
-    // `findByDiscordId` returns the row's class as Prisma's string union, in step with the enum.
     const profile = await deps.characters.findByDiscordId(newMemberId);
     const guildClass =
       classHeldBy(member.roles, await deps.channels.classOfRole()) ??
-      (profile?.guildClass as GuildClass | undefined) ??
-      null;
+      (profile ? toGuildMember(profile).guildClass : null);
     const guildId = await welcomingGuild(
       deps,
       check.caller,

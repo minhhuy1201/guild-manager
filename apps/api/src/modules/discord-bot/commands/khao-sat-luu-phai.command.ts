@@ -9,6 +9,7 @@ import {
 import { requireRole } from '../discord-config';
 import { COMMAND_OPTION_TYPE } from '../discord.constants';
 import { invokedSubcommand } from '../interaction.schema';
+import { invalidOptionReply } from '../invalid-option-reply';
 import { parseLeaveDateInput } from '../leave-date-input';
 import { ephemeralText, publicMessage } from '../reply';
 import { requireCommand } from '../require-command';
@@ -138,13 +139,15 @@ export const khaoSatLuuPhaiCommand: SlashCommand = {
     const title = subcommand?.option(TITLE_OPTION);
     const deadlineText = subcommand?.option(DEADLINE_OPTION);
 
-    // Discord enforces `required`, so a missing one means the registered definition and this build
-    // disagree - the fix is `pnpm --filter api discord:register`.
-    if (subcommand?.name !== OPEN_SUBCOMMAND || !title || !deadlineText) {
+    // Discord only sends the registered subcommands, so any other one means the registered
+    // definition and this build disagree.
+    if (subcommand?.name !== OPEN_SUBCOMMAND) {
       throw new Error(
-        'Lệnh /khao-sat-luu-phai thiếu subcommand hoặc option - chạy pnpm --filter api discord:register',
+        'Lệnh /khao-sat-luu-phai thiếu subcommand - chạy pnpm --filter api discord:register',
       );
     }
+    if (!title) return invalidOptionReply(interaction, TITLE_OPTION);
+    if (!deadlineText) return invalidOptionReply(interaction, DEADLINE_OPTION);
 
     const now = deps.clock.now();
     const dateKey = parseLeaveDateInput(deadlineText, now);

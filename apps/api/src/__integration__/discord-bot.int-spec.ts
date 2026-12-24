@@ -39,8 +39,7 @@ const SCRIM = {
 
 /**
  * The Discord bot's per-Guild behaviour against a real PostgreSQL with two Guilds: the cron reminds
- * each Guild's own members about its own battle days in its own channel, an Admin picks the
- * Guild they act in, and the `bang` choices are the Guild rows.
+ * each Guild's own members about its own battle days in its own channel.
  */
 describe('Discord bot across Guilds (real Postgres)', () => {
   let harness: IsolationApp;
