@@ -10,11 +10,11 @@ Không đụng nút "Xem trên website" của khảo sát lưu phái: trang đó
 
 **Model:** sonnet - đổi link của bot và cách web đọc link
 
-**Status:** todo
+**Status:** done
 
-- [ ] Link trong thông báo tuần, thông báo gửi tay và tin nhắc mang đúng bang của tin
-- [ ] Admin đang ở bang khác bấm link: tới trang điểm danh, header đúng bang của tin, địa chỉ không còn tham số bang
-- [ ] Admin chưa đăng nhập: đăng nhập Discord xong vẫn tới đúng bang
-- [ ] Thành viên và Đương Gia: tới điểm danh của bang mình, không lỗi
-- [ ] Slug lạ trong link: bỏ qua, không khoá người dùng khỏi app
-- [ ] Test API cho địa chỉ trong tin; test web cho Admin, người thường và slug lạ
+- [x] Link trong thông báo tuần, thông báo gửi tay và tin nhắc mang đúng bang của tin
+- [x] Admin đang ở bang khác bấm link: tới trang điểm danh, header đúng bang của tin, địa chỉ không còn tham số bang
+- [x] Admin chưa đăng nhập: đăng nhập Discord xong vẫn tới đúng bang
+- [x] Thành viên và Đương Gia: tới điểm danh của bang mình, không lỗi
+- [x] Slug lạ trong link: bỏ qua, không khoá người dùng khỏi app
+- [x] Test API cho địa chỉ trong tin; test web cho Admin, người thường và slug lạ

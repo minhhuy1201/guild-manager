@@ -1,3 +1,6 @@
+import { GUILD_LINK_PARAM } from '@guild/shared/lib';
+import type { GuildId } from '@guild/shared/schemas';
+
 import type { ActionRow } from './commands/command.types';
 import {
   ANNOUNCEMENT_ATTENDANCE_ID,
@@ -7,17 +10,24 @@ import {
 import { BUTTON_STYLE, COMPONENT_TYPE } from './discord.constants';
 
 /**
- * Where the link button sends people: the login screen, carrying the site's root as its `redirect`.
+ * Where the link button sends people: the login screen, carrying the attendance page of the posting
+ * Guild as its `redirect`.
  *
- * Not the bare origin. The site's root answers a signed-out request with the guild's public landing
- * page, which is right for a stranger typing the domain and wrong for this button - everyone reading
- * it is in the guild's Discord and means to go and answer. The login screen sends a signed-in member
- * on to the root and a signed-out one through Discord and then to the root, and the web app forwards
- * a signed-in request for the root to the attendance page, so both arrive where the message is
- * pointing. The path is spelled out here the same way `auth.service.ts`
- * spells out its own; the web app's routes are not something this app imports.
+ * The login screen sends a signed-in member straight on and a signed-out one through Discord first.
+ * The page is named rather than the site's root, which forwards to it without the query string; the
+ * query names the Guild, so an Admin working in the other one lands on the right board. The path is
+ * spelled out here the same way `auth.service.ts` spells out its own; the web app's routes are not
+ * something this app imports.
+ *
+ * @param webOrigin - Origin of the web app
+ * @param guildId - Guild whose message carries the button
+ * @returns The absolute URL
  */
-const ATTENDANCE_ENTRY_PATH = '/dang-nhap?redirect=%2F';
+function attendanceEntryUrl(webOrigin: string, guildId: GuildId): string {
+  const target = `/diem-danh?${new URLSearchParams({ [GUILD_LINK_PARAM]: guildId })}`;
+
+  return `${webOrigin}/dang-nhap?redirect=${encodeURIComponent(target)}`;
+}
 
 /**
  * The row of buttons under any message the bot addresses to the whole guild.
@@ -27,9 +37,13 @@ const ATTENDANCE_ENTRY_PATH = '/dang-nhap?redirect=%2F';
  * site — and two copies of one row drift the first time a label changes.
  *
  * @param webOrigin - Origin of the web app
+ * @param guildId - Guild whose message carries the row
  * @returns One action row holding the four buttons
  */
-export function buildEntryButtons(webOrigin: string): ActionRow {
+export function buildEntryButtons(
+  webOrigin: string,
+  guildId: GuildId,
+): ActionRow {
   return {
     type: COMPONENT_TYPE.actionRow,
     components: [
@@ -55,7 +69,7 @@ export function buildEntryButtons(webOrigin: string): ActionRow {
         type: COMPONENT_TYPE.button,
         style: BUTTON_STYLE.link,
         label: '🌐 Mở website',
-        url: `${webOrigin}${ATTENDANCE_ENTRY_PATH}`,
+        url: attendanceEntryUrl(webOrigin, guildId),
       },
     ],
   };

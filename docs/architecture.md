@@ -506,8 +506,9 @@ showing a login form to somebody who is logged in.
 The value goes through `safeRedirect` from `@guild/shared/lib` first, the same rule the API applies
 to the redirect it packs into the OAuth state: it is a query parameter, and an unchecked one makes
 the login page an open redirect. That bounce is what lets the Discord bot's "Mở website" button
-point at `/dang-nhap?redirect=%2F` and land both a signed-in member and a signed-out one on
-attendance (`discord-bot/entry-buttons.ts`).
+point at `/dang-nhap?redirect=%2Fdiem-danh%3Fbang%3D<slug>` and land both a signed-in member and a
+signed-out one on attendance (`discord-bot/entry-buttons.ts`). The slug is the posting Guild: it moves
+an Admin working in another Guild to that one, and changes nothing for anybody else.
 
 The API signs an access token (1 day) and a refresh token (1 week). The web app keeps both in
 **httpOnly cookies**; nothing about the session is readable by client JavaScript. The access token

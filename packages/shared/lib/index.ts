@@ -9,6 +9,7 @@ export * from './assert-never';
 export * from './battle-session';
 export * from './class-outlook';
 export * from './formation-announcement';
+export * from './guild-link';
 export * from './member-rank';
 export * from './occupant';
 export * from './permissions';
