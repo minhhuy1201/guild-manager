@@ -25,7 +25,7 @@ describe('option bang', () => {
   it.each([
     'thong-bao',
     'nhac-diem-danh',
-    'khao-sat-luu-phai',
+    // 'khao-sat-luu-phai', off the bot for now, see commands/index.ts
     'cau-hinh-kenh',
     'diem-danh-ho',
     'chao-mung',
