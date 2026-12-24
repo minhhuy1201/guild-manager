@@ -1,13 +1,21 @@
-import { BotChannelPurpose, GrantableCommand } from '@guild/shared/enums';
-import type { GuildDiscordConfig } from '@guild/shared/schemas';
+import {
+  BotChannelPurpose,
+  GrantableCommand,
+  GuildRole,
+} from '@guild/shared/enums';
+import type { GuildDiscordConfig, GuildId } from '@guild/shared/schemas';
 
+import type { ResolvedActor } from '../actor-resolver';
 import { requireChannel } from '../discord-config';
 import { COMMAND_OPTION_TYPE } from '../discord.constants';
-import { guildOptionDefinition } from '../guild-option';
-import { commandOptionValue } from '../interaction.schema';
+import { guildOptionDefinition, requestedGuild } from '../guild-option';
+import {
+  type ApplicationCommandInteraction,
+  commandOptionValue,
+} from '../interaction.schema';
 import { publicMessage } from '../reply';
 import { requireCommand } from '../require-command';
-import type { CommandReply, SlashCommand } from './command.types';
+import type { CommandDeps, CommandReply, SlashCommand } from './command.types';
 
 /** Option names, used both when registering and when reading the invocation. */
 const MEMBER_OPTION = 'nguoi';
@@ -44,6 +52,32 @@ function buildWelcome(
     `- Chat lưu phái <#${sectChannelId}>`,
     `- Bây giờ ông vào <#${khamAcc}> để up gear nhé`,
   ].join('\n');
+}
+
+/**
+ * The Guild whose channels the welcome links: an Admin's `bang` choice, else the Guild of the person
+ * welcomed, else the caller's own. Anyone but an Admin always welcomes into their own.
+ *
+ * @param interaction - The command invocation, holding the raw `bang` option
+ * @param deps - The services the command may use
+ * @param caller - The resolved caller, whose `guildId` already carries an Admin's `bang` choice
+ * @param newMemberId - Discord ID of the member being welcomed
+ * @returns The Guild to read the channels of
+ */
+async function welcomingGuild(
+  interaction: ApplicationCommandInteraction,
+  deps: CommandDeps,
+  caller: ResolvedActor,
+  newMemberId: string,
+): Promise<GuildId> {
+  const isAdmin = caller.actor.role === GuildRole.ADMIN;
+
+  if (!isAdmin || requestedGuild(interaction)) return caller.guildId;
+
+  const member = await deps.characters.findByDiscordId(newMemberId);
+
+  // Most newcomers have no Character yet.
+  return member?.guildId ?? caller.guildId;
 }
 
 /**
@@ -99,9 +133,13 @@ export const chaoMungCommand: SlashCommand = {
       throw new Error(`Thiếu option ${SECT_OPTION} của /chao-mung.`);
     }
 
-    // The acting Guild (an Admin's `bang` choice, else the caller's own): the new member usually
-    // has no row yet, so theirs cannot be read.
-    const discord = await deps.channels.config(check.caller.guildId);
+    const guildId = await welcomingGuild(
+      interaction,
+      deps,
+      check.caller,
+      newMemberId,
+    );
+    const discord = await deps.channels.config(guildId);
 
     return publicMessage({
       content: buildWelcome(newMemberId, sectChannelId, discord),

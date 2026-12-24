@@ -8,10 +8,10 @@ Spec: [`docs/specs/federation.md`](../../specs/federation.md) · Decisions: [`do
 
 **Model:** sonnet - thêm luật chọn bang
 
-**Status:** todo
+**Status:** done
 
-- [ ] Admin bỏ trống `bang`, người được chào có hồ sơ ở bang khác: dùng kênh của bang đó
-- [ ] Admin chọn `bang`: theo lựa chọn đó
-- [ ] Người được chào chưa có hồ sơ: theo bang của người chạy lệnh như hôm nay
-- [ ] Người chạy lệnh không phải Admin: luôn dùng bang của mình như hôm nay
-- [ ] Test cho bốn trường hợp
+- [x] Admin bỏ trống `bang`, người được chào có hồ sơ ở bang khác: dùng kênh của bang đó
+- [x] Admin chọn `bang`: theo lựa chọn đó
+- [x] Người được chào chưa có hồ sơ: theo bang của người chạy lệnh như hôm nay
+- [x] Người chạy lệnh không phải Admin: luôn dùng bang của mình như hôm nay
+- [x] Test cho bốn trường hợp

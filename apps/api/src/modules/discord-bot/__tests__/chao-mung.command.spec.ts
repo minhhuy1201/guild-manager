@@ -40,15 +40,24 @@ const INTERACTION = {
   member: { user: { id: '111' } },
 };
 
+/** A second Guild's channels, to tell which Guild's configuration the welcome used. */
+const GIANG_HO_CONFIG = guildDiscordConfig({
+  BANG_CHIEN: '900000000000000001',
+  NGHICH_THUY_HAN: '900000000000000002',
+  KHAM_ACC: '900000000000000003',
+});
+
 /**
  * Build deps around one resolved actor.
  * @param resolved - What ActorResolver.resolve returns
  * @param discord - The caller's Guild's configuration
+ * @param profile - The welcomed person's Character row, null when they have none yet
  * @returns Stubbed deps whose Guild has the three channels picked
  */
 function makeDeps(
   resolved: unknown,
   discord: GuildDiscordConfig = WELCOME_CONFIG,
+  profile: { guildId: string } | null = null,
 ): CommandDeps & { guildConfig: jest.Mock; resolveActor: jest.Mock } {
   const { channels, discordConfig } = channelsOver(discord);
   const resolveActor = jest.fn().mockResolvedValue(resolved);
@@ -56,6 +65,7 @@ function makeDeps(
   return {
     audit: { record: jest.fn().mockResolvedValue(undefined) },
     actors: { resolve: resolveActor },
+    characters: { findByDiscordId: jest.fn().mockResolvedValue(profile) },
     channels,
     guildConfig: discordConfig,
     resolveActor,
@@ -99,7 +109,7 @@ describe('/chao-mung', () => {
     );
   });
 
-  it('dùng kênh của bang người gõ lệnh', async () => {
+  it('người được chào chưa có hồ sơ thì dùng kênh của bang người gõ lệnh', async () => {
     const deps = makeDeps(actor(GuildRole.ADMIN));
 
     await chaoMungCommand.execute(INTERACTION, deps);
@@ -107,15 +117,33 @@ describe('/chao-mung', () => {
     expect(deps.guildConfig).toHaveBeenCalledWith('lon-ton');
   });
 
-  it('admin chọn bang khác thì hỏi ActorResolver bang đó và dùng kênh của bang đó', async () => {
-    const otherGuildConfig = guildDiscordConfig({
-      BANG_CHIEN: '900000000000000001',
-      NGHICH_THUY_HAN: '900000000000000002',
-      KHAM_ACC: '900000000000000003',
+  it('admin bỏ trống bang thì dùng kênh của bang trong hồ sơ người được chào', async () => {
+    const deps = makeDeps(actor(GuildRole.ADMIN), GIANG_HO_CONFIG, {
+      guildId: 'giang-ho',
     });
+
+    const reply = await chaoMungCommand.execute(INTERACTION, deps);
+
+    expect(deps.guildConfig).toHaveBeenCalledWith('giang-ho');
+    expect(reply.data.content).toContain('<#900000000000000001>');
+  });
+
+  it('người không phải admin luôn dùng bang của mình, dù hồ sơ người được chào ở bang khác', async () => {
+    const deps = makeDeps(actor(GuildRole.GUILD_LEADER), WELCOME_CONFIG, {
+      guildId: 'giang-ho',
+    });
+
+    await chaoMungCommand.execute(INTERACTION, deps);
+
+    expect(deps.guildConfig).toHaveBeenCalledWith('lon-ton');
+    expect(deps.guildConfig).not.toHaveBeenCalledWith('giang-ho');
+  });
+
+  it('admin chọn bang khác thì hỏi ActorResolver bang đó và dùng kênh của bang đó, kể cả khi hồ sơ người được chào ở bang còn lại', async () => {
     const deps = makeDeps(
       { ...(actor(GuildRole.ADMIN) as object), guildId: 'giang-ho' },
-      otherGuildConfig,
+      GIANG_HO_CONFIG,
+      { guildId: 'lon-ton' },
     );
 
     const reply = await chaoMungCommand.execute(
