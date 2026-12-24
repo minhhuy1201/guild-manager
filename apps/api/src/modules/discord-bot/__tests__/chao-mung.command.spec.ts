@@ -1,6 +1,6 @@
 import { NOT_GRANTED } from '../require-command';
 import { Logger } from '@nestjs/common';
-import { GuildRole } from '@guild/shared/enums';
+import { GuildClass, GuildRole } from '@guild/shared/enums';
 import type { GuildDiscordConfig } from '@guild/shared/schemas';
 
 import { TOKEN_TYPE } from '../../../common';
@@ -14,17 +14,39 @@ import {
 import { channelsOver, guildDiscordConfig } from './guild-discord.fixture';
 
 const NEW_MEMBER_ID = '555666777';
-const SECT_CHANNEL_ID = '444555666777888999';
+const TOAI_MONG_CHANNEL_ID = '444555666777888999';
+const THIET_Y_CHANNEL_ID = '555666777888999000';
 const BANG_CHIEN_ID = '111222333444555666';
 const NGHICH_THUY_HAN_ID = '222333444555666777';
 const KHAM_ACC_ID = '333444555666777888';
 
 /** The caller's Guild with the three welcome channels picked. */
-const WELCOME_CONFIG = guildDiscordConfig({
-  BANG_CHIEN: BANG_CHIEN_ID,
-  NGHICH_THUY_HAN: NGHICH_THUY_HAN_ID,
-  KHAM_ACC: KHAM_ACC_ID,
-});
+const WELCOME_CONFIG = withClassChannels(
+  guildDiscordConfig({
+    BANG_CHIEN: BANG_CHIEN_ID,
+    NGHICH_THUY_HAN: NGHICH_THUY_HAN_ID,
+    KHAM_ACC: KHAM_ACC_ID,
+  }),
+  { TOAI_MONG: TOAI_MONG_CHANNEL_ID, THIET_Y: THIET_Y_CHANNEL_ID },
+);
+
+/** Two class roles, the ones the sect line is worked out from. */
+const CLASS_OF_ROLE = new Map([
+  ['role-toai-mong', GuildClass.TOAI_MONG],
+  ['role-thiet-y', GuildClass.THIET_Y],
+]);
+
+/**
+ * @param config - A Guild's configuration
+ * @param picked - The class channels to set on it
+ * @returns A copy with those class channels picked
+ */
+function withClassChannels(
+  config: GuildDiscordConfig,
+  picked: Partial<GuildDiscordConfig['classChannels']>,
+): GuildDiscordConfig {
+  return { ...config, classChannels: { ...config.classChannels, ...picked } };
+}
 
 const INTERACTION = {
   type: 2 as const,
@@ -33,10 +55,7 @@ const INTERACTION = {
   token: 'interaction-token',
   data: {
     name: 'chao-mung',
-    options: [
-      { name: 'nguoi', value: NEW_MEMBER_ID },
-      { name: 'luu-phai', value: SECT_CHANNEL_ID },
-    ],
+    options: [{ name: 'nguoi', value: NEW_MEMBER_ID }],
   },
   member: { user: { id: '111' } },
 };
@@ -75,9 +94,9 @@ function withMember({
 function makeDeps(
   resolved: unknown,
   discord: GuildDiscordConfig = WELCOME_CONFIG,
-  profile: { guildId: string } | null = null,
+  profile: { guildId: string; guildClass?: GuildClass } | null = null,
 ): CommandDeps & { guildConfig: jest.Mock; resolveActor: jest.Mock } {
-  const { channels, discordConfig } = channelsOver(discord);
+  const { channels, discordConfig } = channelsOver(discord, CLASS_OF_ROLE);
   const resolveActor = jest.fn().mockResolvedValue(resolved);
 
   return {
@@ -113,7 +132,10 @@ describe('/chao-mung', () => {
   it('admin đăng được lời chào công khai đủ bốn channel', async () => {
     const reply = await chaoMungCommand.execute(
       withMember({}),
-      makeDeps(actor(GuildRole.ADMIN)),
+      makeDeps(actor(GuildRole.ADMIN), WELCOME_CONFIG, {
+        guildId: 'lon-ton',
+        guildClass: GuildClass.TOAI_MONG,
+      }),
     );
 
     expect(reply.type).toBe(INTERACTION_RESPONSE_TYPE.channelMessageWithSource);
@@ -122,7 +144,7 @@ describe('/chao-mung', () => {
       `Chào mừng <@${NEW_MEMBER_ID}> gia nhập bang!\n` +
         '- Chat bang ở đây nha\n' +
         `- Các thông báo thì ở <#${BANG_CHIEN_ID}> , <#${NGHICH_THUY_HAN_ID}>\n` +
-        `- Chat lưu phái <#${SECT_CHANNEL_ID}>\n` +
+        `- Chat lưu phái <#${TOAI_MONG_CHANNEL_ID}>\n` +
         `- Bây giờ ông vào <#${KHAM_ACC_ID}> để up gear nhé`,
     );
   });
@@ -172,6 +194,83 @@ describe('/chao-mung', () => {
 
     expect(deps.guildConfig).toHaveBeenCalledWith('lon-ton');
     expect(deps.guildConfig).not.toHaveBeenCalledWith('giang-ho');
+  });
+
+  it.each([
+    ['một role phái, chưa có hồ sơ', ['role-toai-mong'], null],
+    [
+      'role phái khác lưu phái trong hồ sơ thì role thắng',
+      ['role-toai-mong'],
+      GuildClass.THIET_Y,
+    ],
+    [
+      'nhiều role phái thì theo hồ sơ',
+      ['role-toai-mong', 'role-thiet-y'],
+      GuildClass.TOAI_MONG,
+    ],
+    ['không có role phái thì theo hồ sơ', [], GuildClass.TOAI_MONG],
+  ])('lưu phái: %s', async (_name, roles, guildClass) => {
+    const profile = guildClass ? { guildId: 'lon-ton', guildClass } : null;
+
+    const reply = await chaoMungCommand.execute(
+      withMember({ roles }),
+      makeDeps(actor(GuildRole.GUILD_LEADER), WELCOME_CONFIG, profile),
+    );
+
+    expect(reply.data.content).toContain(
+      `- Chat lưu phái <#${TOAI_MONG_CHANNEL_ID}>\n`,
+    );
+  });
+
+  it.each([
+    [
+      'nhiều role phái và không có hồ sơ',
+      ['role-toai-mong', 'role-thiet-y'],
+      WELCOME_CONFIG,
+    ],
+    ['không role phái và không hồ sơ', ['role-khac'], WELCOME_CONFIG],
+    [
+      'biết lưu phái nhưng bang chưa chọn kênh',
+      ['role-toai-mong'],
+      withClassChannels(WELCOME_CONFIG, { TOAI_MONG: null }),
+    ],
+  ])(
+    '%s: vẫn đăng lời chào, chỉ thiếu dòng lưu phái',
+    async (_name, roles, discord) => {
+      const reply = await chaoMungCommand.execute(
+        withMember({ roles }),
+        makeDeps(actor(GuildRole.ADMIN), discord),
+      );
+
+      expect(reply.data.flags).toBeUndefined();
+      expect(reply.data.content).toBe(
+        `Chào mừng <@${NEW_MEMBER_ID}> gia nhập bang!\n` +
+          '- Chat bang ở đây nha\n' +
+          `- Các thông báo thì ở <#${BANG_CHIEN_ID}> , <#${NGHICH_THUY_HAN_ID}>\n` +
+          `- Bây giờ ông vào <#${KHAM_ACC_ID}> để up gear nhé`,
+      );
+    },
+  );
+
+  it('Admin chào người của bang kia: kênh phái lấy đúng bang đó', async () => {
+    const otherChannelId = '666777888999000111';
+    const deps = makeDeps(actor(GuildRole.ADMIN), WELCOME_CONFIG, {
+      guildId: 'giang-ho',
+      guildClass: GuildClass.TOAI_MONG,
+    });
+    deps.guildConfig.mockImplementation((guildId: string) =>
+      Promise.resolve(
+        guildId === 'giang-ho'
+          ? withClassChannels(WELCOME_CONFIG, { TOAI_MONG: otherChannelId })
+          : WELCOME_CONFIG,
+      ),
+    );
+
+    const reply = await chaoMungCommand.execute(withMember({}), deps);
+
+    expect(reply.data.content).toContain(
+      `- Chat lưu phái <#${otherChannelId}>`,
+    );
   });
 
   it('người được chào là bot: từ chối riêng, không đăng gì', async () => {
@@ -242,35 +341,24 @@ describe('/chao-mung', () => {
     expect(reply.data.content).toContain('chưa được gán nhân vật');
   });
 
-  it.each(['nguoi', 'luu-phai'])(
-    'thiếu %s: từ chối riêng nêu đúng mục, ghi log',
-    async (missing) => {
-      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-      const interaction = {
-        ...INTERACTION,
-        data: {
-          ...INTERACTION.data,
-          options: INTERACTION.data.options.filter(
-            (option) => option.name !== missing,
-          ),
-        },
-      };
+  it('thiếu nguoi: từ chối riêng nêu đúng mục, ghi log', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
 
-      const reply = await chaoMungCommand.execute(
-        interaction,
-        makeDeps(actor(GuildRole.ADMIN)),
-      );
+    const reply = await chaoMungCommand.execute(
+      { ...INTERACTION, data: { ...INTERACTION.data, options: [] } },
+      makeDeps(actor(GuildRole.ADMIN)),
+    );
 
-      expect(reply.data).toEqual({
-        content: `Thiếu hoặc sai mục "${missing}" của /chao-mung. Tải lại Discord (Ctrl+R) rồi gõ lại lệnh; vẫn lỗi thì báo Admin.`,
-        flags: MESSAGE_FLAG.ephemeral,
-      });
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining(missing));
-      warn.mockRestore();
-    },
-  );
+    expect(reply.data).toEqual({
+      content:
+        'Thiếu hoặc sai mục "nguoi" của /chao-mung. Tải lại Discord (Ctrl+R) rồi gõ lại lệnh; vẫn lỗi thì báo Admin.',
+      flags: MESSAGE_FLAG.ephemeral,
+    });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('nguoi'));
+    warn.mockRestore();
+  });
 
-  it('khai báo hai option bắt buộc, đúng kiểu Discord', () => {
+  it('chỉ khai báo option nguoi, bắt buộc, đúng kiểu Discord', () => {
     const options = chaoMungCommand.definition.options ?? [];
 
     expect(
@@ -279,11 +367,6 @@ describe('/chao-mung', () => {
       {
         name: 'nguoi',
         type: COMMAND_OPTION_TYPE.user,
-        required: true,
-      },
-      {
-        name: 'luu-phai',
-        type: COMMAND_OPTION_TYPE.channel,
         required: true,
       },
     ]);

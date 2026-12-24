@@ -84,7 +84,7 @@ by default, and each writes to whatever database it names.
 | `WEB_ORIGIN` | The web app's real origin (`https://…`) — CORS matches this value exactly |
 | `WEB_PREVIEW_PROJECT` | The web app's Vercel project name (`mmgh-nth`) — makes CORS also accept that project's preview domains. Optional; omit it and only `WEB_ORIGIN` is allowed |
 
-Each Guild's Discord role and its seven channels are **not** environment variables: right after the
+Each Guild's Discord role, its seven channels and its class channels are **not** environment variables: right after the
 deploy, an Admin picks them in `/thiet-lap`, tab "Bang hội" (the migration moved the channels
 configured before the Federation to Giang Hồ; the role and the four channels that used to live in
 `DISCORD_GUILD_ROLE_ID` and `DISCORD_*_CHANNEL_ID` start empty). Those five old variables are no
@@ -819,6 +819,16 @@ it, and the cron walks every Guild.
   Guild's "Cảnh báo admin" channel (`/thiet-lap`, tab "Bang hội"); a Guild without an admin channel
   only logs a warning.
 - The cron response body is now one outcome per Guild id, not a single outcome.
+
+### Fewer Discord command options
+
+No command asks for a Guild or a channel ([spec](specs/discord-command-options.md)): `/chao-mung`
+takes only `nguoi` and works out the sect channel itself.
+
+- **Right after the deploy**, run `DISCORD_ENV_FILE=.env.production pnpm --filter api discord:register`.
+  Until then Discord still shows `bang` and `luu-phai`, and the bot ignores both.
+- **Then** pick each Guild's class channels in `/thiet-lap`, tab "Bang hội". Until a sect has a
+  channel, the welcome is still posted, only without the "Chat lưu phái" line.
 
 ### Health check
 

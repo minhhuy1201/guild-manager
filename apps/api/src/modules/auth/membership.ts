@@ -143,13 +143,13 @@ function resolveWithoutGuildRole(
 }
 
 /**
- * The class the held roles stand for.
+ * The class the held roles stand for. Shared by sign-in and the bot's welcome.
  * @param roleIds - Roles the user holds
  * @param classRoles - Discord role id -> class
- * @returns The class when exactly one class role is held; null for none or several, which keeps the
- * stored class
+ * @returns The class when exactly one class role is held; null for none or several, which leaves the
+ * stored class to decide
  */
-function classHeldBy(
+export function classHeldBy(
   roleIds: readonly string[],
   classRoles: ReadonlyMap<string, GuildClass>,
 ): GuildClass | null {

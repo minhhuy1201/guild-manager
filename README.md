@@ -113,7 +113,7 @@ process: Discord `POST`s each interaction — a slash command or a button press 
 | `/diem-danh-ho @someone` | Mark attendance for someone else (admin) |
 | `/thong-bao` | Post the week's schedule (admin) |
 | `/nhac-diem-danh` | Run the attendance reminder by hand (admin) |
-| `/chao-mung @someone #sect-channel` | Welcome a new member, linking the channels they need (admin) |
+| `/chao-mung @someone` | Welcome a new member, linking the channels they need and their sect channel (admin) |
 
 Both attendance commands reply with a private message whose buttons record attendance through the
 same service the website writes through. An absence reason can still only be typed on the website.

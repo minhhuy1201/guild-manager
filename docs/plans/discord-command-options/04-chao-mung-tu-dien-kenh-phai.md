@@ -10,7 +10,7 @@ Quy tắc "đúng một role phái" đã có ở phần đăng nhập. Dùng chu
 
 **Model:** sonnet - có luật chọn lưu phái và rẽ nhánh lời chào
 
-**Status:** todo
+**Status:** done
 
 - [ ] Option duy nhất của `/chao-mung` là `nguoi`, bắt buộc
 - [ ] Test cho: một role phái; role phái khác lưu phái trong hồ sơ (role thắng); nhiều role phái và có hồ sơ; nhiều role phái và không có hồ sơ; không role và không hồ sơ; biết lưu phái nhưng bang chưa chọn kênh

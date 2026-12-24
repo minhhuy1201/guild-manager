@@ -2,10 +2,11 @@ import {
   BotChannelPurpose,
   GrantableCommand,
   GuildRole,
+  type GuildClass,
 } from '@guild/shared/enums';
 import type { GuildDiscordConfig, GuildId } from '@guild/shared/schemas';
 
-import { guildsMarkedBy } from '../../auth/auth.public';
+import { classHeldBy, guildsMarkedBy } from '../../auth/auth.public';
 import type { ResolvedActor } from '../actor-resolver';
 import { botTargetReply } from '../bot-target-reply';
 import { requireChannel } from '../discord-config';
@@ -16,9 +17,8 @@ import { ephemeralText, publicMessage } from '../reply';
 import { requireCommand } from '../require-command';
 import type { CommandDeps, CommandReply, SlashCommand } from './command.types';
 
-/** Option names, used both when registering and when reading the invocation. */
+/** Option name, used both when registering and when reading the invocation. */
 const MEMBER_OPTION = 'nguoi';
-const SECT_OPTION = 'luu-phai';
 
 const NOT_IN_SERVER =
   'Người này không còn trong server. Chọn một người đang ở trong server.';
@@ -30,14 +30,14 @@ const NOT_IN_SERVER =
  * channel, so "ở đây" already points at it.
  *
  * @param newMemberId - Discord ID of the member being welcomed
- * @param sectChannelId - Channel of the member's sect, picked when the command was typed
+ * @param guildClass - The member's sect, null when unknown
  * @param discord - The welcoming Guild's configuration, holding the three channels it links
  * @returns The message text, ready to post
  * @throws ConflictException naming the Guild and the channel when one of the three is not picked
  */
 function buildWelcome(
   newMemberId: string,
-  sectChannelId: string,
+  guildClass: GuildClass | null,
   discord: GuildDiscordConfig,
 ): string {
   const bangChien = requireChannel(discord, BotChannelPurpose.BANG_CHIEN);
@@ -47,11 +47,13 @@ function buildWelcome(
   );
   const khamAcc = requireChannel(discord, BotChannelPurpose.KHAM_ACC);
 
+  const sectChannelId = guildClass ? discord.classChannels[guildClass] : null;
+
   return [
     `Chào mừng <@${newMemberId}> gia nhập bang!`,
     '- Chat bang ở đây nha',
     `- Các thông báo thì ở <#${bangChien}> , <#${nghichThuyHan}>`,
-    `- Chat lưu phái <#${sectChannelId}>`,
+    ...(sectChannelId ? [`- Chat lưu phái <#${sectChannelId}>`] : []),
     `- Bây giờ ông vào <#${khamAcc}> để up gear nhé`,
   ].join('\n');
 }
@@ -63,19 +65,18 @@ function buildWelcome(
  *
  * @param deps - The services the command may use
  * @param caller - The resolved caller
- * @param newMemberId - Discord ID of the member being welcomed
+ * @param profile - The welcomed person's Character row, null when they have none
  * @param roleIds - Server roles that member holds
  * @returns The Guild to read the channels of
  */
 async function welcomingGuild(
   deps: CommandDeps,
   caller: ResolvedActor,
-  newMemberId: string,
+  profile: { guildId: string } | null,
   roleIds: readonly string[],
 ): Promise<GuildId> {
   if (caller.actor.role !== GuildRole.ADMIN) return caller.guildId;
 
-  const profile = await deps.characters.findByDiscordId(newMemberId);
   if (profile) return profile.guildId;
 
   // Most newcomers have no Character yet.
@@ -105,12 +106,6 @@ export const chaoMungCommand: SlashCommand = {
         type: COMMAND_OPTION_TYPE.user,
         required: true,
       },
-      {
-        name: SECT_OPTION,
-        description: 'Channel chat lưu phái của thành viên đó',
-        type: COMMAND_OPTION_TYPE.channel,
-        required: true,
-      },
     ],
   },
 
@@ -124,15 +119,8 @@ export const chaoMungCommand: SlashCommand = {
     if (!check.ok) return check.reply;
 
     const newMemberId = commandOptionValue(interaction, MEMBER_OPTION);
-    const sectChannelId = commandOptionValue(interaction, SECT_OPTION);
-
-    // Two guard clauses rather than a loop: a loop narrows neither value.
     if (!newMemberId) {
       return invalidOptionReply(interaction, MEMBER_OPTION);
-    }
-
-    if (!sectChannelId) {
-      return invalidOptionReply(interaction, SECT_OPTION);
     }
 
     const botReply = botTargetReply(interaction, newMemberId);
@@ -141,16 +129,22 @@ export const chaoMungCommand: SlashCommand = {
     const member = resolvedMember(interaction, newMemberId);
     if (!member) return ephemeralText(NOT_IN_SERVER);
 
+    // `findByDiscordId` returns the row's class as Prisma's string union, in step with the enum.
+    const profile = await deps.characters.findByDiscordId(newMemberId);
+    const guildClass =
+      classHeldBy(member.roles, await deps.channels.classOfRole()) ??
+      (profile?.guildClass as GuildClass | undefined) ??
+      null;
     const guildId = await welcomingGuild(
       deps,
       check.caller,
-      newMemberId,
+      profile,
       member.roles,
     );
     const discord = await deps.channels.config(guildId);
 
     return publicMessage({
-      content: buildWelcome(newMemberId, sectChannelId, discord),
+      content: buildWelcome(newMemberId, guildClass, discord),
       allowed_mentions: { users: [newMemberId] },
     });
   },
