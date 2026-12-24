@@ -1238,6 +1238,9 @@ describe('InteractionRouter - Nhất Tuyến Khiên', () => {
   function bondRouter(
     bonds: { listOwn?: jest.Mock; add?: jest.Mock; remove?: jest.Mock },
     resolve: unknown = LINKED,
+    findByDiscordIds: jest.Mock = jest.fn((ids: string[]) =>
+      Promise.resolve(ids.flatMap((id) => ROWS[id] ?? [])),
+    ),
   ): InteractionRouter {
     return new InteractionRouter(
       {} as never,
@@ -1246,6 +1249,7 @@ describe('InteractionRouter - Nhất Tuyến Khiên', () => {
         findByDiscordId: jest.fn((id: string) =>
           Promise.resolve(ROWS[id] ?? null),
         ),
+        findByDiscordIds,
       } as never,
       { resolve: jest.fn().mockResolvedValue(resolve) } as never,
       { get: jest.fn().mockReturnValue('https://example.test') } as never,
@@ -1348,7 +1352,7 @@ describe('InteractionRouter - Nhất Tuyến Khiên', () => {
     const [, remove] = controlsOf(reply);
     expect(remove.options).toHaveLength(25);
     expect(remove.max_values).toBe(25);
-    expect(reply.data.content).toContain('5 Bond còn lại');
+    expect(reply.data.content).toContain('Gỡ 5 người còn lại trên web');
     expect(reply.data.content).toContain('https://example.test/dang-nhap?');
   });
 
@@ -1368,11 +1372,16 @@ describe('InteractionRouter - Nhất Tuyến Khiên', () => {
 
   it('chọn lẫn hợp lệ và không hợp lệ: lưu người hợp lệ, nêu lý do từng loại, không ping', async () => {
     const add = jest.fn().mockResolvedValue([ONYX]);
+    const findByDiscordIds = jest
+      .fn()
+      .mockResolvedValue([ROWS['222'], ROWS['333']]);
 
     const reply = await send(
-      bondRouter({ add }),
+      bondRouter({ add }, LINKED, findByDiscordIds),
       press('bond:them', ['222', '111', '999', '444', '333'], ['999']),
     );
+
+    expect(findByDiscordIds).toHaveBeenCalledTimes(1);
 
     expect(add).toHaveBeenCalledWith(expect.objectContaining({ sub: '111' }), [
       'onyx',

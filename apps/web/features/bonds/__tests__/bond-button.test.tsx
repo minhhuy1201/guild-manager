@@ -150,6 +150,18 @@ describe("BondButton", () => {
     expect((remove as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("đang lưu thì không đóng được hộp thoại", async () => {
+    api.addBond.mockReturnValue(new Promise(() => {}));
+    openDialog();
+    await openPicker();
+    fireEvent.click(screen.getByRole("button", { name: "Cún Con" }));
+    await screen.findByText("Đang lưu...");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
   it("lưu lỗi thì hiện nguyên văn câu của API, không báo thành công", async () => {
     api.addBond.mockResolvedValue({
       ok: false,

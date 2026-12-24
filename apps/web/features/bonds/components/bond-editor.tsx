@@ -7,6 +7,7 @@ import { DeleteAction } from "@/components/shared/action-buttons";
 import { EmptyState } from "@/components/shared/empty-state";
 import { GuildClassIcon } from "@/components/shared/guild-class-icon";
 import { MemberPicker } from "@/components/shared/member-picker";
+import { useReportMutationPending } from "@/components/shared/mutation-pending";
 import { QueryBoundary } from "@/components/shared/query-boundary";
 import { Spinner } from "@/components/shared/spinner";
 import { toastSuccess } from "@/components/shared/toast";
@@ -44,6 +45,7 @@ export function BondEditor({ characters, ownCharacterId }: BondEditorProps) {
   const addBond = useAddBond();
   const removeBond = useRemoveBond();
   const recoverSession = useSessionRecovery();
+  const reportPending = useReportMutationPending();
   const [error, setError] = useState<string | null>(null);
 
   const bonds = ownBonds.data ?? [];
@@ -65,12 +67,15 @@ export function BondEditor({ characters, ownCharacterId }: BondEditorProps) {
     fallbackError: string
   ) {
     setError(null);
+    reportPending(true);
     try {
       await write();
       toastSuccess(successMessage);
     } catch (caught) {
       if (recoverSession(caught)) return;
       setError(errorMessageOf(caught, fallbackError));
+    } finally {
+      reportPending(false);
     }
   }
 

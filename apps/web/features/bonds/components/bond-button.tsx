@@ -4,8 +4,8 @@ import { useState } from "react";
 import { HeartHandshake } from "lucide-react";
 import type { Character } from "@guild/shared/schemas";
 
+import { MutationDialogShell } from "@/components/shared/mutation-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { BondEditor } from "./bond-editor";
 
 interface BondButtonProps {
@@ -30,11 +30,9 @@ export function BondButton({ characters, ownCharacterId }: BondButtonProps) {
         <HeartHandshake />
         Khai Nhất Tuyến Khiên
       </Button>
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent>
-          <BondEditor characters={characters} ownCharacterId={ownCharacterId} />
-        </DialogContent>
-      </Dialog>
+      <MutationDialogShell open={isOpen} onOpenChange={setIsOpen}>
+        <BondEditor characters={characters} ownCharacterId={ownCharacterId} />
+      </MutationDialogShell>
     </>
   );
 }

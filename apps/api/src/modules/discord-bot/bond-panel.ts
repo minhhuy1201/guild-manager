@@ -1,6 +1,7 @@
 import { GUILD_CLASS_LABEL } from '@guild/shared/enums';
 import type { GuildId, OwnBond } from '@guild/shared/schemas';
 
+import type { GuildMemberRow } from '../characters/characters.public';
 import type {
   ActionRow,
   CommandDeps,
@@ -112,7 +113,7 @@ function buildBondPanel(
     ...(overflow > 0
       ? [
           '',
-          `Ô gỡ chỉ chứa ${MAX_SELECT_OPTIONS} người đầu. Gỡ ${overflow} Bond còn lại trên web: <${webUrl}>`,
+          `Ô gỡ chỉ chứa ${MAX_SELECT_OPTIONS} người đầu. Gỡ ${overflow} người còn lại trên web: <${webUrl}>`,
         ]
       : []),
     ...rejectionLines(picks),
@@ -158,15 +159,15 @@ function updatePanel(
  * @param discordId - The picked account
  * @param interaction - The selection, which carries Discord's data about the picked accounts
  * @param caller - Who is declaring
- * @param deps - Services the bot reaches
+ * @param members - The picked accounts that are members, by Discord ID
  * @returns The member's id, or why they are refused
  */
-async function classify(
+function classify(
   discordId: string,
   interaction: MessageComponentInteraction,
   caller: Caller,
-  deps: CommandDeps,
-): Promise<PickedAccount> {
+  members: ReadonlyMap<string | null, GuildMemberRow>,
+): PickedAccount {
   const refuse = (reason: RejectionReason): PickedAccount => ({
     ok: false,
     discordId,
@@ -178,7 +179,7 @@ async function classify(
     return refuse(REJECTION.bot);
   }
 
-  const member = await deps.characters.findByDiscordId(discordId);
+  const member = members.get(discordId);
   if (!member) return refuse(REJECTION.unknown);
   if (member.guildId !== caller.guildId) return refuse(REJECTION.otherGuild);
 
@@ -218,10 +219,11 @@ export async function addBonds(
   const caller = await resolveOwnCaller(callerDiscordId(interaction), deps);
   if (!caller.ok) return caller.reply;
 
-  const picks = await Promise.all(
-    (interaction.data.values ?? []).map((discordId) =>
-      classify(discordId, interaction, caller, deps),
-    ),
+  const discordIds = interaction.data.values ?? [];
+  const rows = await deps.characters.findByDiscordIds(discordIds);
+  const members = new Map(rows.map((row) => [row.discordId, row]));
+  const picks = discordIds.map((discordId) =>
+    classify(discordId, interaction, caller, members),
   );
   const characterIds = picks.flatMap((pick) =>
     pick.ok ? [pick.characterId] : [],
