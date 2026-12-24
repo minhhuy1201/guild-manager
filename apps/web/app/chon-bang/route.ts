@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { switchGuildSchema } from "@guild/shared/schemas";
 
+import { fetchMe } from "@/features/auth/server";
 import { setActiveGuild } from "@/features/guilds/server";
 
 /** Shown when the body is not `{ guildId }`: only a hand-made request sends that. */
@@ -31,4 +32,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   return new NextResponse(null, { status: 204 });
+}
+
+/**
+ * Route "/chon-bang" - reads the Guild this browser's requests act on now, for a tab to compare with
+ * the one it shows.
+ * @returns `{ guildId }`, otherwise the status and `{ message }`
+ */
+export async function GET(): Promise<NextResponse> {
+  const me = await fetchMe();
+  if (!me.ok) {
+    return NextResponse.json(
+      { message: me.message },
+      { status: me.statusCode }
+    );
+  }
+
+  return NextResponse.json({ guildId: me.data.activeGuild.id });
 }

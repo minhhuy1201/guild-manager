@@ -195,14 +195,16 @@ function buildRow(
 }
 
 /**
- * The board's first line: who it is about.
+ * The board's first line: which Guild's schedule it shows and who it is about. Both Guilds name
+ * their battle days alike, so only the Guild's name tells their boards apart.
+ * @param guildName - The Guild whose battle days the board lists
  * @param target - The character being marked
  * @returns A markdown heading, mentioning the person when their Discord ID is known
  */
-function buildHeading(target: BoardTarget): string {
+function buildHeading(guildName: string, target: BoardTarget): string {
   const mention = target.discordId ? ` (<@${target.discordId}>)` : '';
 
-  return `## Điểm danh · ${target.characterName}${mention}`;
+  return `## Điểm danh · ${guildName} · ${target.characterName}${mention}`;
 }
 
 /**
@@ -223,10 +225,14 @@ export async function buildAttendanceBoard(
   guildId: GuildId,
   deps: CommandDeps,
 ): Promise<MessagePayload> {
-  const sessions = await deps.battleSessions.listByWeek(guildId);
+  const [sessions, { guildName }] = await Promise.all([
+    deps.battleSessions.listByWeek(guildId),
+    deps.channels.config(guildId),
+  ]);
+  const heading = buildHeading(guildName, target);
 
   if (sessions.length === 0) {
-    return { content: `${buildHeading(target)}\n\n${NO_SESSIONS}` };
+    return { content: `${heading}\n\n${NO_SESSIONS}` };
   }
 
   // Not `getRecords()`, which would derive the week a second time - and materialising it writes.
@@ -261,7 +267,7 @@ export async function buildAttendanceBoard(
 
   return {
     // `-#` is Discord's subtext: the warning has to be present without competing with the answers.
-    content: `${buildHeading(target)}\n\n${lines.join('\n')}${note}\n\n-# ${REASON_NOTE}`,
+    content: `${heading}\n\n${lines.join('\n')}${note}\n\n-# ${REASON_NOTE}`,
     components: shown.map((session) =>
       buildRow(session, target.characterId, records.get(session.id)),
     ),
@@ -357,7 +363,7 @@ export async function handleAttendanceButton(
         if (error instanceof ForbiddenException) {
           await deps.audit.record(
             botEntry(
-              resolved,
+              { ...resolved, guildId },
               callerDiscordId(interaction),
               ATTENDANCE_ON_BEHALF_ACTION,
               AuditResult.DENIED,
@@ -377,7 +383,7 @@ export async function handleAttendanceButton(
   if (actor !== resolved.actor) {
     await deps.audit.record(
       botEntry(
-        resolved,
+        { ...resolved, guildId },
         callerDiscordId(interaction),
         ATTENDANCE_ON_BEHALF_ACTION,
         AuditResult.SUCCESS,

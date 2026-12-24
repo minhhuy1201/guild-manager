@@ -15,21 +15,27 @@ const EXPIRED_ERROR = "phien-het-han";
  * A Route Handler rather than a page: a Server Component cannot write cookies.
  * @param request - Request carrying `?exchange=` and `?redirect=`
  * @returns A redirect to the page the user wanted, or to the login page with an error code
+ * and the same destination
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const code = request.nextUrl.searchParams.get("exchange");
-  const redirect = request.nextUrl.searchParams.get("redirect") ?? undefined;
+  // `redirect` is a query parameter. The hand-written check this replaced let `/\host` through, which
+  // a browser reads as `//host`; `safeRedirect` is the one rule the API and the proxy apply too.
+  const redirect = safeRedirect(
+    request.nextUrl.searchParams.get("redirect") ?? undefined
+  );
 
   const tokens = code ? await exchangeRequest(code).catch(() => null) : null;
   if (!tokens) {
-    return NextResponse.redirect(
-      new URL(`${ROUTES.login}?error=${EXPIRED_ERROR}`, request.url)
-    );
+    // The destination rides along so trying again still ends up there.
+    const login = new URL(ROUTES.login, request.url);
+    login.searchParams.set("error", EXPIRED_ERROR);
+    login.searchParams.set("redirect", redirect);
+
+    return NextResponse.redirect(login);
   }
 
   await createSession(tokens);
 
-  // `redirect` is a query parameter. The hand-written check this replaced let `/\host` through, which
-  // a browser reads as `//host`; `safeRedirect` is the one rule the API and the proxy apply too.
-  return NextResponse.redirect(new URL(safeRedirect(redirect), request.url));
+  return NextResponse.redirect(new URL(redirect, request.url));
 }

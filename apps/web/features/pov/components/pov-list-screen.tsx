@@ -8,7 +8,7 @@ import { can } from "@guild/shared/lib";
 import { PageHeader } from "@/components/shared/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useSession } from "@/features/auth";
+import { isInActiveGuild, useSession } from "@/features/auth";
 import { PovDaysList } from "./pov-days-list";
 import { PovMineList } from "./pov-mine-list";
 import { PovSubmitButton } from "./pov-submit-button";
@@ -84,9 +84,11 @@ function PovListTabs() {
       </Tabs>
       {filter === "mine" ? (
         <>
-          <div className="flex justify-end">
-            <PovSubmitButton />
-          </div>
+          {actor && isInActiveGuild(actor) && (
+            <div className="flex justify-end">
+              <PovSubmitButton />
+            </div>
+          )}
           <PovMineList />
         </>
       ) : (

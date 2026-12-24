@@ -812,9 +812,8 @@ it, and the cron walks every Guild.
 
 - **After the deploy**, run `pnpm --filter api discord:register` (with
   `DISCORD_ENV_FILE=.env.production`, as above). It adds the optional `bang` option (Mèo Mập Giang Hồ
-  or Mèo Mập Lon Ton) to `/thong-bao`, `/nhac-diem-danh`, `/khao-sat-luu-phai` (both subcommands),
-  `/cau-hinh-kenh`, `/diem-danh-ho` and `/chao-mung`. Until then Discord shows the old shapes and an Admin cannot
-  pick a Guild. The choices are a fixed list in `discord-bot/guild-option.ts`: a third Guild needs a
+  or Mèo Mập Lon Ton) to `/thong-bao`, `/nhac-diem-danh`, `/cau-hinh-kenh`,
+  `/diem-danh-ho` and `/chao-mung`. Until then Discord shows the old shapes and an Admin cannot pick a Guild. The choices are a fixed list in `discord-bot/guild-option.ts`: a third Guild needs a
   line there and another `discord:register`.
 - `bang` only takes effect for an Admin; for everyone else the bot ignores it and uses their own Guild.
 - The reminder cron posts each Guild's reminder about that Guild's battle days in that Guild's own

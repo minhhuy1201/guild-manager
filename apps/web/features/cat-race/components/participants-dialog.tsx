@@ -21,7 +21,7 @@ interface ParticipantsDialogProps {
 /**
  * Tick and untick who takes part in the event; ticket counts in TICKET mode.
  * @param event - The event
- * @param characters - Everyone in the guild
+ * @param characters - Everyone in the guild; participants who left it are listed too
  * @param open - Whether the dialog is open
  * @param onOpenChange - Called when the dialog wants to open or close
  * @returns The dialog
@@ -58,6 +58,17 @@ function ParticipantsBody({ event, characters, onDone }: ParticipantsBodyProps) 
     new Map(event.participants.map((p) => [p.characterId, p.tickets]))
   );
   const isTicketMode = event.mode === CatRaceMode.TICKET;
+  // A participant who has since left the guild is not in `characters`, and must stay listed so they
+  // can be taken off.
+  const guildIds = new Set(characters.map((c) => c.id));
+  const members = [
+    ...characters.map((c) => ({
+      characterId: c.id,
+      name: c.name,
+      guildClass: c.guildClass,
+    })),
+    ...event.participants.filter((p) => !guildIds.has(p.characterId)),
+  ];
 
   return (
     <MutationForm
@@ -82,11 +93,7 @@ function ParticipantsBody({ event, characters, onDone }: ParticipantsBodyProps) 
     >
       <RosterChecklist
         idPrefix="participants"
-        members={characters.map((c) => ({
-          characterId: c.id,
-          name: c.name,
-          guildClass: c.guildClass,
-        }))}
+        members={members}
         selection={selection}
         showTickets={isTicketMode}
         onChange={setSelection}

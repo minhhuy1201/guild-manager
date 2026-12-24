@@ -24,6 +24,7 @@ import { UnsavedChangesBar } from "@/components/shared/unsaved-changes-bar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSessionRecovery } from "@/hooks/use-session-recovery";
+import { useUnsavedWork } from "@/hooks/use-unsaved-work";
 import { errorMessageOf } from "@/lib/error-message";
 import { GUILD_CLASS_IMAGE, guildClassSurface } from "@/lib/guild-class";
 import { combineQueries } from "@/lib/query-group";
@@ -125,6 +126,8 @@ function GuildDiscordForm({ config, classRoles, server }: GuildDiscordFormProps)
     ) +
     (classRoles && classPicks ? changedCount(classRoles, classPicks) : 0);
   const saving = updateGuild.isPending || updateClassRoles.isPending;
+
+  useUnsavedWork(changes > 0);
 
   /** Throw every unsaved pick away. */
   const handleReset = () => {

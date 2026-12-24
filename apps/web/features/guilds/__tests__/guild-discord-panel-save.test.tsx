@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BotChannelPurpose, GuildClass } from "@guild/shared/enums";
 import type { GuildDiscordConfig } from "@guild/shared/schemas";
 
+import { hasUnsavedWork } from "@/hooks/use-unsaved-work";
 import { ApiError } from "@/lib/api-client";
 
 const m = vi.hoisted(() => ({
@@ -101,6 +102,18 @@ describe("GuildDiscordPanel save", () => {
     render(<GuildDiscordPanel isAdmin />);
 
     expect(screen.queryByText(/thay đổi chưa lưu/)).toBeNull();
+  });
+
+  it("có thay đổi chưa lưu thì báo có bản nháp và trình duyệt cảnh báo khi rời", () => {
+    render(<GuildDiscordPanel isAdmin />);
+    expect(hasUnsavedWork()).toBe(false);
+
+    pick("guild-role", "2");
+
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(hasUnsavedWork()).toBe(true);
   });
 
   it("kênh forum chỉ có trong ô Khám acc, Nghịch Thuỷ Hàn và Báo bận", () => {

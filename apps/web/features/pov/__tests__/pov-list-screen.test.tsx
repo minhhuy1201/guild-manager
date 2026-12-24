@@ -9,10 +9,28 @@ const { usePovDays, useMyPovs, replace, navigation, session } = vi.hoisted(() =>
   useMyPovs: vi.fn(),
   replace: vi.fn(),
   navigation: { search: "" },
-  session: { actor: undefined as { role: string; capabilities: string[] } | undefined, pending: false },
+  session: {
+    actor: undefined as { role: string; capabilities: string[] } | undefined,
+    pending: false,
+    activeGuildId: "giang-ho",
+  },
 }));
 
-vi.mock("@/features/auth", () => ({ useSession: () => ({ data: session.actor, isPending: session.pending }) }));
+vi.mock("@/features/auth", async () => ({
+  isInActiveGuild: (
+    await vi.importActual<typeof import("@/features/auth/lib/is-in-active-guild")>(
+      "@/features/auth/lib/is-in-active-guild"
+    )
+  ).isInActiveGuild,
+  useSession: () => ({
+    data: session.actor && {
+      ...session.actor,
+      homeGuild: { id: "giang-ho" },
+      activeGuild: { id: session.activeGuildId },
+    },
+    isPending: session.pending,
+  }),
+}));
 
 vi.mock("../hooks/use-pov", () => ({ usePovDays, useMyPovs, useDeletePov: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -99,6 +117,7 @@ const PLAIN_MANAGER = { role: GuildRole.MANAGER, capabilities: [Capability.TEAM_
 beforeEach(() => {
   session.actor = POV_MANAGER;
   session.pending = false;
+  session.activeGuildId = "giang-ho";
 });
 
 afterEach(() => {
@@ -187,6 +206,19 @@ describe("PovListScreen", () => {
     render(<PovListScreen />);
 
     expect(screen.getByRole("button", { name: "Nộp POV" })).toBeTruthy();
+  });
+
+  it("keeps the Nộp POV button from an Admin in another Guild than their character's", () => {
+    session.actor = { role: GuildRole.ADMIN, capabilities: [] };
+    session.activeGuildId = "lon-ton";
+    usePovDays.mockReturnValue(pagedList(DAYS));
+    useMyPovs.mockReturnValue(pagedList());
+    navigation.search = "view=mine";
+
+    render(<PovListScreen />);
+
+    expect(screen.queryByRole("button", { name: "Nộp POV" })).toBeNull();
+    expect(screen.getByText("Bạn chưa nộp POV nào.")).toBeTruthy();
   });
 
   it("keeps the Nộp POV button off Tất cả", () => {

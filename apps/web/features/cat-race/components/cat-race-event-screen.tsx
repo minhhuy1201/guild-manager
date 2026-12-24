@@ -12,6 +12,7 @@ import { QueryBoundary } from "@/components/shared/query-boundary";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ROUTES } from "@/config/routes";
 import { useCharacters } from "@/features/attendance";
 import { useFocusMode } from "@/hooks/use-focus-mode";
 import { useInvalidate } from "@/hooks/use-invalidate";
@@ -50,6 +51,7 @@ export function CatRaceEventScreen({ id }: CatRaceEventScreenProps) {
     <QueryBoundary
       state={state}
       skeleton={<Skeleton className="h-96 w-full" />}
+      notFoundBack={{ href: ROUTES.catRace, label: "Về danh sách đua mèo" }}
     >
       {eventQuery.data ? (
         eventQuery.data.status === "ENDED" ? (

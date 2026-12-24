@@ -142,6 +142,18 @@ describe("MemberFormDialog - bang", () => {
     expect(m.update.mock.calls[0][0].input).toMatchObject({ guildId: "lon-ton" });
   });
 
+  it.each([
+    [GuildRole.MANAGER, true],
+    [GuildRole.GUILD_LEADER, true],
+    [GuildRole.MEMBER, false],
+  ])("chuyển bang khi đang là %s: nhắc mất vai = %s", async (role, isWarned) => {
+    renderDialog({ ...MEMBER, role });
+
+    await pickGuild("Mèo Mập Lon Ton");
+
+    expect(screen.queryByText(/mất các quyền được cấp/) !== null).toBe(isWarned);
+  });
+
   it("không đổi bang thì không gửi guildId", async () => {
     renderDialog();
 

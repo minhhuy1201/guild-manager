@@ -246,6 +246,7 @@ export class ReminderService {
     const messages = buildReminder(
       due,
       this.config.get('WEB_ORIGIN', { infer: true }),
+      guildId,
     );
 
     for (const message of messages) {

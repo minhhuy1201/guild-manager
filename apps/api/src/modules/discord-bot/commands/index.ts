@@ -7,7 +7,7 @@ import type {
 } from './command.types';
 import { diemDanhHoCommand } from './diem-danh-ho.command';
 import { diemDanhCommand } from './diem-danh.command';
-import { khaoSatLuuPhaiCommand } from './khao-sat-luu-phai.command';
+// import { khaoSatLuuPhaiCommand } from './khao-sat-luu-phai.command';
 import { nhacDiemDanhCommand } from './nhac-diem-danh.command';
 import { pingCommand } from './ping.command';
 import { povCommand } from './pov.command';
@@ -27,7 +27,9 @@ export const commands: readonly SlashCommand<CommandResult>[] = [
   cauHinhKenhCommand,
   nhacDiemDanhCommand,
   chaoMungCommand,
-  khaoSatLuuPhaiCommand,
+  // Off until the guild runs a class survey again: restore this line and its import, then run
+  // `discord:register`.
+  // khaoSatLuuPhaiCommand,
   povCommand,
 ];
 

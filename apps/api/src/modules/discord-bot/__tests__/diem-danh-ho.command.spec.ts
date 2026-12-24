@@ -83,6 +83,11 @@ function makeDeps(options: {
       }),
     },
     characters,
+    channels: {
+      config: jest.fn((guildId: string) =>
+        Promise.resolve({ guildName: `Bang ${guildId}` }),
+      ),
+    },
     battleSessions: { listByWeek: jest.fn().mockResolvedValue([session]) },
     attendance: { getRecordsForSessions: jest.fn().mockResolvedValue([]) },
   } as never;
@@ -125,6 +130,17 @@ describe('/diem-danh-ho', () => {
     // One read of the target, not two: `findByDiscordId` already returned the whole row.
     expect(characters.findByDiscordId).toHaveBeenCalledTimes(1);
     expect(characters.findById).not.toHaveBeenCalled();
+  });
+
+  it('tiêu đề ghi tên bang của lịch đang hiện', async () => {
+    const { deps } = makeDeps({
+      callerRole: GuildRole.ADMIN,
+      target: TARGET_ROW,
+    });
+
+    const reply = await diemDanhHoCommand.execute(INTERACTION, deps);
+
+    expect(reply.data.content).toContain(`Bang ${GUILD}`);
   });
 
   it('bảng hiện công khai cho cả kênh, không phải riêng người gõ lệnh', async () => {

@@ -267,7 +267,7 @@ no-op in it. `attendance`, `battle-sessions`, `cat-race`, `characters` and `tact
 | `guilds` | The Guild rows and their Discord configuration: each Guild's role and channels (`BotChannel`) and the class roles (`ClassRole`). `GuildsService` is the only reader and writer of both tables; the bot reaches it through `BotChannelService`. `DiscordServerClient` lists the server's roles and channels with the bot token for the "Bang hội" settings tab | Admin or Guild Leader (`@RequireGuildLeader()` on the controller) for the active Guild's role and channels; the class roles are `@RequireAdmin()` |
 | `battle-sessions` | The week's schedule, deadlines, the Guild War session, time rules | Reads signed-in, writes need Capability `SCHEDULE` |
 | `attendance` | Marking attendance and reading records; a "Không" answer also releases that member from the day's formation, through `team-builder`. Also **leaves** (`LeaveService`): a member's declared stretch of days away, and **Auto-attend** (`AutoAttendService`): a member's standing "Có" for every open day until they turn it off - both merged into the records at read time | Bearer required; reads are guild-wide for everyone, admin bypasses the deadline and marks for others |
-| `class-survey` | The **Class survey**: a named round with a deadline (`closesAt`, open while `now < closesAt`), at most one open at a time per Guild - `open` runs in a transaction under an advisory lock keyed by the Guild, so two admins at once cannot both open one. Opened only from Discord (`/khao-sat-luu-phai mo`); the web has no endpoint for it. Reads through `GET /class-surveys/current` (below). It never changes a member's class | Reads signed-in; opening needs an Admin or a Manager granted `/khao-sat-luu-phai`, checked by the Discord command |
+| `class-survey` | The **Class survey**: a named round with a deadline (`closesAt`, open while `now < closesAt`), at most one open at a time per Guild - `open` runs in a transaction under an advisory lock keyed by the Guild, so two admins at once cannot both open one. Opened only from Discord (`/khao-sat-luu-phai mo`, off the bot for now - [decision log](decisions/class-change-survey.md)); the web has no endpoint for it. Reads through `GET /class-surveys/current` (below). It never changes a member's class | Reads signed-in; opening needs an Admin or a Manager granted `/khao-sat-luu-phai`, checked by the Discord command |
 | `team-builder` | Per-match formations, and the team names shown on the grid | Capability `TEAM_BUILDER`; the team colours alone (`TeamColorsController`) are readable by any signed-in user, for the tactics map |
 | `tactics` | Guild war tactic drawings, token palette and Insignia names, each of the active Guild. The scene is one JSON document per tactic, parsed with Zod on every read (`tactics.codec.ts`) | Reads signed-in, writes need Capability `TACTICS` (`CapabilityGuard` per handler) |
 | `cat-race` | The prize draw ("Đua mèo"): an event holds prizes, a roster and rounds. The server picks each winner with `crypto.randomInt` inside one transaction that first locks the event row, and stores the round before the web app animates it; the draw rules are pure functions in `cat-race.rules.ts`. The Discord summary post lives in `discord-bot` and reads the winners through `cat-race.public.ts`. Every route acts on the active Guild's events only: an event id of another Guild answers 404, the summary post included, and a roster takes only members of the event's Guild | Capability `CAT_RACE` (`JwtAuthGuard, CapabilityGuard` on the controller) |
@@ -506,8 +506,9 @@ showing a login form to somebody who is logged in.
 The value goes through `safeRedirect` from `@guild/shared/lib` first, the same rule the API applies
 to the redirect it packs into the OAuth state: it is a query parameter, and an unchecked one makes
 the login page an open redirect. That bounce is what lets the Discord bot's "Mở website" button
-point at `/dang-nhap?redirect=%2F` and land both a signed-in member and a signed-out one on
-attendance (`discord-bot/entry-buttons.ts`).
+point at `/dang-nhap?redirect=%2Fdiem-danh%3Fbang%3D<slug>` and land both a signed-in member and a
+signed-out one on attendance (`discord-bot/entry-buttons.ts`). The slug is the posting Guild: it moves
+an Admin working in another Guild to that one, and changes nothing for anybody else.
 
 The API signs an access token (1 day) and a refresh token (1 week). The web app keeps both in
 **httpOnly cookies**; nothing about the session is readable by client JavaScript. The access token
@@ -578,8 +579,8 @@ Guilds' role ids, the class roles and the existing `Character` row into one verd
 
 `CharactersService.moveToGuild(memberId, guildId, cause)` is the only writer of `Character.guildId`; the
 sign-in and an Admin's PATCH of `guildId` both go through it. In one transaction it applies
-`roleAfterMove` (a Manager keeps the role and loses the Grants; a Guild Leader drops to MEMBER, since
-they lead one Guild only) and takes the member out of the formation cells of the old Guild's days still to be
+`roleAfterMove` (a Manager and a Guild Leader drop to MEMBER and the Grants go, since the appointment
+belongs to the old Guild; a role the same save changes is kept instead) and takes the member out of the formation cells of the old Guild's days still to be
 played, with the same lock order and `formationVersion` bump as `releaseCharacterFromSession`. That
 release is repeated in `characters` rather than called, because `team-builder` already imports
 `characters` and the reverse import would be a cycle. Attendance, POVs and cat races stay in the old

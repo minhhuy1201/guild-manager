@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/card";
 import { SectionTitle } from "@/components/shared/section-title";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useSession } from "@/features/auth";
+import { isVisitingGuild, useSession } from "@/features/auth";
 import { ApiError } from "@/lib/api-client";
 import { REVEAL_CLASS, revealStyle } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -98,10 +98,10 @@ type PendingWrite = { sessionId: string; isPresent: boolean } | undefined;
  *
  * An account with no character linked still needs the schedule, so it sees the same tiles read-only
  * under a line telling it to ask an admin.
- * @returns The "Tuần này của bạn" card
+ * @returns The "Tuần này của bạn" card, or nothing in a Guild the viewer's character is not in
  */
 export function MemberAttendanceCard() {
-  const { data: session } = useSession();
+  const { data: session, isPending: isSessionPending } = useSession();
   const { data: week } = useCurrentWeek();
   const { data: sessions } = useBattleSessions();
   const { data: records } = useAttendanceRecords();
@@ -210,6 +210,10 @@ export function MemberAttendanceCard() {
       onSaveReason={(reason) => void handleSaveReason(battleSession, reason)}
     />
   );
+
+  // The character cannot answer in a Guild it is not in; waiting for the session keeps the card from
+  // flashing before that is known.
+  if (isSessionPending || (session && isVisitingGuild(session))) return null;
 
   return (
     <QueryBoundary

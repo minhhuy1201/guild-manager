@@ -43,6 +43,7 @@ export const thongBaoCommand: SlashCommand = {
       buildAnnouncement(sessions, {
         ...deps.links,
         guildRoleId: requireRole(discord),
+        guildId,
       }),
     );
   },
