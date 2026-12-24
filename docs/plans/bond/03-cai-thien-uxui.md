@@ -22,9 +22,9 @@ nên tên bị cắt; hai nhóm xen kẽ trong một đội phải nhìn kỹ.
 
 **Model:** sonnet - cần cân nhắc thiết kế, không đổi dữ liệu hay API.
 
-**Status:** todo
+**Status:** done
 
-- [ ] Kết quả tìm hiểu tóm tắt cho chủ app bằng tiếng Việt, mỗi ý kèm link và nói rõ lấy gì từ đó.
-- [ ] 2-3 bản nâng cấp khác nhau thật sự, xem được trên localhost, chạy ở nền sáng, nền tối, Toàn màn hình, khi rê và
+- [x] Kết quả tìm hiểu tóm tắt cho chủ app bằng tiếng Việt, mỗi ý kèm link và nói rõ lấy gì từ đó.
+- [x] 2-3 bản nâng cấp khác nhau thật sự, xem được trên localhost, chạy ở nền sáng, nền tối, Toàn màn hình, khi rê và
       khi kéo.
-- [ ] Chủ app chọn một bản. Lựa chọn ghi vào `docs/decisions/bond.md`; phần nào khác spec thì ghi rõ dòng bị thay.
+- [x] Chủ app chọn một bản. Lựa chọn ghi vào `docs/decisions/bond.md`; phần nào khác spec thì ghi rõ dòng bị thay.
