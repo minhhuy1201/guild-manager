@@ -3,12 +3,12 @@ import { assertNever } from '../../../common';
 import type { ReminderScope } from '../../battle-sessions/battle-sessions.public';
 import { COMMAND_OPTION_TYPE, MAX_CONTENT_LENGTH } from '../discord.constants';
 import { isDiscordForbidden } from '../discord-rest';
-import { guildOptionDefinition } from '../guild-option';
 import {
   type ApplicationCommandInteraction,
   commandOptionValue,
 } from '../interaction.schema';
 import { takeWithinLimit } from '../message-limits';
+import { invalidOptionReply } from '../invalid-option-reply';
 import { deferredEphemeral } from '../reply';
 import {
   REMINDER_FORBIDDEN_REPLY,
@@ -76,24 +76,18 @@ function sentReport(
 /**
  * Scope the admin picked, or the default when they left the option empty.
  * @param interaction - The command invocation
- * @returns The scope to run
- * @throws Error when the value is none of the choices - the registered definition and this build
- *   disagree, and the fix is `pnpm --filter api discord:register`
+ * @returns The scope to run, or null when the value is none of the choices
  */
-function scopeOf(interaction: ApplicationCommandInteraction): ReminderScope {
+function scopeOf(
+  interaction: ApplicationCommandInteraction,
+): ReminderScope | null {
   const value = commandOptionValue(interaction, SCOPE_OPTION);
 
   if (value === null) return DEFAULT_SCOPE;
 
   const choice = SCOPE_CHOICES.find((candidate) => candidate.value === value);
 
-  if (!choice) {
-    throw new Error(
-      `Option ${SCOPE_OPTION} của /nhac-diem-danh không hợp lệ: ${value} - chạy pnpm --filter api discord:register`,
-    );
-  }
-
-  return choice.value;
+  return choice?.value ?? null;
 }
 
 /**
@@ -120,7 +114,6 @@ export const nhacDiemDanhCommand: SlashCommand<CommandResult> = {
         required: false,
         choices: [...SCOPE_CHOICES],
       },
-      guildOptionDefinition,
     ],
   },
 
@@ -134,6 +127,7 @@ export const nhacDiemDanhCommand: SlashCommand<CommandResult> = {
     if (!check.ok) return check.reply;
 
     const scope = scopeOf(interaction);
+    if (!scope) return invalidOptionReply(interaction, SCOPE_OPTION);
     const { guildId } = check.caller;
 
     // Reading the week and posting can take longer than Discord's 3 seconds, so acknowledge now; the

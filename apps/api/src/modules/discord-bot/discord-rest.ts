@@ -95,7 +95,7 @@ export const DISCORD_RATE_LIMITED = 429;
 /**
  * Whether this error is Discord refusing a post for lack of permission.
  *
- * Several callers translate that refusal - `/cau-hinh-kenh`, the roster announcement,
+ * Several callers translate that refusal - the roster announcement,
  * `/nhac-diem-danh` and the cron's admin alert - and each says something different about which
  * channel and which permission, so only the detection is shared. Copying the `instanceof` plus the status again is what
  * `CLAUDE.md` calls the sign of a missed extraction.

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   changedCount,
   channelPickOptions,
+  classChannelPickOptions,
   rolePickOptions,
 } from "../discord-picks";
 
@@ -87,6 +88,30 @@ describe("channelPickOptions by purpose", () => {
     expect(channelPickOptions(BotChannelPurpose.KHAM_ACC, WITH_FORUMS, "20")).toContainEqual({
       id: "20",
       label: "#kham-acc",
+    });
+  });
+});
+
+describe("classChannelPickOptions", () => {
+  const EVERY_KIND: DiscordChannelOption[] = [
+    ...CHANNELS,
+    { id: "20", name: "cuu-linh", kind: "forum", category: "Lưu phái" },
+    { id: "21", name: "anh", kind: "media", category: null },
+  ];
+
+  it("liệt kê cả text, announcement, forum và media", () => {
+    expect(classChannelPickOptions(EVERY_KIND, null)).toEqual([
+      { id: "10", label: "#bang-chien", detail: "Bang hội" },
+      { id: "11", label: "#chung" },
+      { id: "20", label: "#cuu-linh", detail: "Lưu phái" },
+      { id: "21", label: "#anh" },
+    ]);
+  });
+
+  it("kênh đã chọn mà bot không thấy nữa vẫn hiện, nói rõ", () => {
+    expect(classChannelPickOptions(EVERY_KIND, "99")[0]).toEqual({
+      id: "99",
+      label: "Kênh bot không thấy (99)",
     });
   });
 });

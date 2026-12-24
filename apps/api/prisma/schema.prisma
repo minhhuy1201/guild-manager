@@ -79,7 +79,6 @@ enum Capability {
 enum GrantableCommand {
   DIEM_DANH_HO
   CHAO_MUNG
-  CAU_HINH_KENH
   THONG_BAO
   NHAC_DIEM_DANH
   KHAO_SAT_LUU_PHAI
@@ -110,6 +109,7 @@ model Guild {
   catRaceEvents    CatRaceEvent[]
   classSurveys     ClassSurvey[]
   botChannels      BotChannel[]
+  classChannels    ClassChannel[]
   guests           Guest[]
 }
 
@@ -423,8 +423,8 @@ model Guest {
 /// A Discord channel one Guild's bot messages go to, keyed `(guildId, purpose)`.
 ///
 /// Configuration of one Guild like TeamName. A purpose with no row is not configured yet: an Admin
-/// picks it in the "Bang hội" settings tab, or types `/cau-hinh-kenh` in the channel. Rows from
-/// before the Federation belong to `giang-ho`. Read and written only through `GuildsService`.
+/// picks it in the "Bang hội" settings tab. Rows from before the Federation belong to `giang-ho`.
+/// Read and written only through `GuildsService`.
 model BotChannel {
   /// The Guild whose messages go to this channel. Restrict: a Guild is never deleted.
   guildId   String
@@ -435,6 +435,23 @@ model BotChannel {
   updatedAt DateTime          @updatedAt
 
   @@id([guildId, purpose])
+}
+
+/// The Discord chat channel of one class in one Guild, keyed `(guildId, guildClass)`.
+///
+/// Configuration of one Guild like BotChannel. A class with no row has no channel picked. Two classes
+/// may share a channel, so `channelId` is not unique. The bot only links to it, never posts there.
+/// Read and written only through `GuildsService`.
+model ClassChannel {
+  /// The Guild whose class chat this is. Restrict: a Guild is never deleted.
+  guildId    String
+  guild      Guild      @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  guildClass GuildClass
+  /// Discord channel id (a snowflake).
+  channelId  String
+  updatedAt  DateTime   @updatedAt
+
+  @@id([guildId, guildClass])
 }
 
 /// The Discord role that marks one class, for the whole Federation: a sign-in maps a member's class

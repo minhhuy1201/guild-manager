@@ -84,8 +84,8 @@ by default, and each writes to whatever database it names.
 | `WEB_ORIGIN` | The web app's real origin (`https://…`) — CORS matches this value exactly |
 | `WEB_PREVIEW_PROJECT` | The web app's Vercel project name (`mmgh-nth`) — makes CORS also accept that project's preview domains. Optional; omit it and only `WEB_ORIGIN` is allowed |
 
-Each Guild's Discord role and its seven channels are **not** environment variables: right after the
-deploy, an Admin picks them in `/thiet-lap`, tab "Bang hội" (the migration moved the channels
+Each Guild's Discord role, its seven channels and its class channels are **not** environment
+variables: right after the deploy, an Admin picks them in `/thiet-lap`, tab "Bang hội" (the migration moved the channels
 configured before the Federation to Giang Hồ; the role and the four channels that used to live in
 `DISCORD_GUILD_ROLE_ID` and `DISCORD_*_CHANNEL_ID` start empty). Those five old variables are no
 longer read; `docs/plans/federation/rollout.md` says when to delete them from Vercel.
@@ -771,17 +771,14 @@ fires against an unguarded endpoint.
 - Last run: Vercel → the api project → Cron Jobs.
 - The reminder is posted in each Guild's "Bang chiến" channel and pings the members still missing an
   answer. **Before merging** the PR that ships this, pick that channel for each Guild (`/thiet-lap`,
-  tab "Bang hội", or `/cau-hinh-kenh`) and give the bot View Channel, Send Messages and Embed Links
-  there.
-- **Before merging** the PR that ships the reminder, type `/cau-hinh-kenh muc-dich:Cảnh báo admin`
-  once in the admin channel. A run that fails, or has no "Bang chiến" channel to post in, is reported
+  tab "Bang hội") and give the bot View Channel, Send Messages and Embed Links there.
+- **Before merging** the PR that ships the reminder, pick each Guild's "Cảnh báo admin" channel in the
+  same tab. A run that fails, or has no "Bang chiến" channel to post in, is reported
   to `ADMIN_ALERT`; without it the report only reaches the log and Vercel.
-- **After the deploy**, run `pnpm --filter api discord:register`: `/cau-hinh-kenh` now requires
-  `muc-dich`, and `/nhac-diem-danh` has its deferred reply. Until then Discord shows the old command
-  shapes.
-- After deploying the cat race (`GENERAL_NOTI`), run `pnpm --filter api discord:register` so Discord
-  shows the new `Thông báo chung` choice, then `/cau-hinh-kenh muc-dich:Thông báo chung` once in the
-  channel that should receive the draw summaries. Without it "Đăng tổng kết lên Discord" answers 409
+- **After the deploy**, run `pnpm --filter api discord:register`: `/nhac-diem-danh` has its
+  deferred reply. Until then Discord shows the old command shapes.
+- After deploying the cat race (`GENERAL_NOTI`), pick each Guild's "Thông báo chung" channel in the
+  same tab: it receives the draw summaries. Without it "Đăng tổng kết lên Discord" answers 409
   and posts nothing. No migration: `BotChannel.purpose` is a plain string.
 - No need to wait for the next morning to check: `/nhac-diem-danh` calls exactly the same function.
   Its `pham-vi` option defaults to `today`, the cron's own rule; `week` reaches every open deadline
@@ -797,9 +794,8 @@ migration ships in the same PR and CI applies it on merge, like any `apps/api` c
 run by hand against the database.
 
 - **After the deploy**, run `pnpm --filter api discord:register` (with `DISCORD_ENV_FILE=.env.production`
-  for production, as above). That registers `/pov` and the new `POV` choice of `/cau-hinh-kenh`. Until
-  then Discord has no `/pov` command.
-- Run `/cau-hinh-kenh muc-dich:POV` once in the channel that should receive POV messages. Until then a
+  for production, as above). That registers `/pov`. Until then Discord has no `/pov` command.
+- Pick each Guild's "POV" channel in `/thiet-lap`, tab "Bang hội". Until then a
   submission is still saved, but the member is told the POV channel is not configured and nothing is
   posted. The member is not told to submit again, and the saved POV is not posted later.
 - **Optional:** restrict `/pov` to the POV channel under Server Settings > Integrations > Manage (Discord
@@ -811,18 +807,27 @@ The bot acts per Guild ([spec](specs/federation.md)): a command runs in the Guil
 it, and the cron walks every Guild.
 
 - **After the deploy**, run `pnpm --filter api discord:register` (with
-  `DISCORD_ENV_FILE=.env.production`, as above). It adds the optional `bang` option (Mèo Mập Giang Hồ
-  or Mèo Mập Lon Ton) to `/thong-bao`, `/nhac-diem-danh`, `/cau-hinh-kenh`,
-  `/diem-danh-ho` and `/chao-mung`. Until then Discord shows the old shapes and an Admin cannot pick a Guild. The choices are a fixed list in `discord-bot/guild-option.ts`: a third Guild needs a
-  line there and another `discord:register`.
-- `bang` only takes effect for an Admin; for everyone else the bot ignores it and uses their own Guild.
+  `DISCORD_ENV_FILE=.env.production`, as above). No command takes a Guild option: it runs in the
+  Guild of whoever typed it, except that an Admin's `/diem-danh-ho` and `/chao-mung` follow the
+  person named ([spec](specs/discord-command-options.md)). Until the register, Discord still shows
+  the old options and the bot ignores the extra one; it also still lists the removed
+  `/cau-hinh-kenh`, which only answers that channels are picked in the settings tab.
 - The reminder cron posts each Guild's reminder about that Guild's battle days in that Guild's own
   "Bang chiến" channel, and reports a failed run or a missing channel to that Guild's own
   `ADMIN_ALERT` channel. **Before merging**, pick each Guild's "Bang chiến" channel, give the bot View
-  Channel, Send Messages and Embed Links there, and type
-  `/cau-hinh-kenh muc-dich:Cảnh báo admin bang:<Guild>` in each Guild's admin channel; a Guild without
-  an admin channel only logs a warning.
+  Channel, Send Messages and Embed Links there, and pick each Guild's "Cảnh báo admin" channel
+  (`/thiet-lap`, tab "Bang hội"); a Guild without an admin channel only logs a warning.
 - The cron response body is now one outcome per Guild id, not a single outcome.
+
+### Fewer Discord command options
+
+No command asks for a Guild or a channel ([spec](specs/discord-command-options.md)): `/chao-mung`
+takes only `nguoi` and works out the sect channel itself.
+
+- **Right after the deploy**, run `DISCORD_ENV_FILE=.env.production pnpm --filter api discord:register`.
+  Until then Discord still shows `bang` and `luu-phai`, and the bot ignores both.
+- **Then** pick each Guild's class channels in `/thiet-lap`, tab "Bang hội". Until a sect has a
+  channel, the welcome is still posted, only without the "Chat lưu phái" line.
 
 ### Health check
 

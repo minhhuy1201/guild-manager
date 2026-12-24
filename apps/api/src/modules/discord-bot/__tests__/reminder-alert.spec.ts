@@ -28,12 +28,12 @@ describe('reminderForbiddenText', () => {
 });
 
 describe('reminderNoChannelText', () => {
-  it('chỉ admin tới Thiết lập hoặc /cau-hinh-kenh', () => {
+  it('chỉ admin tới Thiết lập, không nhắc lệnh đã gỡ', () => {
     const text = reminderNoChannelText();
 
     expect(text).toContain('Bang chiến');
     expect(text).toContain('Thiết lập / Bang hội');
-    expect(text).toContain('/cau-hinh-kenh');
+    expect(text).not.toContain('/cau-hinh-kenh');
   });
 });
 

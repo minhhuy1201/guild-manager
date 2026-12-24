@@ -113,6 +113,17 @@ export const INSIGHT_REMOVED = 'Insight đã bỏ.';
 /** Shown when a submitted form is not one this build knows how to read. */
 const STALE_FORM = 'Biểu mẫu này không còn dùng được. Bấm lại nút Xin nghỉ.';
 
+/**
+ * Answers for commands dropped on purpose whose job moved elsewhere. Discord keeps listing them
+ * until `discord:register` runs and each member's client reloads.
+ */
+const REMOVED_COMMAND_REPLIES: ReadonlyMap<string, string> = new Map([
+  [
+    'cau-hinh-kenh',
+    'Lệnh này đã gỡ. Chọn kênh trên web: Thiết lập, tab "Bang hội".',
+  ],
+]);
+
 /** Built once: the registry never changes after the module is loaded. */
 const commandsByName = new Map(
   commands.map((command) => [command.definition.name, command]),
@@ -178,8 +189,6 @@ export class InteractionRouter {
    * Route one interaction to whatever answers it.
    * @param interaction - The validated interaction
    * @returns The reply
-   * @throws Error when the command name is not in the registry — Discord was told about a command
-   *   this build does not have, which is a deploy/registration mismatch, not a user error
    */
   private async dispatch(interaction: Interaction): Promise<InteractionReply> {
     switch (interaction.type) {
@@ -189,9 +198,15 @@ export class InteractionRouter {
       case INTERACTION_TYPE.applicationCommand: {
         const command = commandsByName.get(interaction.data.name);
 
+        // Discord still lists a command this build dropped until it is registered again.
         if (!command) {
-          throw new Error(
+          this.logger.warn(
             `Lệnh Discord chưa có trong registry: ${interaction.data.name}`,
+          );
+
+          return ephemeralText(
+            REMOVED_COMMAND_REPLIES.get(interaction.data.name) ??
+              `Lệnh /${interaction.data.name} không còn dùng được. Tải lại Discord (Ctrl+R) để cập nhật danh sách lệnh.`,
           );
         }
 

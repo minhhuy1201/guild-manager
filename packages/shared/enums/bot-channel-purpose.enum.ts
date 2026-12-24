@@ -1,6 +1,6 @@
 /**
  * What a Guild's Discord channel is for. Each Guild picks one channel per purpose in the settings
- * page, or with `/cau-hinh-kenh` typed in that channel. Must match Prisma's `BotChannelPurpose`.
+ * page. Must match Prisma's `BotChannelPurpose`.
  */
 export enum BotChannelPurpose {
   /** Where the line-up is announced and the Team notice links to */
