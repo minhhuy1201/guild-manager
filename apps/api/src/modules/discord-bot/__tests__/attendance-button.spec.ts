@@ -88,6 +88,11 @@ function makeDeps(options: {
         guildId: options.characterGuildId ?? GUILD,
       }),
     },
+    channels: {
+      config: jest.fn((guildId: string) =>
+        Promise.resolve({ guildName: `Bang ${guildId}` }),
+      ),
+    },
     battleSessions: {
       listByWeek: jest.fn().mockResolvedValue(options.sessions ?? [SESSION]),
     },
@@ -200,6 +205,41 @@ describe('bấm nút điểm danh', () => {
     );
 
     expect(boardOf(outcome).content).toContain('Mèo Béo');
+  });
+
+  it('bảng vẽ lại ghi tên bang', async () => {
+    const outcome = await handleAttendanceButton(
+      PRESS,
+      makeDeps({ mark: jest.fn().mockResolvedValue(undefined) }),
+    );
+
+    expect(boardOf(outcome).content).toContain(`Bang ${GUILD}`);
+  });
+
+  it('Admin bấm hộ người bang khác: tiêu đề ghi bang của lịch đang hiện', async () => {
+    const resolve = jest.fn().mockResolvedValue({
+      actor: {
+        sub: '111',
+        role: GuildRole.ADMIN,
+        type: TOKEN_TYPE.access,
+        capabilities: [],
+        grantedCommands: [],
+      },
+      character: null,
+      guildId: GUILD,
+    });
+
+    const outcome = await handleAttendanceButton(
+      PRESS,
+      makeDeps({
+        mark: jest.fn().mockResolvedValue(undefined),
+        resolve,
+        characterGuildId: 'lon-ton',
+      }),
+    );
+
+    expect(boardOf(outcome).content).toContain('Bang lon-ton');
+    expect(boardOf(outcome).content).not.toContain(`Bang ${GUILD}`);
   });
 
   it('bảng công khai vẽ lại vẫn nói ai được bấm', async () => {

@@ -8,10 +8,10 @@ Spec: [`docs/specs/federation.md`](../../specs/federation.md) · Decisions: [`do
 
 **Model:** sonnet - mọi đường dựng bảng phải mang thêm tên bang
 
-**Status:** todo
+**Status:** done
 
-- [ ] Tiêu đề bảng có tên bang ở cả bốn đường mở
-- [ ] Điểm danh hộ người bang khác: tên là bang của lịch đang hiện, không phải bang của người bấm
-- [ ] Tên bang lấy từ dữ liệu bang có sẵn, không viết cứng
-- [ ] Không vượt giới hạn 3 giây trả lời của Discord: không thêm lượt đọc tuần tự nào nếu chạy song song được
-- [ ] Test cho hai trường hợp đầu
+- [x] Tiêu đề bảng có tên bang ở cả bốn đường mở
+- [x] Điểm danh hộ người bang khác: tên là bang của lịch đang hiện, không phải bang của người bấm
+- [x] Tên bang lấy từ dữ liệu bang có sẵn, không viết cứng
+- [x] Không vượt giới hạn 3 giây trả lời của Discord: không thêm lượt đọc tuần tự nào nếu chạy song song được
+- [x] Test cho hai trường hợp đầu

@@ -31,6 +31,11 @@ function makeDeps(options: { resolved: unknown }): {
   const deps = {
     actors: { resolve: jest.fn().mockResolvedValue(options.resolved) },
     characters,
+    channels: {
+      config: jest.fn((guildId: string) =>
+        Promise.resolve({ guildName: `Bang ${guildId}` }),
+      ),
+    },
     battleSessions: { listByWeek: jest.fn().mockResolvedValue([]) },
     attendance: { getRecordsForSessions: jest.fn().mockResolvedValue([]) },
   } as never;
@@ -43,6 +48,7 @@ describe('/diem-danh', () => {
     const { deps, characters } = makeDeps({
       resolved: {
         actor: { sub: '111', role: GuildRole.MEMBER, type: TOKEN_TYPE.access },
+        guildId: GUILD,
         character: {
           guildId: GUILD,
           id: 'meo-beo-k7ma3x',
@@ -56,6 +62,7 @@ describe('/diem-danh', () => {
 
     expect(reply.data.flags).toBe(MESSAGE_FLAG.ephemeral);
     expect(reply.data.content).toContain('Mèo Béo');
+    expect(reply.data.content).toContain(`Bang ${GUILD}`);
     // The row came out of `resolve`; reading it again by id would be a second trip for data already
     // in hand.
     expect(characters.findById).not.toHaveBeenCalled();

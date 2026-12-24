@@ -71,6 +71,11 @@ function makeDeps(options: {
     },
     characters: {},
     actors: {},
+    channels: {
+      config: jest.fn((guildId: string) =>
+        Promise.resolve({ guildName: `Bang ${guildId}` }),
+      ),
+    },
   } as never;
 }
 
@@ -100,6 +105,7 @@ describe('buildAttendanceBoard', () => {
     const deps = {
       battleSessions: { listByWeek },
       attendance: { getRecordsForSessions },
+      channels: { config: jest.fn().mockResolvedValue({ guildName: 'Bang' }) },
     } as never as CommandDeps;
 
     await buildAttendanceBoard(TARGET, actorOf(GuildRole.MEMBER), GUILD, deps);
@@ -339,6 +345,41 @@ describe('buildAttendanceBoard', () => {
     );
 
     expect(board.content).toContain('xoá lý do');
+  });
+
+  it.each([
+    ['có ngày đánh', [session({ id: 'a' })]],
+    ['chưa có ngày đánh', []],
+  ])(
+    'tiêu đề ghi tên bang của lịch đang hiện - tuần %s',
+    async (_, sessions) => {
+      const deps = makeDeps({ sessions, records: [] });
+
+      const board = await buildAttendanceBoard(
+        TARGET,
+        actorOf(GuildRole.MEMBER),
+        GUILD,
+        deps,
+      );
+
+      expect(board.content).toContain(`## Điểm danh · Bang ${GUILD} · Mèo Béo`);
+    },
+  );
+
+  // The three seconds again: the name must not queue behind the schedule.
+  it('đọc tên bang song song với lịch tuần', () => {
+    const config = jest.fn().mockResolvedValue({ guildName: 'Bang' });
+    const deps = {
+      battleSessions: {
+        // Never settles: a name read queued behind it would never start.
+        listByWeek: jest.fn().mockReturnValue(new Promise(() => {})),
+      },
+      channels: { config },
+    } as never as CommandDeps;
+
+    void buildAttendanceBoard(TARGET, actorOf(GuildRole.MEMBER), GUILD, deps);
+
+    expect(config).toHaveBeenCalledWith(GUILD);
   });
 
   it('tuần không có ngày đánh nào', async () => {
