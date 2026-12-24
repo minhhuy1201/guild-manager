@@ -10,12 +10,12 @@ Việc chuyển này phải ở lại trang, khác với chuyển bằng tay ở
 
 **Model:** sonnet - thêm trạng thái vào kiểu dữ liệu chung, đi qua shared, API và web
 
-**Status:** todo
+**Status:** done
 
-- [ ] Admin mở POV của bang khác: API trả `OTHER_GUILD` kèm `guildId`, không ghi lượt xem
-- [ ] Người không phải Admin mở POV của bang khác: vẫn 404 như hôm nay, không lộ là POV tồn tại
-- [ ] Id không tồn tại ở bang nào: vẫn 404 với mọi người, kể cả Admin
-- [ ] Web nhận `OTHER_GUILD`: chuyển bang, tải lại đúng `/pov/<id>`; trong lúc chuyển hiện trạng thái đang tải, không nháy lỗi
-- [ ] Chuyển bang thất bại (`/chon-bang` từ chối): hiện câu lỗi, không lặp lại vô hạn
-- [ ] Chuyển bang bằng tay ở header khi đang xem `/pov/<id>` vẫn về `/pov`
-- [ ] Test API cho ba trường hợp đầu; test web cho chuyển thành công và thất bại
+- [x] Admin mở POV của bang khác: API trả `OTHER_GUILD` kèm `guildId`, không ghi lượt xem
+- [x] Người không phải Admin mở POV của bang khác: vẫn 404 như hôm nay, không lộ là POV tồn tại
+- [x] Id không tồn tại ở bang nào: vẫn 404 với mọi người, kể cả Admin
+- [x] Web nhận `OTHER_GUILD`: chuyển bang, tải lại đúng `/pov/<id>`; trong lúc chuyển hiện trạng thái đang tải, không nháy lỗi
+- [x] Chuyển bang thất bại (`/chon-bang` từ chối): hiện câu lỗi, không lặp lại vô hạn
+- [x] Chuyển bang bằng tay ở header khi đang xem `/pov/<id>` vẫn về `/pov`
+- [x] Test API cho ba trường hợp đầu; test web cho chuyển thành công và thất bại

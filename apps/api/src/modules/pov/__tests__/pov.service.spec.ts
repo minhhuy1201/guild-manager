@@ -122,6 +122,7 @@ describe('PovService', () => {
     $transaction: jest.Mock;
     pov: {
       findFirst: jest.Mock;
+      findUnique: jest.Mock;
       findMany: jest.Mock;
       count: jest.Mock;
       groupBy: jest.Mock;
@@ -167,6 +168,7 @@ describe('PovService', () => {
         findFirst: jest.fn((args: { where: object }): unknown =>
           'battleSession' in args.where ? povById(args) : currentPov(args),
         ),
+        findUnique: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         groupBy: jest.fn().mockResolvedValue([]),
@@ -863,6 +865,43 @@ describe('PovService', () => {
       await expect(
         service.open(GUILD, MEMBER, 'missing'),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    describe('POV không có trong bang đang xem', () => {
+      /** The same id found outside the active Guild. */
+      const ELSEWHERE = { battleSession: { guildId: 'meo-map' } };
+
+      beforeEach(() => {
+        povById.mockResolvedValue(null);
+      });
+
+      it('Admin: trả OTHER_GUILD kèm bang của POV, không ghi view', async () => {
+        prisma.pov.findUnique.mockResolvedValue(ELSEWHERE);
+
+        await expect(service.open(GUILD, ADMIN, 'pov-1')).resolves.toEqual({
+          status: 'OTHER_GUILD',
+          guildId: 'meo-map',
+        });
+        expect(prisma.povView.create).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['Member', MEMBER],
+        ['Manager có quyền POV', POV_MANAGER],
+      ])('%s: vẫn không tìm thấy', async (_name, caller) => {
+        prisma.pov.findUnique.mockResolvedValue(ELSEWHERE);
+
+        await expect(
+          service.open(GUILD, caller, 'pov-1'),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        expect(prisma.povView.create).not.toHaveBeenCalled();
+      });
+
+      it('id không có ở bang nào: Admin cũng không tìm thấy', async () => {
+        await expect(
+          service.open(GUILD, ADMIN, 'missing'),
+        ).rejects.toBeInstanceOf(NotFoundException);
+      });
     });
 
     it('người xem không còn là thành viên thì từ chối, không ghi view', async () => {

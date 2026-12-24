@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Capability, GuildClass } from "@guild/shared/enums";
 import type { PovOpenResult, PovRow } from "@guild/shared/schemas";
 
@@ -30,6 +30,8 @@ vi.mock("../api/pov-api", () => ({
   fetchPovDay: vi.fn(),
   submitPov: vi.fn(),
 }));
+// The guilds barrel also carries the Discord panel, whose server actions cannot load outside Next.
+vi.mock("../../guilds/api/guild-discord-api", () => ({}));
 vi.mock("@/components/shared/page-header", () => ({
   PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));
@@ -176,6 +178,54 @@ describe("PovScreen", () => {
 
     expect(await screen.findByText("POV này đã bị thay bằng một POV mới.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Xem POV đang hiện" })).toBeNull();
+  });
+
+  describe("POV of another Guild", () => {
+    const fetchSwitch = vi.fn();
+    const reload = vi.fn();
+    const leave = vi.fn();
+
+    beforeEach(() => {
+      vi.stubGlobal("fetch", fetchSwitch);
+      vi.stubGlobal("location", { pathname: "/pov/p1", reload, replace: leave });
+      answerWith({ status: "OTHER_GUILD", guildId: "giang-ho" });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      fetchSwitch.mockReset();
+      reload.mockReset();
+      leave.mockReset();
+    });
+
+    it("switches Guild and reloads the same address, loading the whole time", async () => {
+      fetchSwitch.mockResolvedValue(new Response(null, { status: 204 }));
+
+      const { container } = renderScreen();
+
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(leave).not.toHaveBeenCalled();
+      expect(fetchSwitch).toHaveBeenCalledTimes(1);
+      expect(fetchSwitch).toHaveBeenCalledWith(
+        "/chon-bang",
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ guildId: "giang-ho" }) })
+      );
+      expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("shows the refusal and does not try again by itself", async () => {
+      fetchSwitch.mockResolvedValue(
+        Response.json({ message: "Chỉ Admin được đổi bang." }, { status: 403 })
+      );
+
+      const { rerenderScreen } = renderScreen();
+
+      expect(await screen.findByText("Chỉ Admin được đổi bang.")).toBeTruthy();
+      rerenderScreen();
+      expect(fetchSwitch).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+    });
   });
 
   describe("hide and delete", () => {

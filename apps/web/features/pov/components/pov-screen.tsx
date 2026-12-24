@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES, povDayPath, povPath } from "@/config/routes";
 import { useSession } from "@/features/auth";
+import { useFollowGuild } from "@/features/guilds";
 import { combineQueries } from "@/lib/query-group";
 import { cn } from "@/lib/utils";
 import { useOpenPov } from "../hooks/use-pov";
@@ -150,7 +151,7 @@ function OpenedPov({ result }: { result: Extract<PovOpenResult, { status: "OK" }
  * @param result - The closed open result
  * @returns The status block
  */
-function ClosedPov({ result }: { result: Exclude<PovOpenResult, { status: "OK" }> }) {
+function ClosedPov({ result }: { result: Extract<PovOpenResult, { status: PovClosedStatus }> }) {
   const { icon, text } = CLOSED_VIEW[result.status];
   const back = CLOSED_BACK[result.status];
 
@@ -178,12 +179,16 @@ function ClosedPov({ result }: { result: Exclude<PovOpenResult, { status: "OK" }
 
 /**
  * The page of one POV, the target of the Discord "Xem POV" button. Opening it logs one view; the
- * link comes back only when the POV may be opened, otherwise a sentence says why.
+ * link comes back only when the POV may be opened, otherwise a sentence says why. A POV of another
+ * Guild moves the Admin there and reloads, showing as loading meanwhile.
  * @param id - POV id
  * @returns The POV screen
  */
 export function PovScreen({ id }: PovScreenProps) {
   const open = useOpenPov(id);
+  const result = open.data;
+  const otherGuildId = result?.status === "OTHER_GUILD" ? result.guildId : null;
+  const follow = useFollowGuild(otherGuildId);
   const state = combineQueries(
     [
       {
@@ -193,10 +198,16 @@ export function PovScreen({ id }: PovScreenProps) {
         error: open.error,
         refetch: () => open.mutateAsync(id),
       },
+      {
+        // Stays pending after a successful switch too: the reload takes the page over.
+        isPending: otherGuildId !== null && !follow.isError,
+        isError: follow.isError,
+        error: follow.error,
+        refetch: async () => follow.variables && follow.mutateAsync(follow.variables),
+      },
     ],
     "Không mở được POV."
   );
-  const result = open.data;
 
   return (
     <div className="flex flex-col gap-4">
@@ -204,7 +215,7 @@ export function PovScreen({ id }: PovScreenProps) {
 
       <QueryBoundary state={state} skeleton={<Skeleton className="aspect-video w-full rounded-container" />}>
         {result?.status === "OK" && <OpenedPov result={result} />}
-        {result && result.status !== "OK" && <ClosedPov result={result} />}
+        {result && result.status !== "OK" && result.status !== "OTHER_GUILD" && <ClosedPov result={result} />}
       </QueryBoundary>
     </div>
   );
