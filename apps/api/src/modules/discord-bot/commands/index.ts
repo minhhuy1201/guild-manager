@@ -1,4 +1,3 @@
-import { cauHinhKenhCommand } from './cau-hinh-kenh.command';
 import { chaoMungCommand } from './chao-mung.command';
 import type {
   CommandResult,
@@ -24,7 +23,6 @@ export const commands: readonly SlashCommand<CommandResult>[] = [
   diemDanhCommand,
   diemDanhHoCommand,
   thongBaoCommand,
-  cauHinhKenhCommand,
   nhacDiemDanhCommand,
   chaoMungCommand,
   // Off until the guild runs a class survey again: restore this line and its import, then run

@@ -197,7 +197,7 @@ describe("MemberFormDialog - Grant", () => {
     expect(screen.getByText("Chức năng")).not.toBeNull();
     expect(screen.getByText("Command Discord")).not.toBeNull();
     expect(screen.getAllByText("/khao-sat-luu-phai").length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("checkbox")).toHaveLength(13);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(12);
     expect(screen.getByRole("checkbox", { name: "POV" })).not.toBeNull();
     for (const box of screen.getAllByRole("checkbox")) {
       expect(box.getAttribute("aria-checked")).toBe("false");
@@ -227,6 +227,16 @@ describe("MemberFormDialog - Grant", () => {
       capabilities: [Capability.TEAM_BUILDER],
       grantedCommands: [GrantableCommand.THONG_BAO],
     });
+  });
+
+  it("không còn ô cấp quyền /cau-hinh-kenh", async () => {
+    renderDialog();
+    await pickRole("Quản lý");
+
+    expect(screen.getByRole("checkbox", { name: "/thong-bao" })).toBeTruthy();
+    expect(
+      screen.queryByRole("checkbox", { name: "/cau-hinh-kenh" })
+    ).toBeNull();
   });
 
   it("tick ô POV thì lưu Grant POV", async () => {

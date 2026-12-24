@@ -165,25 +165,6 @@ export class GuildsService implements GuildDirectory {
   }
 
   /**
-   * Point one purpose of one Guild at a channel, for `/cau-hinh-kenh`.
-   * @param guildId - The Guild
-   * @param purpose - What the channel is for
-   * @param channelId - Discord channel id
-   * @returns A promise resolving once the row is written
-   */
-  async setChannel(
-    guildId: GuildId,
-    purpose: BotChannelPurpose,
-    channelId: string,
-  ): Promise<void> {
-    await this.prisma.botChannel.upsert({
-      where: { guildId_purpose: { guildId, purpose } },
-      create: { guildId, purpose, channelId },
-      update: { channelId },
-    });
-  }
-
-  /**
    * The role of each class, for the whole Federation.
    * @returns Every class, null where no role is picked
    */

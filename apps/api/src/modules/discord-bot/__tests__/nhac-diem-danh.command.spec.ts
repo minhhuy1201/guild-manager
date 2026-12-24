@@ -222,7 +222,8 @@ describe('/nhac-diem-danh', () => {
     const message = await finalMessage(deps);
 
     expect(message.content).toContain('Bang chiến');
-    expect(message.content).toContain('/cau-hinh-kenh');
+    expect(message.content).toContain('Thiết lập / Bang hội');
+    expect(message.content).not.toContain('/cau-hinh-kenh');
   });
 
   it('Discord trả 403 thì nêu quyền cần bật', async () => {

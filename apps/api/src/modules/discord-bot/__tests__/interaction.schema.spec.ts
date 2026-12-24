@@ -335,21 +335,20 @@ describe('commandOptionValue', () => {
         channel_id: '424242',
         application_id: '777',
         token: 'interaction-token',
-        data: { name: 'cau-hinh-kenh' },
+        data: { name: 'ping' },
         member: { user: { id: '111' } },
       });
 
       expect(parsed).toMatchObject({ channel_id: '424242' });
     });
 
-    // Without it /cau-hinh-kenh does not know which channel to store; Discord always includes it
-    // for a command run inside a server, so a missing one means the payload was misread, not
-    // something a user can cause.
+    // Discord always includes it for a command run inside a server, so a missing one means the
+    // payload was misread, not something a user can cause.
     it('từ chối một lệnh không mang channel_id', () => {
       expect(() =>
         interactionSchema.parse({
           type: 2,
-          data: { name: 'cau-hinh-kenh' },
+          data: { name: 'ping' },
           member: { user: { id: '111' } },
         }),
       ).toThrow();

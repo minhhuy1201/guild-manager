@@ -1,7 +1,6 @@
 import { BotChannelPurpose, GuildClass, GuildRole } from '@guild/shared/enums';
 import type { GuildDiscordConfig } from '@guild/shared/schemas';
 
-import { GuildsService } from '../modules/guilds/guilds.public';
 import {
   GUILD_A,
   GUILD_B,
@@ -174,22 +173,6 @@ describe('Discord configuration per Guild (real Postgres)', () => {
     });
 
     expect(partial.status).toBe(400);
-  });
-
-  it('`/cau-hinh-kenh` writes for one Guild only', async () => {
-    const guilds = harness.get(GuildsService);
-
-    await guilds.setChannel(GUILD_B, BotChannelPurpose.KHAM_ACC, CHANNEL_2);
-    await guilds.setChannel(GUILD_A, BotChannelPurpose.KHAM_ACC, CHANNEL_1);
-    await guilds.setChannel(GUILD_B, BotChannelPurpose.KHAM_ACC, CHANNEL_1);
-
-    await expect(guilds.discordConfig(GUILD_A)).resolves.toMatchObject({
-      channels: { KHAM_ACC: CHANNEL_1 },
-    });
-    await expect(guilds.discordConfig(GUILD_B)).resolves.toMatchObject({
-      channels: { KHAM_ACC: CHANNEL_1 },
-    });
-    await expect(prisma.botChannel.count()).resolves.toBe(2);
   });
 
   it('saves the class roles for the whole Federation', async () => {

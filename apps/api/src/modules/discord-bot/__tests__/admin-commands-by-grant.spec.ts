@@ -1,7 +1,6 @@
 import { Capability, GrantableCommand, GuildRole } from '@guild/shared/enums';
 
 import { TOKEN_TYPE } from '../../../common';
-import { cauHinhKenhCommand } from '../commands/cau-hinh-kenh.command';
 import { chaoMungCommand } from '../commands/chao-mung.command';
 import { diemDanhHoCommand } from '../commands/diem-danh-ho.command';
 import { diemDanhCommand } from '../commands/diem-danh.command';
@@ -27,7 +26,6 @@ const ADMIN_COMMANDS: [
 ][] = [
   ['/diem-danh-ho', diemDanhHoCommand, GrantableCommand.DIEM_DANH_HO],
   ['/chao-mung', chaoMungCommand, GrantableCommand.CHAO_MUNG],
-  ['/cau-hinh-kenh', cauHinhKenhCommand, GrantableCommand.CAU_HINH_KENH],
   ['/thong-bao', thongBaoCommand, GrantableCommand.THONG_BAO],
   ['/nhac-diem-danh', nhacDiemDanhCommand, GrantableCommand.NHAC_DIEM_DANH],
   [
@@ -50,10 +48,7 @@ function invocationOf(command: SlashCommand<CommandResult>) {
     token: 'interaction-token',
     data: {
       name: command.definition.name,
-      options: [
-        { name: 'nguoi', value: '999' },
-        { name: 'muc-dich', value: 'GENERAL_NOTI' },
-      ],
+      options: [{ name: 'nguoi', value: '999' }],
     },
     member: { user: { id: '111' } },
   };

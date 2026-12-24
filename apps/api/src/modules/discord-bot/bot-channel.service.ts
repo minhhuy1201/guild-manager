@@ -60,19 +60,4 @@ export class BotChannelService {
   roleMarks(): Promise<{ id: GuildId; discordRoleId: string | null }[]> {
     return this.guilds.roleMarks();
   }
-
-  /**
-   * Point a purpose of a Guild at a channel, replacing whatever was there.
-   * @param guildId - The Guild
-   * @param purpose - What the channel is for
-   * @param channelId - Discord channel id
-   * @returns A promise resolving once the row is written
-   */
-  set(
-    guildId: GuildId,
-    purpose: BotChannelPurpose,
-    channelId: string,
-  ): Promise<void> {
-    return this.guilds.setChannel(guildId, purpose, channelId);
-  }
 }

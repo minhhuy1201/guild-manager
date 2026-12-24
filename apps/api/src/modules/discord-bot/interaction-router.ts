@@ -113,6 +113,17 @@ export const INSIGHT_REMOVED = 'Insight đã bỏ.';
 /** Shown when a submitted form is not one this build knows how to read. */
 const STALE_FORM = 'Biểu mẫu này không còn dùng được. Bấm lại nút Xin nghỉ.';
 
+/**
+ * Answers for commands dropped on purpose whose job moved elsewhere. Discord keeps listing them
+ * until `discord:register` runs and each member's client reloads.
+ */
+const REMOVED_COMMAND_REPLIES: ReadonlyMap<string, string> = new Map([
+  [
+    'cau-hinh-kenh',
+    'Lệnh này đã gỡ. Chọn kênh trên web: Thiết lập, tab "Bang hội".',
+  ],
+]);
+
 /** Built once: the registry never changes after the module is loaded. */
 const commandsByName = new Map(
   commands.map((command) => [command.definition.name, command]),
@@ -194,7 +205,8 @@ export class InteractionRouter {
           );
 
           return ephemeralText(
-            `Lệnh /${interaction.data.name} không còn dùng được. Tải lại Discord (Ctrl+R) để cập nhật danh sách lệnh.`,
+            REMOVED_COMMAND_REPLIES.get(interaction.data.name) ??
+              `Lệnh /${interaction.data.name} không còn dùng được. Tải lại Discord (Ctrl+R) để cập nhật danh sách lệnh.`,
           );
         }
 

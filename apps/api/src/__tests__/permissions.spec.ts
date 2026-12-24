@@ -53,14 +53,13 @@ describe('quyền theo vai', () => {
     ]);
   });
 
-  it('có sáu command admin, nhãn là tên lệnh', () => {
+  it('có năm command admin, nhãn là tên lệnh', () => {
     expect(Object.keys(GRANTABLE_COMMAND_LABEL)).toEqual(
       Object.values(GrantableCommand),
     );
     expect(Object.values(GRANTABLE_COMMAND_LABEL)).toEqual([
       '/diem-danh-ho',
       '/chao-mung',
-      '/cau-hinh-kenh',
       '/thong-bao',
       '/nhac-diem-danh',
       '/khao-sat-luu-phai',

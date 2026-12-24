@@ -22,7 +22,6 @@ function setup() {
   const classRoleFindMany = jest.fn().mockResolvedValue([]);
   const guildFindUniqueOrThrow = jest.fn();
   const botChannelCreateMany = jest.fn();
-  const upsert = jest.fn();
   const prisma = {
     guild: {
       findMany,
@@ -39,7 +38,6 @@ function setup() {
     botChannel: {
       deleteMany: jest.fn(),
       createMany: botChannelCreateMany,
-      upsert,
     },
     $transaction,
   } as unknown as PrismaService;
@@ -60,7 +58,6 @@ function setup() {
     classRoleFindMany,
     guildFindUniqueOrThrow,
     botChannelCreateMany,
-    upsert,
     $transaction,
   };
 }
@@ -249,18 +246,6 @@ describe('GuildsService', () => {
     });
 
     expect(findFirst).not.toHaveBeenCalled();
-  });
-
-  it('setChannel: upsert theo bang và mục đích', async () => {
-    const { service, upsert } = setup();
-
-    await service.setChannel('giang-ho', 'BATTLE' as never, '999');
-
-    expect(upsert).toHaveBeenCalledWith({
-      where: { guildId_purpose: { guildId: 'giang-ho', purpose: 'BATTLE' } },
-      create: { guildId: 'giang-ho', purpose: 'BATTLE', channelId: '999' },
-      update: { channelId: '999' },
-    });
   });
 
   it('classRoles: đủ mọi phái, phái chưa chọn là null', async () => {

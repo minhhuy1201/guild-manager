@@ -79,7 +79,6 @@ enum Capability {
 enum GrantableCommand {
   DIEM_DANH_HO
   CHAO_MUNG
-  CAU_HINH_KENH
   THONG_BAO
   NHAC_DIEM_DANH
   KHAO_SAT_LUU_PHAI
@@ -423,8 +422,8 @@ model Guest {
 /// A Discord channel one Guild's bot messages go to, keyed `(guildId, purpose)`.
 ///
 /// Configuration of one Guild like TeamName. A purpose with no row is not configured yet: an Admin
-/// picks it in the "Bang hội" settings tab, or types `/cau-hinh-kenh` in the channel. Rows from
-/// before the Federation belong to `giang-ho`. Read and written only through `GuildsService`.
+/// picks it in the "Bang hội" settings tab. Rows from before the Federation belong to `giang-ho`.
+/// Read and written only through `GuildsService`.
 model BotChannel {
   /// The Guild whose messages go to this channel. Restrict: a Guild is never deleted.
   guildId   String

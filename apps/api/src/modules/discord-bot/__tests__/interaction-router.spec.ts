@@ -159,6 +159,31 @@ describe('InteractionRouter', () => {
     warn.mockRestore();
   });
 
+  it('/cau-hinh-kenh đã gỡ thì chỉ tới Thiết lập, chỉ người gõ thấy', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+    const reply = await makeRouter().route({
+      type: 2,
+      channel_id: '424242',
+      application_id: '777',
+      token: 'interaction-token',
+      data: {
+        name: 'cau-hinh-kenh',
+        options: [{ name: 'muc-dich', value: 'POV' }],
+      },
+    });
+
+    expect(reply).toEqual({
+      type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
+      data: {
+        content:
+          'Lệnh này đã gỡ. Chọn kênh trên web: Thiết lập, tab "Bang hội".',
+        flags: MESSAGE_FLAG.ephemeral,
+      },
+    });
+    warn.mockRestore();
+  });
+
   // This button appears on both /thong-bao and the attendance nudge - each one a message for the
   // whole guild, so updateMessage would let the first person to press it erase that message for
   // everyone.

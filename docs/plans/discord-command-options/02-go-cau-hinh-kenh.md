@@ -10,7 +10,7 @@ Migration phải gỡ giá trị này khỏi danh sách quyền của thành vi�
 
 **Model:** opus - migration gỡ một giá trị enum khỏi dữ liệu quyền đang có
 
-**Status:** todo
+**Status:** done
 
 - [ ] Lệnh, test của lệnh và phần ghi từng kênh chỉ lệnh này dùng đã xoá
 - [ ] Gõ `/cau-hinh-kenh` nhận đúng câu trong spec, chỉ người gõ thấy
