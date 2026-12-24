@@ -1,4 +1,4 @@
-import { BotChannelPurpose } from '@guild/shared/enums';
+import { BotChannelPurpose, GuildClass } from '@guild/shared/enums';
 import type { GuildDiscordConfig } from '@guild/shared/schemas';
 
 import type { GuildsService } from '../../guilds/guilds.public';
@@ -8,7 +8,7 @@ import { BotChannelService } from '../bot-channel.service';
 export const GUILD_ROLE_ID = '999888777666555444';
 
 /**
- * One Guild's Discord configuration with only the given channels picked.
+ * One Guild's Discord configuration with only the given channels picked and no class channel.
  * @param channels - The picked channels; every other purpose is null
  * @param roleId - The Guild's role; null = not linked to Discord
  * @returns The configuration of "Mèo Mập Giang Hồ"
@@ -27,6 +27,9 @@ export function guildDiscordConfig(
         channels[purpose] ?? null,
       ]),
     ) as GuildDiscordConfig['channels'],
+    classChannels: Object.fromEntries(
+      Object.values(GuildClass).map((guildClass) => [guildClass, null]),
+    ) as GuildDiscordConfig['classChannels'],
   };
 }
 

@@ -196,6 +196,7 @@ describe('moving a member between Guilds (real Postgres)', () => {
     await guilds.updateDiscordConfig(GUILD_A, {
       roleId: ROLE_A,
       channels: {} as never,
+      classChannels: {} as never,
     });
     await guilds.setClassRoles({
       ...Object.fromEntries(

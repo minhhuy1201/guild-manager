@@ -24,14 +24,15 @@ const NO_CHANNELS = Object.fromEntries(
 ) as GuildDiscordConfig['channels'];
 
 /** Every class cleared. */
-const NO_CLASS_ROLES = Object.fromEntries(
+const NO_CLASSES = Object.fromEntries(
   Object.values(GuildClass).map((guildClass) => [guildClass, null]),
 ) as Record<GuildClass, string | null>;
 
 /**
  * Each Guild's Discord role and channels, and the Federation's class roles, against a real
- * PostgreSQL: the `(guildId, purpose)` key keeps one Guild's channels apart from the other's, a role
- * marks one Guild only, a Guild Leader sets their own Guild's, and the class roles are Admin only.
+ * PostgreSQL: the `(guildId, purpose)` and `(guildId, guildClass)` keys keep one Guild's channels
+ * apart from the other's, a role marks one Guild only, a Guild Leader sets their own Guild's, and the
+ * class roles are Admin only.
  */
 describe('Discord configuration per Guild (real Postgres)', () => {
   let harness: IsolationApp;
@@ -93,6 +94,7 @@ describe('Discord configuration per Guild (real Postgres)', () => {
   async function cleanUp(): Promise<void> {
     await prisma.character.deleteMany({ where: { id: { startsWith: 'gd-' } } });
     await prisma.botChannel.deleteMany({});
+    await prisma.classChannel.deleteMany({});
     await prisma.classRole.deleteMany({});
     await prisma.guild.updateMany({ data: { discordRoleId: null } });
   }
@@ -109,6 +111,7 @@ describe('Discord configuration per Guild (real Postgres)', () => {
     const saved = await harness.send(ADMIN_A, 'PUT', '/guilds/discord', {
       roleId: ROLE_A,
       channels: { ...NO_CHANNELS, POV: CHANNEL_1, BANG_CHIEN: CHANNEL_1 },
+      classChannels: NO_CLASSES,
     });
 
     expect(saved.status).toBe(200);
@@ -117,6 +120,7 @@ describe('Discord configuration per Guild (real Postgres)', () => {
       guildName: 'Mèo Mập Giang Hồ',
       roleId: ROLE_A,
       channels: { ...NO_CHANNELS, POV: CHANNEL_1, BANG_CHIEN: CHANNEL_1 },
+      classChannels: NO_CLASSES,
     });
 
     const other = await harness.send(ADMIN_B, 'GET', '/guilds/discord');
@@ -125,6 +129,7 @@ describe('Discord configuration per Guild (real Postgres)', () => {
       guildName: 'Mèo Mập Lon Ton',
       roleId: null,
       channels: { ...NO_CHANNELS, POV: CHANNEL_2 },
+      classChannels: NO_CLASSES,
     });
   });
 
@@ -132,11 +137,13 @@ describe('Discord configuration per Guild (real Postgres)', () => {
     await harness.send(ADMIN_A, 'PUT', '/guilds/discord', {
       roleId: ROLE_A,
       channels: { ...NO_CHANNELS, POV: CHANNEL_1 },
+      classChannels: NO_CLASSES,
     });
 
     const cleared = await harness.send(ADMIN_A, 'PUT', '/guilds/discord', {
       roleId: null,
       channels: NO_CHANNELS,
+      classChannels: NO_CLASSES,
     });
 
     expect(cleared.json).toMatchObject({ roleId: null, channels: NO_CHANNELS });
@@ -154,6 +161,7 @@ describe('Discord configuration per Guild (real Postgres)', () => {
     const taken = await harness.send(ADMIN_A, 'PUT', '/guilds/discord', {
       roleId: ROLE_B,
       channels: NO_CHANNELS,
+      classChannels: NO_CLASSES,
     });
 
     expect(taken.status).toBe(409);
@@ -170,14 +178,105 @@ describe('Discord configuration per Guild (real Postgres)', () => {
     const partial = await harness.send(ADMIN_A, 'PUT', '/guilds/discord', {
       roleId: null,
       channels: sixChannels,
+      classChannels: NO_CLASSES,
     });
 
     expect(partial.status).toBe(400);
   });
 
+  it("saves the active Guild's class channels, leaving the other Guild's alone", async () => {
+    await harness.send(ADMIN_B, 'PUT', '/guilds/discord', {
+      roleId: null,
+      channels: NO_CHANNELS,
+      classChannels: { ...NO_CLASSES, CUU_LINH: CHANNEL_2 },
+    });
+
+    const saved = await harness.send(ADMIN_A, 'PUT', '/guilds/discord', {
+      roleId: null,
+      channels: NO_CHANNELS,
+      classChannels: { ...NO_CLASSES, CUU_LINH: CHANNEL_1, TO_VAN: CHANNEL_1 },
+    });
+    expect(saved.status).toBe(200);
+
+    // CUU_LINH and TO_VAN share one channel on purpose: unlike class roles, that is allowed.
+    const own = await harness.send(ADMIN_A, 'GET', '/guilds/discord');
+    expect(own.json).toMatchObject({
+      classChannels: { ...NO_CLASSES, CUU_LINH: CHANNEL_1, TO_VAN: CHANNEL_1 },
+    });
+
+    const other = await harness.send(ADMIN_B, 'GET', '/guilds/discord');
+    expect(other.json).toMatchObject({
+      classChannels: { ...NO_CLASSES, CUU_LINH: CHANNEL_2 },
+    });
+  });
+
+  it('clears a class channel sent as null, keeping the others', async () => {
+    await harness.send(ADMIN_A, 'PUT', '/guilds/discord', {
+      roleId: null,
+      channels: NO_CHANNELS,
+      classChannels: { ...NO_CLASSES, CUU_LINH: CHANNEL_1, TO_VAN: CHANNEL_2 },
+    });
+
+    await harness.send(ADMIN_A, 'PUT', '/guilds/discord', {
+      roleId: null,
+      channels: NO_CHANNELS,
+      classChannels: { ...NO_CLASSES, TO_VAN: CHANNEL_2 },
+    });
+
+    const read = await harness.send(ADMIN_A, 'GET', '/guilds/discord');
+    expect(read.json).toMatchObject({
+      classChannels: { ...NO_CLASSES, TO_VAN: CHANNEL_2 },
+    });
+  });
+
+  it('rejects a body missing a class, with 400', async () => {
+    const sevenClasses = Object.fromEntries(
+      Object.entries(NO_CLASSES).filter(
+        ([guildClass]) => guildClass !== 'TO_VAN',
+      ),
+    );
+
+    const partial = await harness.send(ADMIN_A, 'PUT', '/guilds/discord', {
+      roleId: null,
+      channels: NO_CHANNELS,
+      classChannels: sevenClasses,
+    });
+
+    expect(partial.status).toBe(400);
+  });
+
+  it('keeps the role, the channels and the class channels when a save fails', async () => {
+    const before = {
+      roleId: ROLE_A,
+      channels: { ...NO_CHANNELS, POV: CHANNEL_1 },
+      classChannels: { ...NO_CLASSES, CUU_LINH: CHANNEL_1 },
+    };
+    await harness.send(ADMIN_A, 'PUT', '/guilds/discord', before);
+
+    // The class channels are written last, so refusing them fails the save after every other write.
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "ClassChannel" ADD CONSTRAINT "refuse_channel_2" CHECK ("channelId" <> '${CHANNEL_2}')`,
+    );
+    try {
+      const failed = await harness.send(ADMIN_A, 'PUT', '/guilds/discord', {
+        roleId: ROLE_B,
+        channels: { ...NO_CHANNELS, BANG_CHIEN: CHANNEL_2 },
+        classChannels: { ...NO_CLASSES, CUU_LINH: CHANNEL_2 },
+      });
+      expect(failed.status).toBe(500);
+    } finally {
+      await prisma.$executeRawUnsafe(
+        'ALTER TABLE "ClassChannel" DROP CONSTRAINT "refuse_channel_2"',
+      );
+    }
+
+    const read = await harness.send(ADMIN_A, 'GET', '/guilds/discord');
+    expect(read.json).toMatchObject(before);
+  });
+
   it('saves the class roles for the whole Federation', async () => {
     const roles = {
-      ...NO_CLASS_ROLES,
+      ...NO_CLASSES,
       CUU_LINH: ROLE_A,
       TO_VAN: ROLE_B,
     };
@@ -197,7 +296,7 @@ describe('Discord configuration per Guild (real Postgres)', () => {
 
   it('refuses one role for two classes, with 400', async () => {
     const twice = await harness.send(ADMIN_A, 'PUT', '/guilds/class-roles', {
-      ...NO_CLASS_ROLES,
+      ...NO_CLASSES,
       CUU_LINH: ROLE_A,
       TO_VAN: ROLE_A,
     });
@@ -227,6 +326,7 @@ describe('Discord configuration per Guild (real Postgres)', () => {
     const saved = await harness.send(LEADER_A, 'PUT', '/guilds/discord', {
       roleId: ROLE_A,
       channels: { ...NO_CHANNELS, POV: CHANNEL_1 },
+      classChannels: { ...NO_CLASSES, TO_VAN: CHANNEL_2 },
     });
 
     expect(saved.status).toBe(200);
@@ -236,6 +336,7 @@ describe('Discord configuration per Guild (real Postgres)', () => {
     expect(read.json).toMatchObject({
       guildId: GUILD_A,
       channels: { POV: CHANNEL_1 },
+      classChannels: { TO_VAN: CHANNEL_2 },
     });
   });
 
@@ -247,7 +348,7 @@ describe('Discord configuration per Guild (real Postgres)', () => {
       LEADER_A,
       method,
       path,
-      method === 'PUT' ? NO_CLASS_ROLES : undefined,
+      method === 'PUT' ? NO_CLASSES : undefined,
     );
 
     expect(denied.status).toBe(403);

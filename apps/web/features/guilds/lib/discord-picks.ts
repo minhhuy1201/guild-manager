@@ -53,6 +53,28 @@ export function rolePickOptions(
 }
 
 /**
+ * The entries of a class channel dropdown. The bot only links to a class channel and never posts
+ * there, so every kind is listed, forum and media included.
+ * @param channels - The channels the bot can see, in the server's order
+ * @param current - The saved channel id, null when none
+ * @returns One entry per channel, plus the saved one when the bot no longer sees it
+ */
+export function classChannelPickOptions(
+  channels: readonly DiscordChannelOption[],
+  current: string | null
+): PickOption[] {
+  return withCurrent(
+    channels.map((channel) => ({
+      id: channel.id,
+      label: `#${channel.name}`,
+      detail: channel.category ?? undefined,
+    })),
+    current,
+    (id) => `Kênh bot không thấy (${id})`
+  );
+}
+
+/**
  * The entries of a channel dropdown for one purpose; forum and media channels are listed only where
  * the purpose accepts them.
  * @param purpose - What the dropdown picks a channel for
@@ -65,16 +87,9 @@ export function channelPickOptions(
   channels: readonly DiscordChannelOption[],
   current: string | null
 ): PickOption[] {
-  return withCurrent(
-    channels
-      .filter((channel) => purposeAcceptsChannelKind(purpose, channel.kind))
-      .map((channel) => ({
-        id: channel.id,
-        label: `#${channel.name}`,
-        detail: channel.category ?? undefined,
-      })),
-    current,
-    (id) => `Kênh bot không thấy (${id})`
+  return classChannelPickOptions(
+    channels.filter((channel) => purposeAcceptsChannelKind(purpose, channel.kind)),
+    current
   );
 }
 

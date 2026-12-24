@@ -80,8 +80,9 @@ the app dies immediately with a Vietnamese error message instead of half-running
 
 `DIRECT_DATABASE_URL` is deliberately **absent** from `envSchema`: the runtime must never touch it.
 
-Each Guild's Discord role and its seven channels are **not** environment variables: an Admin picks
-them in `/thiet-lap`, tab "Bang hội", from the server named by `DISCORD_GUILD_ID`.
+Each Guild's Discord role, its seven channels and its class channels are **not** environment
+variables: an Admin picks them in `/thiet-lap`, tab "Bang hội", from the server named by
+`DISCORD_GUILD_ID`.
 Until a Guild's role is picked, it is "not linked to Discord" and the
 bot refuses to ping it, naming the Guild. A leftover `DISCORD_GUILD_ROLE_ID` or
 `DISCORD_*_CHANNEL_ID` line in an old `.env` is ignored.
