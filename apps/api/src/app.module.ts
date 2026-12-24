@@ -8,6 +8,7 @@ import { AttendanceModule } from './modules/attendance/attendance.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BattleSessionsModule } from './modules/battle-sessions/battle-sessions.module';
+import { BondsModule } from './modules/bonds/bonds.module';
 import { CatRaceModule } from './modules/cat-race/cat-race.module';
 import { CharactersModule } from './modules/characters/characters.module';
 import { ClassSurveyModule } from './modules/class-survey/class-survey.module';
@@ -34,6 +35,7 @@ import { TeamBuilderModule } from './modules/team-builder/team-builder.module';
     BattleSessionsModule,
     CharactersModule,
     AttendanceModule,
+    BondsModule,
     ClassSurveyModule,
     TeamBuilderModule,
     TacticsModule,

@@ -12,8 +12,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { matchesName } from "@/lib/name-search";
 import { cn } from "@/lib/utils";
-import { matchesName } from "../lib/name-search";
 
 interface MemberPickerProps {
   /** Id of the trigger, for its label */

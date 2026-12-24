@@ -152,6 +152,12 @@ its own list to fill places in scrim line-ups. A Guest never signs in, never ans
 and never plays in a Guild War.
 _Avoid_: outsider, sub, mercenary, ngoại bang, guest member
 
+**Bond** (UI: "Nhất Tuyến Khiên"):
+A pair of Members of one **Guild** whose characters are close enough in the game to get a stat bonus
+when they stand in the same team. It has no direction and no level: either Member may declare it or
+remove it for both.
+_Avoid_: friendship, intimacy, link, thân mật
+
 ## Tactics
 
 **Insignia** (UI: "Quân hiệu"):

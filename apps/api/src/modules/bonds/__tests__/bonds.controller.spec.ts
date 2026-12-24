@@ -1,0 +1,60 @@
+import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { GuildRole } from '@guild/shared/enums';
+
+import { JwtAuthGuard, TOKEN_TYPE, type RequestActor } from '../../../common';
+import { AUDIT_SELF_SERVICE_METADATA } from '../../../common/audit/audit.decorators';
+import { BondsController } from '../bonds.controller';
+import type { BondsService } from '../bonds.service';
+
+const USER: RequestActor = {
+  sub: 'discord-1',
+  role: GuildRole.MEMBER,
+  type: TOKEN_TYPE.access,
+  capabilities: [],
+  grantedCommands: [],
+};
+
+describe('BondsController', () => {
+  let bonds: { listOwn: jest.Mock; add: jest.Mock; remove: jest.Mock };
+  let controller: BondsController;
+
+  beforeEach(() => {
+    bonds = {
+      listOwn: jest.fn().mockResolvedValue([]),
+      add: jest.fn().mockResolvedValue([]),
+      remove: jest.fn().mockResolvedValue([]),
+    };
+    controller = new BondsController(bonds as unknown as BondsService);
+  });
+
+  it('requires a signed-in user on every route', () => {
+    expect(Reflect.getMetadata(GUARDS_METADATA, BondsController)).toContain(
+      JwtAuthGuard,
+    );
+  });
+
+  // The interceptor never records a GET, so only the two writes need the mark.
+  it.each(['add', 'remove'] as const)(
+    'keeps %s out of the audit log',
+    (route) => {
+      const handler = Object.getOwnPropertyDescriptor(
+        BondsController.prototype,
+        route,
+      )?.value as object;
+
+      expect(Reflect.hasMetadata(AUDIT_SELF_SERVICE_METADATA, handler)).toBe(
+        true,
+      );
+    },
+  );
+
+  it('acts for the caller', async () => {
+    await controller.listOwn(USER);
+    await controller.add('char-2', USER);
+    await controller.remove('char-3', USER);
+
+    expect(bonds.listOwn).toHaveBeenCalledWith(USER);
+    expect(bonds.add).toHaveBeenCalledWith(USER, ['char-2']);
+    expect(bonds.remove).toHaveBeenCalledWith(USER, ['char-3']);
+  });
+});
