@@ -172,6 +172,7 @@ describe("FormationCaptureSheet - Nhất Tuyến Khiên", () => {
       index: buildBondIndex([{ characterIds: ["a", "b"] }], assignment),
       nameOf: (id: string) => id,
       placeOf: () => "Đội 1",
+      draggingId: null,
     };
 
     const { container } = render(

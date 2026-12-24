@@ -29,6 +29,7 @@ import { AbsentBanner } from "./absent-banner";
 import { AnnounceFormationDialog } from "./announce-formation-dialog";
 import { BondLoadError } from "./bond-load-error";
 import { BondMarksContext } from "./bond-marks-context";
+import { BondThreads } from "./bond-threads";
 import { BondToggle } from "./bond-toggle";
 import { CopyFormationDialog } from "./copy-formation-dialog";
 import { FocusModeOverlay } from "./focus-mode-overlay";
@@ -83,6 +84,7 @@ export function TeamBuilderScreen() {
     occupantsById: screen.pool.occupantsById,
     eligibleIds: screen.pool.eligibleIds,
     teamNames: screen.teamSettings.names,
+    draggingId: screen.dnd.activeCharacter?.id ?? null,
   });
   const focusButtonRef = useRef<HTMLButtonElement>(null);
   const controlsRef = useRef<HTMLElement>(null);
@@ -210,7 +212,18 @@ export function TeamBuilderScreen() {
         onRemove={screen.draft.removeMatch}
       />
       {editable ? (
-        <BondToggle isHidden={bonds.isHidden} onToggle={bonds.toggle} />
+        <BondToggle
+          label="Ẩn Nhất Tuyến Khiên"
+          isHidden={bonds.isHidden}
+          onToggle={bonds.toggle}
+        />
+      ) : null}
+      {editable && !bonds.isHidden ? (
+        <BondToggle
+          label="Ẩn dây nối"
+          isHidden={bonds.areLinesHidden}
+          onToggle={bonds.toggleLines}
+        />
       ) : null}
     </div>
   );
@@ -408,12 +421,17 @@ export function TeamBuilderScreen() {
           />
         ) : null}
 
+        <BondThreads isOverFocusMode={focusMode.active} />
+
         <DragOverlay>
           {screen.dnd.activeCharacter ? (
-            <MemberCard
-              character={screen.dnd.activeCharacter}
-              className="cursor-grabbing shadow-lg ring-2 ring-jade/70"
-            />
+            // Marked so the drag lines start from this copy and not from the card left behind.
+            <div data-bond-drag>
+              <MemberCard
+                character={screen.dnd.activeCharacter}
+                className="cursor-grabbing shadow-lg ring-2 ring-jade/70"
+              />
+            </div>
           ) : null}
         </DragOverlay>
       </DndContext>

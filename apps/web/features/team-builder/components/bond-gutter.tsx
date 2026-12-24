@@ -47,7 +47,7 @@ export function BondGutter({ slotId }: { slotId: string }) {
   if (!marks) return null;
 
   return marks.index
-    .lanesOf(slotId, hoveredId)
+    .lanesOf(slotId, marks.draggingId ?? hoveredId)
     .map(({ lane, hasUp, hasDown, hasKnot, emphasis }) => {
       const { offset, rail, knot } = LANES[lane];
       const style = {

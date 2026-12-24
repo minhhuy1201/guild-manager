@@ -21,6 +21,8 @@ interface BondLayerInput {
   eligibleIds: Set<string>;
   /** Team names, keyed by team number */
   teamNames: TeamNames;
+  /** Member being dragged right now */
+  draggingId: string | null;
 }
 
 /** The Bond layer of the team builder. */
@@ -29,6 +31,9 @@ export interface BondLayer {
   marks: BondMarks | null;
   isHidden: boolean;
   toggle: () => void;
+  /** Whether only the hover and drag lines are off */
+  areLinesHidden: boolean;
+  toggleLines: () => void;
   /** Why the Bonds are missing, null when they are not */
   errorMessage: string | null;
   retry: () => void;
@@ -46,10 +51,13 @@ export function useBondLayer({
   occupantsById,
   eligibleIds,
   teamNames,
+  draggingId,
 }: BondLayerInput): BondLayer {
   const query = useBondPairs(editable);
   const isHidden = useBondViewStore((state) => state.isHidden);
   const toggle = useBondViewStore((state) => state.toggleHidden);
+  const areLinesHidden = useBondViewStore((state) => state.areLinesHidden);
+  const toggleLines = useBondViewStore((state) => state.toggleLinesHidden);
   const isShown = editable && !isHidden;
 
   const marks = useMemo(() => {
@@ -65,6 +73,7 @@ export function useBondLayer({
 
     return {
       index,
+      draggingId,
       nameOf: (id: string) => occupantsById.get(id)!.name,
       placeOf: (id: string) => {
         const team = index.teamOf(id);
@@ -72,7 +81,7 @@ export function useBondLayer({
         return eligibleIds.has(id) ? "chưa xếp" : "không tham gia ngày này";
       },
     };
-  }, [isShown, query.data, occupantsById, assignment, eligibleIds, teamNames]);
+  }, [isShown, query.data, occupantsById, assignment, eligibleIds, teamNames, draggingId]);
 
   const hasFailed = editable && query.isError && !query.data;
 
@@ -80,6 +89,8 @@ export function useBondLayer({
     marks,
     isHidden,
     toggle,
+    areLinesHidden,
+    toggleLines,
     errorMessage: hasFailed
       ? query.error?.message || "Không tải được Nhất Tuyến Khiên."
       : null,

@@ -3,18 +3,21 @@ import { EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface BondToggleProps {
-  /** Whether the Bond marks are switched off */
+  /** What pressing it hides */
+  label: string;
+  /** Whether that part is switched off */
   isHidden: boolean;
   onToggle: () => void;
 }
 
 /**
- * The switch that takes every Bond mark off the line-up, beside the match tabs.
- * @param isHidden - Whether the marks are off
- * @param onToggle - Flip them
+ * A switch that takes Bond marks off the line-up, beside the match tabs.
+ * @param label - What pressing it hides
+ * @param isHidden - Whether that part is off
+ * @param onToggle - Flip it
  * @returns A pressable button
  */
-export function BondToggle({ isHidden, onToggle }: BondToggleProps) {
+export function BondToggle({ label, isHidden, onToggle }: BondToggleProps) {
   return (
     <Button
       type="button"
@@ -24,7 +27,7 @@ export function BondToggle({ isHidden, onToggle }: BondToggleProps) {
       onClick={onToggle}
     >
       <EyeOff />
-      Ẩn Nhất Tuyến Khiên
+      {label}
     </Button>
   );
 }

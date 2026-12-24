@@ -41,6 +41,7 @@ vi.mock("../announce-formation-dialog", () => ({
 }));
 
 const HIDE = "Ẩn Nhất Tuyến Khiên";
+const HIDE_LINES = "Ẩn dây nối";
 const LIT = "Nhất Tuyến Khiên đang có tác dụng";
 const QUIET = "Có Nhất Tuyến Khiên";
 const ABSENT = "Đã báo nghỉ trận này";
@@ -142,6 +143,25 @@ function fakeScreen({
  */
 function cardOf(name: string): HTMLElement {
   return screen.getByText(name).closest<HTMLElement>('[data-slot="tooltip-trigger"]')!;
+}
+
+/**
+ * Who the hover and drag lines lead to.
+ * @returns The occupant ids, one per line
+ */
+function lineTargets(): (string | null)[] {
+  return [...document.querySelectorAll("[data-bond-to]")].map((line) =>
+    line.getAttribute("data-bond-to")
+  );
+}
+
+/**
+ * Whether a member's card is lifted as a partner of the card in focus.
+ * @param name - Member name
+ * @returns True when lifted
+ */
+function isLifted(name: string): boolean {
+  return cardOf(name).hasAttribute("data-bond-partner");
 }
 
 /**
@@ -314,5 +334,98 @@ describe("Xếp đội hình - dấu hiệu Bond", () => {
 
     fireEvent.pointerLeave(cardOf("An"));
     expect(emphasis()).toEqual(["normal", "normal", "normal", "normal"]);
+  });
+
+  it("rê chuột làm nổi thẻ của mọi người có Bond, rời chuột thì hết", () => {
+    render(<TeamBuilderScreen />);
+
+    fireEvent.pointerEnter(cardOf("An"));
+
+    expect([isLifted("Bình"), isLifted("Cường"), isLifted("An")]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    // Bình stands in An's team, where the gutter thread already joins them.
+    expect(lineTargets()).toEqual(["c", "d"]);
+
+    fireEvent.pointerLeave(cardOf("An"));
+
+    expect(isLifted("Bình")).toBe(false);
+    expect(isLifted("Cường")).toBe(false);
+    expect(lineTargets()).toEqual([]);
+  });
+
+  it("đang kéo thì dây tới mọi người có Bond, kể cả người cùng đội", () => {
+    formationScreen.value = {
+      ...fakeScreen(),
+      dnd: { activeCharacter: PEOPLE[0] },
+    };
+
+    render(<TeamBuilderScreen />);
+
+    expect(lineTargets()).toEqual(["b", "c", "d"]);
+    expect(isLifted("Cường")).toBe(true);
+  });
+
+  it("thẻ biến mất khi đang rê thì không còn thẻ nào nổi", () => {
+    const { rerender } = render(<TeamBuilderScreen />);
+    fireEvent.pointerEnter(cardOf("Cường"));
+    expect(isLifted("An")).toBe(true);
+
+    // Cường leaves the pool without the pointer ever leaving the card.
+    const next = fakeScreen();
+    next.pool.pool = [];
+    formationScreen.value = next;
+    rerender(<TeamBuilderScreen />);
+
+    expect(isLifted("An")).toBe(false);
+    expect(lineTargets()).toEqual([]);
+  });
+
+  it("vòng vẽ chỉ chạy khi đang có dây", () => {
+    const request = vi.fn<(frame: FrameRequestCallback) => number>(() => 7);
+    // Other widgets ask for frames of their own; only the line loop is counted.
+    const drawCalls = () =>
+      request.mock.calls.filter(([frame]) => frame.name === "draw");
+    const cancel = vi.fn();
+    vi.stubGlobal("requestAnimationFrame", request);
+    vi.stubGlobal("cancelAnimationFrame", cancel);
+    render(<TeamBuilderScreen />);
+
+    expect(drawCalls()).toHaveLength(0);
+
+    fireEvent.pointerEnter(cardOf("An"));
+    expect(drawCalls()).not.toHaveLength(0);
+
+    fireEvent.pointerLeave(cardOf("An"));
+    expect(cancel).toHaveBeenCalledWith(7);
+  });
+
+  it("Ẩn dây nối chỉ tắt dây, còn lại giữ nguyên, kể cả trong Toàn màn hình", () => {
+    render(<TeamBuilderScreen />);
+
+    fireEvent.click(screen.getByRole("button", { name: HIDE_LINES }));
+    fireEvent.pointerEnter(cardOf("An"));
+
+    expect(lineTargets()).toEqual([]);
+    expect(isLifted("Cường")).toBe(true);
+    expect(within(cardOf("An")).getByRole("img", { name: LIT })).toBeTruthy();
+    expect(threads()).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: /Toàn màn hình/ }));
+
+    const toggle = within(screen.getByRole("dialog")).getByRole("button", {
+      name: HIDE_LINES,
+    });
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("nút Ẩn dây nối không hiện khi mọi dấu hiệu đã tắt", () => {
+    render(<TeamBuilderScreen />);
+
+    fireEvent.click(screen.getByRole("button", { name: HIDE }));
+
+    expect(screen.queryByRole("button", { name: HIDE_LINES })).toBeNull();
   });
 });

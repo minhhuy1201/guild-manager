@@ -1,5 +1,6 @@
 import { GUILD_CLASS_LABEL } from "@guild/shared/enums";
 import { TriangleAlert } from "lucide-react";
+import { useEffect } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -35,7 +36,8 @@ interface MemberCardProps {
  * carries it whole for a mouse.
  * Where the screen provides Bond marks, a bonded member wears a disc on the avatar, the card lights
  * up while a partner stands in the same team, and the tooltip says where each partner is. A warning
- * outranks the light, which would otherwise ring the warning border.
+ * outranks the light, which would otherwise ring the warning border. While a partner's card is
+ * hovered or dragged, this one is ringed.
  * @param character - Character to display
  * @param warning - Why this placement needs attention, if any
  * @param note - Short note shown under the name, if any
@@ -59,6 +61,21 @@ export function MemberCard({
   const isBondActive =
     (marks?.index.activePartnersOf(character.id).length ?? 0) > 0;
   const isLit = isBondActive && !warning;
+  // A selector with a boolean answer, so a hover redraws only the cards it lifts or drops.
+  const isPartnerOfFocus = useBondViewStore((state) => {
+    const focusId = marks?.draggingId ?? state.hoveredId;
+    return focusId !== null && partners.includes(focusId);
+  });
+
+  // A card can leave from under a resting pointer (drop, undo, match switch) without ever being
+  // left, which would keep its lines up.
+  useEffect(
+    () => () => {
+      const { hoveredId, setHoveredId } = useBondViewStore.getState();
+      if (hoveredId === character.id) setHoveredId(null);
+    },
+    [character.id]
+  );
 
   const avatar = (
     <Avatar size="sm" className="shrink-0">
@@ -75,13 +92,16 @@ export function MemberCard({
       <TooltipTrigger
         render={
           <div
+            data-bond-card={marks ? character.id : undefined}
             data-bond-active={isLit ? "" : undefined}
+            data-bond-partner={isPartnerOfFocus ? "" : undefined}
             onPointerEnter={
               marks ? () => setHoveredId(character.id) : undefined
             }
             onPointerLeave={marks ? () => setHoveredId(null) : undefined}
             className={cn(
               "flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left shadow-sm",
+              isPartnerOfFocus && "ring-2 ring-foreground/60",
               warning && "border-destructive",
               isLit &&
                 "shadow-[inset_3px_0_0_var(--jade),0_0_0_1px_color-mix(in_oklab,var(--jade)_55%,transparent),0_0_14px_-1px_color-mix(in_oklab,var(--jade)_60%,transparent)]",

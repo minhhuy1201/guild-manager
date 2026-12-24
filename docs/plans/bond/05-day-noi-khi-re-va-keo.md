@@ -14,14 +14,14 @@ chưa xếp, và thẻ của họ nổi lên. Khi kéo, dây đi theo thẻ. Nú
 
 **Model:** sonnet - đo vị trí phần tử và phối hợp với kéo thả.
 
-**Status:** todo
+**Status:** done
 
-- [ ] Rê chuột làm nổi thẻ của mọi người có Bond với thẻ đó; rời chuột thì hết. Có test.
-- [ ] Không vẽ dây tới thẻ bị cuộn khuất, bị bộ lọc ẩn, hoặc nằm trong hàng đội đang gập.
-- [ ] Dây không nhận chuột: kéo thả và bấm vào mọi thứ bên dưới vẫn như cũ. Dây nằm dưới hộp thoại và popover.
-- [ ] Vòng lặp vẽ chỉ chạy khi đang có dây trên màn hình, và dừng hẳn khi hết.
-- [ ] "Ẩn dây nối" chỉ tắt dây khi rê và kéo; icon, thẻ sáng, dây trong đội, tooltip vẫn còn. Nút không hiện khi "Ẩn
+- [x] Rê chuột làm nổi thẻ của mọi người có Bond với thẻ đó; rời chuột thì hết. Có test.
+- [x] Không vẽ dây tới thẻ bị cuộn khuất, bị bộ lọc ẩn, hoặc nằm trong hàng đội đang gập.
+- [x] Dây không nhận chuột: kéo thả và bấm vào mọi thứ bên dưới vẫn như cũ. Dây nằm dưới hộp thoại và popover.
+- [x] Vòng lặp vẽ chỉ chạy khi đang có dây trên màn hình, và dừng hẳn khi hết.
+- [x] "Ẩn dây nối" chỉ tắt dây khi rê và kéo; icon, thẻ sáng, dây trong đội, tooltip vẫn còn. Nút không hiện khi "Ẩn
       Nhất Tuyến Khiên" đang bật. Có test.
-- [ ] Tôn trọng `prefers-reduced-motion`.
-- [ ] Kiểm tay trên trình duyệt và ghi lại kết quả: lưới thường, Toàn màn hình, đang cuộn, đang kéo, nền sáng, nền tối.
-- [ ] Không còn thư mục bản thử, tham số `ntk`, hay dòng nào nhắc tới bản thử trong code.
+- [x] Tôn trọng `prefers-reduced-motion`.
+- [x] Kiểm tay trên trình duyệt và ghi lại kết quả: lưới thường, Toàn màn hình, đang cuộn, đang kéo, nền sáng, nền tối.
+- [x] Không còn thư mục bản thử, tham số `ntk`, hay dòng nào nhắc tới bản thử trong code. (Thư mục chưa từng được commit; bản local chờ chủ app xoá.)

@@ -7,6 +7,8 @@ import type { BondIndex } from "../lib/bond-index";
 /** What a card and a slot need to draw their Bond marks. */
 export interface BondMarks {
   index: BondIndex;
+  /** Member whose card is on the mouse, null between drags; outranks the hovered card */
+  draggingId: string | null;
   /** A bonded member's name */
   nameOf: (id: string) => string;
   /** Where they are in the open match: the team, "chưa xếp" or "không tham gia ngày này" */
