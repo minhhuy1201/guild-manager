@@ -114,6 +114,7 @@ process: Discord `POST`s each interaction — a slash command or a button press 
 | `/thong-bao` | Post the week's schedule (admin) |
 | `/nhac-diem-danh` | Run the attendance reminder by hand (admin) |
 | `/chao-mung @someone` | Welcome a new member, linking the channels they need and their sect channel (admin) |
+| `/voice-snapshot` | List the names of the caller's guild members in the voice channel it is typed in, one per line, to paste into a wheel spinner |
 
 Both attendance commands reply with a private message whose buttons record attendance through the
 same service the website writes through. An absence reason can still only be typed on the website.
