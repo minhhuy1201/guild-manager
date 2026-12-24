@@ -8,10 +8,10 @@ Spec: [`docs/specs/federation.md`](../../specs/federation.md) · Decisions: [`do
 
 **Model:** sonnet - đổi luật kiểm tra ở API và danh sách ở web
 
-**Status:** todo
+**Status:** done
 
-- [ ] Đợt đua có người đã chuyển bang: lưu danh sách giữ nguyên hoặc thêm người khác đều được
-- [ ] Hộp thoại hiện người đã chuyển bang trong danh sách đã chọn và bỏ tick được
-- [ ] Thêm mới một người của bang khác: vẫn từ chối "Có thành viên không tồn tại."
-- [ ] Tạo đợt đua mới: luật không đổi
-- [ ] Test API cho các trường hợp trên; test web cho hộp thoại
+- [x] Đợt đua có người đã chuyển bang: lưu danh sách giữ nguyên hoặc thêm người khác đều được
+- [x] Hộp thoại hiện người đã chuyển bang trong danh sách đã chọn và bỏ tick được
+- [x] Thêm mới một người của bang khác: vẫn từ chối "Có thành viên không tồn tại."
+- [x] Tạo đợt đua mới: luật không đổi
+- [x] Test API cho các trường hợp trên; test web cho hộp thoại
