@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import {
   ClassChangeConfidence,
   GuildClass,
@@ -134,9 +134,11 @@ describe('InteractionRouter', () => {
     });
   });
 
-  it('lệnh chưa có trong registry thì báo lỗi chung và ghi log', async () => {
+  it('lệnh không còn tồn tại thì bảo tải lại Discord và ghi log', async () => {
     // Errors used to escape as a 500. Discord now has to receive a 200 with a sentence, or all it
     // shows is "the application did not respond" - the detail still sits in the router's log.
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
     const reply = await makeRouter().route({
       type: 2,
       channel_id: '424242',
@@ -148,10 +150,13 @@ describe('InteractionRouter', () => {
     expect(reply).toEqual({
       type: INTERACTION_RESPONSE_TYPE.channelMessageWithSource,
       data: {
-        content: 'Có lỗi xảy ra. Thử lại sau hoặc điểm danh trên web.',
+        content:
+          'Lệnh /khong-ton-tai không còn dùng được. Tải lại Discord (Ctrl+R) để cập nhật danh sách lệnh.',
         flags: MESSAGE_FLAG.ephemeral,
       },
     });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('khong-ton-tai'));
+    warn.mockRestore();
   });
 
   // This button appears on both /thong-bao and the attendance nudge - each one a message for the

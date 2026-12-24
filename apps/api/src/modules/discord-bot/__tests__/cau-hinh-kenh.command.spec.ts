@@ -101,13 +101,13 @@ describe('/cau-hinh-kenh', () => {
     ]);
   });
 
-  it('thiếu muc-dich: ném lỗi nhắc discord:register, không lưu gì', async () => {
+  it('thiếu muc-dich: từ chối riêng nêu mục muc-dich, không lưu gì', async () => {
     const postMessage = jest.fn();
     const { deps, set } = makeDeps(actor(GuildRole.ADMIN), postMessage);
 
-    await expect(
-      cauHinhKenhCommand.execute(BARE_INTERACTION, deps),
-    ).rejects.toThrow('discord:register');
+    const reply = await cauHinhKenhCommand.execute(BARE_INTERACTION, deps);
+
+    expect(reply.data.content).toContain('Thiếu hoặc sai mục "muc-dich"');
     expect(set).not.toHaveBeenCalled();
     expect(postMessage).not.toHaveBeenCalled();
   });
@@ -221,13 +221,13 @@ describe('/cau-hinh-kenh', () => {
     },
   );
 
-  it('giá trị lạ: ném lỗi nhắc discord:register', async () => {
+  it('giá trị lạ: từ chối riêng nêu mục muc-dich', async () => {
     const postMessage = jest.fn();
     const { deps, set } = makeDeps(actor(GuildRole.ADMIN), postMessage);
 
-    await expect(
-      cauHinhKenhCommand.execute(withPurpose('NOPE'), deps),
-    ).rejects.toThrow('discord:register');
+    const reply = await cauHinhKenhCommand.execute(withPurpose('NOPE'), deps);
+
+    expect(reply.data.content).toContain('Thiếu hoặc sai mục "muc-dich"');
     expect(set).not.toHaveBeenCalled();
     expect(postMessage).not.toHaveBeenCalled();
   });

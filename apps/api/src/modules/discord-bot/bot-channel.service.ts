@@ -54,6 +54,14 @@ export class BotChannelService {
   }
 
   /**
+   * The role that marks each Guild's members, for telling which Guild a newcomer's roles put them in.
+   * @returns Every Guild; `discordRoleId` is null while a Guild is not linked to Discord
+   */
+  roleMarks(): Promise<{ id: GuildId; discordRoleId: string | null }[]> {
+    return this.guilds.roleMarks();
+  }
+
+  /**
    * Point a purpose of a Guild at a channel, replacing whatever was there.
    * @param guildId - The Guild
    * @param purpose - What the channel is for

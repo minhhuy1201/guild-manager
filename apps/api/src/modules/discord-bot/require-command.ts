@@ -4,7 +4,6 @@ import { canRunCommand } from '@guild/shared/lib';
 import { NOT_LINKED } from './attendance-board';
 import { botEntry } from './bot-audit';
 import type { CommandDeps, CommandReply } from './commands/command.types';
-import { requestedGuild } from './guild-option';
 import { callerDiscordId } from './interaction.schema';
 import type { ApplicationCommandInteraction } from './interaction.schema';
 import { ephemeralText } from './reply';
@@ -44,10 +43,7 @@ export async function requireCommand(
   command: GrantableCommand,
 ): Promise<AdminCheck> {
   const discordId = callerDiscordId(interaction);
-  const resolved = await deps.actors.resolve(
-    discordId,
-    requestedGuild(interaction),
-  );
+  const resolved = await deps.actors.resolve(discordId);
 
   if (!resolved) return { ok: false, reply: ephemeralText(NOT_LINKED) };
 

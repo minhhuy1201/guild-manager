@@ -39,9 +39,14 @@ export function guildDiscordConfig(
 export function channelsOver(config: GuildDiscordConfig) {
   const discordConfig = jest.fn().mockResolvedValue(config);
   const setChannel = jest.fn().mockResolvedValue(undefined);
+  const roleMarks = jest.fn().mockResolvedValue([
+    { id: 'giang-ho', discordRoleId: 'role-giang-ho' },
+    { id: 'lon-ton', discordRoleId: 'role-lon-ton' },
+  ]);
   const channels = new BotChannelService({
     discordConfig,
     setChannel,
+    roleMarks,
   } as unknown as GuildsService);
 
   return { channels, discordConfig, setChannel };

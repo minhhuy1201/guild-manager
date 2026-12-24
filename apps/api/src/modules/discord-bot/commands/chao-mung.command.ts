@@ -5,21 +5,23 @@ import {
 } from '@guild/shared/enums';
 import type { GuildDiscordConfig, GuildId } from '@guild/shared/schemas';
 
+import { guildsMarkedBy } from '../../auth/auth.public';
 import type { ResolvedActor } from '../actor-resolver';
+import { botTargetReply } from '../bot-target-reply';
 import { requireChannel } from '../discord-config';
 import { COMMAND_OPTION_TYPE } from '../discord.constants';
-import { guildOptionDefinition, requestedGuild } from '../guild-option';
-import {
-  type ApplicationCommandInteraction,
-  commandOptionValue,
-} from '../interaction.schema';
-import { publicMessage } from '../reply';
+import { commandOptionValue, resolvedMember } from '../interaction.schema';
+import { invalidOptionReply } from '../invalid-option-reply';
+import { ephemeralText, publicMessage } from '../reply';
 import { requireCommand } from '../require-command';
 import type { CommandDeps, CommandReply, SlashCommand } from './command.types';
 
 /** Option names, used both when registering and when reading the invocation. */
 const MEMBER_OPTION = 'nguoi';
 const SECT_OPTION = 'luu-phai';
+
+const NOT_IN_SERVER =
+  'Người này không còn trong server. Chọn một người đang ở trong server.';
 
 /**
  * The welcome itself.
@@ -55,29 +57,32 @@ function buildWelcome(
 }
 
 /**
- * The Guild whose channels the welcome links: an Admin's `bang` choice, else the Guild of the person
- * welcomed, else the caller's own. Anyone but an Admin always welcomes into their own.
+ * The Guild whose channels the welcome links. For an Admin: the Guild in the profile of the person
+ * welcomed, else the one Guild role they hold, else the Admin's own. Anyone else always welcomes
+ * into their own.
  *
- * @param interaction - The command invocation, holding the raw `bang` option
  * @param deps - The services the command may use
- * @param caller - The resolved caller, whose `guildId` already carries an Admin's `bang` choice
+ * @param caller - The resolved caller
  * @param newMemberId - Discord ID of the member being welcomed
+ * @param roleIds - Server roles that member holds
  * @returns The Guild to read the channels of
  */
 async function welcomingGuild(
-  interaction: ApplicationCommandInteraction,
   deps: CommandDeps,
   caller: ResolvedActor,
   newMemberId: string,
+  roleIds: readonly string[],
 ): Promise<GuildId> {
-  const isAdmin = caller.actor.role === GuildRole.ADMIN;
+  if (caller.actor.role !== GuildRole.ADMIN) return caller.guildId;
 
-  if (!isAdmin || requestedGuild(interaction)) return caller.guildId;
-
-  const member = await deps.characters.findByDiscordId(newMemberId);
+  const profile = await deps.characters.findByDiscordId(newMemberId);
+  if (profile) return profile.guildId;
 
   // Most newcomers have no Character yet.
-  return member?.guildId ?? caller.guildId;
+  const held = guildsMarkedBy(roleIds, await deps.channels.roleMarks());
+  const [only] = held;
+
+  return held.length === 1 && only ? only.id : caller.guildId;
 }
 
 /**
@@ -106,11 +111,6 @@ export const chaoMungCommand: SlashCommand = {
         type: COMMAND_OPTION_TYPE.channel,
         required: true,
       },
-      {
-        ...guildOptionDefinition,
-        description:
-          'Chỉ Admin: bang cần thao tác (mặc định là bang của người được chào)',
-      },
     ],
   },
 
@@ -126,22 +126,26 @@ export const chaoMungCommand: SlashCommand = {
     const newMemberId = commandOptionValue(interaction, MEMBER_OPTION);
     const sectChannelId = commandOptionValue(interaction, SECT_OPTION);
 
-    // Discord enforces `required: true`, so an empty value means the registered definition and this
-    // build disagree — name the option, the fix is `pnpm --filter api discord:register`. Two guard
-    // clauses rather than a loop: a loop narrows neither value, and each one would need a `!`.
+    // Two guard clauses rather than a loop: a loop narrows neither value.
     if (!newMemberId) {
-      throw new Error(`Thiếu option ${MEMBER_OPTION} của /chao-mung.`);
+      return invalidOptionReply(interaction, MEMBER_OPTION);
     }
 
     if (!sectChannelId) {
-      throw new Error(`Thiếu option ${SECT_OPTION} của /chao-mung.`);
+      return invalidOptionReply(interaction, SECT_OPTION);
     }
 
+    const botReply = botTargetReply(interaction, newMemberId);
+    if (botReply) return botReply;
+
+    const member = resolvedMember(interaction, newMemberId);
+    if (!member) return ephemeralText(NOT_IN_SERVER);
+
     const guildId = await welcomingGuild(
-      interaction,
       deps,
       check.caller,
       newMemberId,
+      member.roles,
     );
     const discord = await deps.channels.config(guildId);
 

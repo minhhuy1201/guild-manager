@@ -178,8 +178,6 @@ export class InteractionRouter {
    * Route one interaction to whatever answers it.
    * @param interaction - The validated interaction
    * @returns The reply
-   * @throws Error when the command name is not in the registry — Discord was told about a command
-   *   this build does not have, which is a deploy/registration mismatch, not a user error
    */
   private async dispatch(interaction: Interaction): Promise<InteractionReply> {
     switch (interaction.type) {
@@ -189,9 +187,14 @@ export class InteractionRouter {
       case INTERACTION_TYPE.applicationCommand: {
         const command = commandsByName.get(interaction.data.name);
 
+        // Discord still lists a command this build dropped until it is registered again.
         if (!command) {
-          throw new Error(
+          this.logger.warn(
             `Lệnh Discord chưa có trong registry: ${interaction.data.name}`,
+          );
+
+          return ephemeralText(
+            `Lệnh /${interaction.data.name} không còn dùng được. Tải lại Discord (Ctrl+R) để cập nhật danh sách lệnh.`,
           );
         }
 

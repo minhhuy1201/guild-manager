@@ -811,17 +811,16 @@ The bot acts per Guild ([spec](specs/federation.md)): a command runs in the Guil
 it, and the cron walks every Guild.
 
 - **After the deploy**, run `pnpm --filter api discord:register` (with
-  `DISCORD_ENV_FILE=.env.production`, as above). It adds the optional `bang` option (Mèo Mập Giang Hồ
-  or Mèo Mập Lon Ton) to `/thong-bao`, `/nhac-diem-danh`, `/cau-hinh-kenh`,
-  `/diem-danh-ho` and `/chao-mung`. Until then Discord shows the old shapes and an Admin cannot pick a Guild. The choices are a fixed list in `discord-bot/guild-option.ts`: a third Guild needs a
-  line there and another `discord:register`.
-- `bang` only takes effect for an Admin; for everyone else the bot ignores it and uses their own Guild.
+  `DISCORD_ENV_FILE=.env.production`, as above). No command takes a Guild option: it runs in the
+  Guild of whoever typed it, except that an Admin's `/diem-danh-ho` and `/chao-mung` follow the
+  person named ([spec](specs/discord-command-options.md)). Until the register, Discord still shows
+  the old options and the bot ignores the extra one.
 - The reminder cron posts each Guild's reminder about that Guild's battle days in that Guild's own
   "Bang chiến" channel, and reports a failed run or a missing channel to that Guild's own
   `ADMIN_ALERT` channel. **Before merging**, pick each Guild's "Bang chiến" channel, give the bot View
-  Channel, Send Messages and Embed Links there, and type
-  `/cau-hinh-kenh muc-dich:Cảnh báo admin bang:<Guild>` in each Guild's admin channel; a Guild without
-  an admin channel only logs a warning.
+  Channel, Send Messages and Embed Links there, and pick each
+  Guild's "Cảnh báo admin" channel (`/thiet-lap`, tab "Bang hội"); a Guild without an admin channel
+  only logs a warning.
 - The cron response body is now one outcome per Guild id, not a single outcome.
 
 ### Health check

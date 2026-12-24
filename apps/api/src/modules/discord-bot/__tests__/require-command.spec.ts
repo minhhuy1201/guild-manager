@@ -71,43 +71,6 @@ describe('requireCommand', () => {
     expect(check).toEqual({ ok: true, caller: resolved });
   });
 
-  it('chuyển option bang cho resolver, kể cả khi nó nằm trong subcommand', async () => {
-    const deps = makeDeps(caller(GuildRole.ADMIN));
-    const withSubcommand = {
-      ...INTERACTION,
-      data: {
-        name: 'khao-sat-luu-phai',
-        options: [
-          {
-            type: 1 as const,
-            name: 'nhac',
-            options: [{ name: 'bang', value: 'lon-ton' }],
-          },
-        ],
-      },
-    };
-
-    await requireCommand(INTERACTION, deps, COMMAND);
-    await requireCommand(
-      {
-        ...INTERACTION,
-        data: {
-          name: 'thong-bao',
-          options: [{ name: 'bang', value: 'giang-ho' }],
-        },
-      },
-      deps,
-      COMMAND,
-    );
-    await requireCommand(withSubcommand, deps, COMMAND);
-
-    expect(
-      (deps.actors.resolve as jest.Mock).mock.calls.map(
-        (call: unknown[]) => call[1],
-      ),
-    ).toEqual([null, 'giang-ho', 'lon-ton']);
-  });
-
   it('từ chối bằng NOT_LINKED khi Discord ID chưa gắn nhân vật', async () => {
     const check = await requireCommand(INTERACTION, makeDeps(null), COMMAND);
 
@@ -185,7 +148,7 @@ describe('requireCommand', () => {
         { ...caller(GuildRole.ADMIN), guildId: 'lon-ton' },
         record,
       );
-      const options = [{ name: 'bang', value: 'lon-ton' }];
+      const options = [{ name: 'pham-vi', value: 'week' }];
 
       await requireCommand(
         { ...INTERACTION, data: { name: 'thong-bao', options } },

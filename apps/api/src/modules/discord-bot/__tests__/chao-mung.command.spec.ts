@@ -1,4 +1,5 @@
 import { NOT_GRANTED } from '../require-command';
+import { Logger } from '@nestjs/common';
 import { GuildRole } from '@guild/shared/enums';
 import type { GuildDiscordConfig } from '@guild/shared/schemas';
 
@@ -40,12 +41,29 @@ const INTERACTION = {
   member: { user: { id: '111' } },
 };
 
-/** A second Guild's channels, to tell which Guild's configuration the welcome used. */
-const GIANG_HO_CONFIG = guildDiscordConfig({
-  BANG_CHIEN: '900000000000000001',
-  NGHICH_THUY_HAN: '900000000000000002',
-  KHAM_ACC: '900000000000000003',
-});
+/**
+ * The invocation with what Discord resolved about the welcomed person.
+ * @param options.roles - Roles they hold in the server
+ * @param options.bot - Whether the account is a bot
+ * @param options.isInServer - False when Discord sends no member for them
+ * @returns The interaction
+ */
+function withMember({
+  roles = [] as string[],
+  bot = false,
+  isInServer = true,
+}) {
+  return {
+    ...INTERACTION,
+    data: {
+      ...INTERACTION.data,
+      resolved: {
+        users: { [NEW_MEMBER_ID]: { bot } },
+        ...(isInServer ? { members: { [NEW_MEMBER_ID]: { roles } } } : {}),
+      },
+    },
+  };
+}
 
 /**
  * Build deps around one resolved actor.
@@ -94,7 +112,7 @@ function actor(role: GuildRole): unknown {
 describe('/chao-mung', () => {
   it('admin đăng được lời chào công khai đủ bốn channel', async () => {
     const reply = await chaoMungCommand.execute(
-      INTERACTION,
+      withMember({}),
       makeDeps(actor(GuildRole.ADMIN)),
     );
 
@@ -109,102 +127,82 @@ describe('/chao-mung', () => {
     );
   });
 
-  it('người được chào chưa có hồ sơ thì dùng kênh của bang người gõ lệnh', async () => {
-    const deps = makeDeps(actor(GuildRole.ADMIN));
+  it.each([
+    [
+      'có hồ sơ thì theo hồ sơ',
+      { guildId: 'giang-ho' },
+      ['role-lon-ton'],
+      'giang-ho',
+    ],
+    [
+      'chưa có hồ sơ, đúng một role bang thì theo role',
+      null,
+      ['role-giang-ho', 'role-khac'],
+      'giang-ho',
+    ],
+    [
+      'chưa có hồ sơ, không có role bang thì theo bang của Admin',
+      null,
+      ['role-khac'],
+      'lon-ton',
+    ],
+    [
+      'chưa có hồ sơ, có hai role bang thì theo bang của Admin',
+      null,
+      ['role-giang-ho', 'role-lon-ton'],
+      'lon-ton',
+    ],
+  ])('Admin: %s', async (_name, profile, roles, expected) => {
+    const deps = makeDeps(actor(GuildRole.ADMIN), WELCOME_CONFIG, profile);
 
-    await chaoMungCommand.execute(INTERACTION, deps);
+    await chaoMungCommand.execute(withMember({ roles }), deps);
 
-    expect(deps.guildConfig).toHaveBeenCalledWith('lon-ton');
+    expect(deps.guildConfig).toHaveBeenCalledWith(expected);
   });
 
-  it('admin bỏ trống bang thì dùng kênh của bang trong hồ sơ người được chào', async () => {
-    const deps = makeDeps(actor(GuildRole.ADMIN), GIANG_HO_CONFIG, {
-      guildId: 'giang-ho',
-    });
-
-    const reply = await chaoMungCommand.execute(INTERACTION, deps);
-
-    expect(deps.guildConfig).toHaveBeenCalledWith('giang-ho');
-    expect(reply.data.content).toContain('<#900000000000000001>');
-  });
-
-  it('người không phải admin luôn dùng bang của mình, dù hồ sơ người được chào ở bang khác', async () => {
+  it('người không phải admin luôn dùng bang của mình, dù hồ sơ và role người mới ở bang khác', async () => {
     const deps = makeDeps(actor(GuildRole.GUILD_LEADER), WELCOME_CONFIG, {
       guildId: 'giang-ho',
     });
 
-    await chaoMungCommand.execute(INTERACTION, deps);
-
-    expect(deps.guildConfig).toHaveBeenCalledWith('lon-ton');
-    expect(deps.guildConfig).not.toHaveBeenCalledWith('giang-ho');
-  });
-
-  it('admin chọn bang khác thì hỏi ActorResolver bang đó và dùng kênh của bang đó, kể cả khi hồ sơ người được chào ở bang còn lại', async () => {
-    const deps = makeDeps(
-      { ...(actor(GuildRole.ADMIN) as object), guildId: 'giang-ho' },
-      GIANG_HO_CONFIG,
-      { guildId: 'lon-ton' },
-    );
-
-    const reply = await chaoMungCommand.execute(
-      {
-        ...INTERACTION,
-        data: {
-          ...INTERACTION.data,
-          options: [
-            ...INTERACTION.data.options,
-            { name: 'bang', value: 'giang-ho' },
-          ],
-        },
-      },
-      deps,
-    );
-
-    expect(deps.resolveActor).toHaveBeenCalledWith('111', 'giang-ho');
-    expect(deps.guildConfig).toHaveBeenCalledWith('giang-ho');
-    expect(reply.data.content).toContain('<#900000000000000001>');
-    expect(reply.data.content).toContain('<#900000000000000003>');
-    expect(reply.data.content).not.toContain(KHAM_ACC_ID);
-  });
-
-  it('không chọn bang thì hỏi ActorResolver với bang rỗng, rồi dùng bang của người gõ', async () => {
-    const deps = makeDeps(actor(GuildRole.ADMIN));
-
-    await chaoMungCommand.execute(INTERACTION, deps);
-
-    expect(deps.resolveActor).toHaveBeenCalledWith('111', null);
-  });
-
-  it('người không phải admin chọn bang khác vẫn dùng bang của mình (ActorResolver bỏ qua option)', async () => {
-    // ActorResolver ignores the request for a non-Admin and returns their own Guild; the command
-    // must follow what it returns, never the raw option.
-    const deps = makeDeps({
-      ...(actor(GuildRole.ADMIN) as object),
-      guildId: 'lon-ton',
-    });
-
     await chaoMungCommand.execute(
-      {
-        ...INTERACTION,
-        data: {
-          ...INTERACTION.data,
-          options: [
-            ...INTERACTION.data.options,
-            { name: 'bang', value: 'giang-ho' },
-          ],
-        },
-      },
+      withMember({ roles: ['role-giang-ho'] }),
       deps,
     );
 
     expect(deps.guildConfig).toHaveBeenCalledWith('lon-ton');
     expect(deps.guildConfig).not.toHaveBeenCalledWith('giang-ho');
+  });
+
+  it('người được chào là bot: từ chối riêng, không đăng gì', async () => {
+    const reply = await chaoMungCommand.execute(
+      withMember({ bot: true }),
+      makeDeps(actor(GuildRole.ADMIN)),
+    );
+
+    expect(reply.data).toEqual({
+      content: `<@${NEW_MEMBER_ID}> là bot. Chọn một thành viên.`,
+      flags: MESSAGE_FLAG.ephemeral,
+    });
+  });
+
+  it('người được chào không còn trong server: từ chối riêng, không đăng gì', async () => {
+    const reply = await chaoMungCommand.execute(
+      withMember({ isInServer: false }),
+      makeDeps(actor(GuildRole.ADMIN)),
+    );
+
+    expect(reply.data).toEqual({
+      content:
+        'Người này không còn trong server. Chọn một người đang ở trong server.',
+      flags: MESSAGE_FLAG.ephemeral,
+    });
   });
 
   it('bang chưa chọn một kênh thì từ chối nêu tên bang và tên kênh', async () => {
     await expect(
       chaoMungCommand.execute(
-        INTERACTION,
+        withMember({}),
         makeDeps(
           actor(GuildRole.ADMIN),
           guildDiscordConfig({
@@ -220,7 +218,7 @@ describe('/chao-mung', () => {
     // The welcome is a public message; declaring an empty allow list makes an @everyone slipping
     // through impossible.
     const reply = await chaoMungCommand.execute(
-      INTERACTION,
+      withMember({}),
       makeDeps(actor(GuildRole.ADMIN)),
     );
 
@@ -229,7 +227,7 @@ describe('/chao-mung', () => {
 
   it('bang chúng bị từ chối riêng tư, không đăng gì vào kênh', async () => {
     const reply = await chaoMungCommand.execute(
-      INTERACTION,
+      withMember({}),
       makeDeps(actor(GuildRole.MEMBER)),
     );
 
@@ -238,17 +236,16 @@ describe('/chao-mung', () => {
   });
 
   it('người gọi chưa được gán nhân vật thì nhận NOT_LINKED', async () => {
-    const reply = await chaoMungCommand.execute(INTERACTION, makeDeps(null));
+    const reply = await chaoMungCommand.execute(withMember({}), makeDeps(null));
 
     expect(reply.data.flags).toBe(MESSAGE_FLAG.ephemeral);
     expect(reply.data.content).toContain('chưa được gán nhân vật');
   });
 
-  it('thiếu option thì báo lỗi nêu đúng tên option', async () => {
-    // Discord enforces required:true, so an empty value means the registered definition and this
-    // build have drifted apart - the message has to name the option so someone knows to run
-    // discord:register again.
-    for (const missing of ['nguoi', 'luu-phai']) {
+  it.each(['nguoi', 'luu-phai'])(
+    'thiếu %s: từ chối riêng nêu đúng mục, ghi log',
+    async (missing) => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
       const interaction = {
         ...INTERACTION,
         data: {
@@ -259,13 +256,21 @@ describe('/chao-mung', () => {
         },
       };
 
-      await expect(
-        chaoMungCommand.execute(interaction, makeDeps(actor(GuildRole.ADMIN))),
-      ).rejects.toThrow(missing);
-    }
-  });
+      const reply = await chaoMungCommand.execute(
+        interaction,
+        makeDeps(actor(GuildRole.ADMIN)),
+      );
 
-  it('khai báo hai option bắt buộc rồi option bang tuỳ chọn, đúng kiểu Discord', () => {
+      expect(reply.data).toEqual({
+        content: `Thiếu hoặc sai mục "${missing}" của /chao-mung. Tải lại Discord (Ctrl+R) rồi gõ lại lệnh; vẫn lỗi thì báo Admin.`,
+        flags: MESSAGE_FLAG.ephemeral,
+      });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(missing));
+      warn.mockRestore();
+    },
+  );
+
+  it('khai báo hai option bắt buộc, đúng kiểu Discord', () => {
     const options = chaoMungCommand.definition.options ?? [];
 
     expect(
@@ -280,11 +285,6 @@ describe('/chao-mung', () => {
         name: 'luu-phai',
         type: COMMAND_OPTION_TYPE.channel,
         required: true,
-      },
-      {
-        name: 'bang',
-        type: COMMAND_OPTION_TYPE.string,
-        required: false,
       },
     ]);
 

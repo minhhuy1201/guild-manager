@@ -8,7 +8,6 @@ import {
 } from '../class-survey-message';
 import { requireRole } from '../discord-config';
 import { COMMAND_OPTION_TYPE } from '../discord.constants';
-import { guildOptionDefinition } from '../guild-option';
 import { invokedSubcommand } from '../interaction.schema';
 import { parseLeaveDateInput } from '../leave-date-input';
 import { ephemeralText, publicMessage } from '../reply';
@@ -111,7 +110,6 @@ export const khaoSatLuuPhaiCommand: SlashCommand = {
             type: COMMAND_OPTION_TYPE.string,
             required: true,
           },
-          guildOptionDefinition,
         ],
       },
       {
@@ -119,7 +117,6 @@ export const khaoSatLuuPhaiCommand: SlashCommand = {
         description: 'Ping những người chưa điền đợt khảo sát đang mở',
         type: COMMAND_OPTION_TYPE.subCommand,
         required: false,
-        options: [guildOptionDefinition],
       },
     ],
   },

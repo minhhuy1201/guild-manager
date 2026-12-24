@@ -7,12 +7,12 @@ import {
 import { Logger } from '@nestjs/common';
 
 import { COMMAND_OPTION_TYPE } from '../discord.constants';
-import { guildOptionDefinition } from '../guild-option';
 import { isDiscordForbidden } from '../discord-rest';
 import {
   type ApplicationCommandInteraction,
   commandOptionValue,
 } from '../interaction.schema';
+import { invalidOptionReply } from '../invalid-option-reply';
 import { ephemeralText } from '../reply';
 import { requireCommand } from '../require-command';
 import type { CommandReply, SlashCommand } from './command.types';
@@ -85,23 +85,15 @@ const logger = new Logger('cau-hinh-kenh');
 /**
  * Purpose the admin picked.
  * @param interaction - The command invocation
- * @returns The purpose to configure
- * @throws Error when the value is missing or none of the choices - the registered definition and
- *   this build disagree, and the fix is `pnpm --filter api discord:register`
+ * @returns The purpose to configure, or null when the value is missing or none of the choices
  */
 function purposeOf(
   interaction: ApplicationCommandInteraction,
-): BotChannelPurpose {
+): BotChannelPurpose | null {
   const value = commandOptionValue(interaction, PURPOSE_OPTION);
   const choice = PURPOSE_CHOICES.find((candidate) => candidate.value === value);
 
-  if (!choice) {
-    throw new Error(
-      `Option ${PURPOSE_OPTION} của /cau-hinh-kenh không hợp lệ: ${value} - chạy pnpm --filter api discord:register`,
-    );
-  }
-
-  return choice.value;
+  return choice?.value ?? null;
 }
 
 /**
@@ -129,7 +121,6 @@ export const cauHinhKenhCommand: SlashCommand = {
         required: true,
         choices: PURPOSE_CHOICES,
       },
-      guildOptionDefinition,
     ],
   },
 
@@ -143,6 +134,8 @@ export const cauHinhKenhCommand: SlashCommand = {
     if (!check.ok) return check.reply;
 
     const purpose = purposeOf(interaction);
+    if (!purpose) return invalidOptionReply(interaction, PURPOSE_OPTION);
+
     const { guildId } = check.caller;
     const { guildName } = await deps.channels.find(guildId, purpose);
     const copy = purposeCopy(purpose, guildName);
