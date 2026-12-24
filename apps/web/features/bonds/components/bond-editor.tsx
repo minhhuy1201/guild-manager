@@ -118,12 +118,15 @@ export function BondEditor({ characters, ownCharacterId }: BondEditorProps) {
         state={combineQueries([ownBonds], LOAD_ERROR)}
         skeleton={<Skeleton className="h-40 rounded-inner" />}
       >
-        <MemberPicker
-          id="bond-member"
-          characters={candidates}
-          value=""
-          onChange={handleAdd}
-        />
+        {/* One write at a time: the first to settle would otherwise let the dialog close. */}
+        <fieldset disabled={isSaving} className="min-w-0">
+          <MemberPicker
+            id="bond-member"
+            characters={candidates}
+            value=""
+            onChange={handleAdd}
+          />
+        </fieldset>
         {/* Keeps its height, so a message never pushes the list. */}
         <div className="flex min-h-5 items-center text-sm">
           {isSaving && <Spinner label="Đang lưu..." />}

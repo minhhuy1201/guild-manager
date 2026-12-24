@@ -148,6 +148,9 @@ describe("BondButton", () => {
 
     expect(await screen.findByText("Đang lưu...")).toBeTruthy();
     expect((remove as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Thành viên" }).matches(":disabled")
+    ).toBe(true);
   });
 
   it("đang lưu thì không đóng được hộp thoại", async () => {
