@@ -32,7 +32,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/features/attendance", () => ({ AttendanceScreen: () => null }));
-vi.mock("@/features/guilds", () => ({ LinkedGuild: () => null }));
+vi.mock("@/features/guilds", async () => ({
+  ...(await import("@/features/guilds/lib/linked-guild-target")),
+  LinkedGuild: () => null,
+}));
 vi.mock("@/components/shared/error-notice", () => ({ ErrorNotice: () => null }));
 
 const AttendancePage = (await import("../diem-danh/page")).default;

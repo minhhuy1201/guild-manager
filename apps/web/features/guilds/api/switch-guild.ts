@@ -4,9 +4,7 @@ import { ROUTES } from "@/config/routes";
 import { ApiError } from "@/lib/api-client";
 
 import { guildChannel } from "../lib/guild-channel";
-
-/** Shown when a failed answer carries no message, e.g. a 5xx error page instead of JSON. */
-const SWITCH_FAILED_MESSAGE = "Không đổi được bang, vui lòng thử lại.";
+import { SWITCH_FAILED_MESSAGE } from "../lib/switch-failed-message";
 
 /**
  * Read the `{ message }` a failed `/chon-bang` answer carries.

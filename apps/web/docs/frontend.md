@@ -862,6 +862,9 @@ The `border-dashed` left in the app is the drag-and-drop drop-zone border (`memb
 
 ### A missing page or a crash → `app/not-found.tsx`, `app/error.tsx`
 
+A record read by id that answers 404 never comes back, so `QueryBoundary` offers `notFoundBack` there
+in place of a retry.
+
 Both are the app's own, inside the root layout (header, tab bar and footer stay): the guild seal
 at its `lg` size, a one-line heading in `font-heading`, one short sentence, and the way back to the
 attendance page. The error boundary adds "Thử lại", which calls `reset()`, and never prints the
@@ -869,6 +872,9 @@ thrown message - it is written for developers; the `digest`, when there is one, 
 can quote it.
 
 ### Unsaved work → a save bar pinned to the bottom
+
+A Guild switch writes the cookie before the page reloads, so the browser's own leave question comes too
+late. `useUnsavedWork` lets the header ask first without knowing any feature.
 
 A screen that builds a draft before writing it (the team builder, the attendance grid) keeps its Save and its discard
 button in **`components/shared/unsaved-changes-bar.tsx`**, rendered only while there is something to

@@ -106,7 +106,11 @@ export const chaoMungCommand: SlashCommand = {
         type: COMMAND_OPTION_TYPE.channel,
         required: true,
       },
-      guildOptionDefinition,
+      {
+        ...guildOptionDefinition,
+        description:
+          'Chỉ Admin: bang cần thao tác (mặc định là bang của người được chào)',
+      },
     ],
   },
 

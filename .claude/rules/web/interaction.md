@@ -56,6 +56,10 @@ A new interaction convention goes here; its reason goes in `frontend.md`.
 - Confirm every destructive action in a dialog.
 - Give a dangerous menu entry `DropdownMenuItem variant="destructive"`, never a hand-rolled `className`. Put "Đăng xuất" last, after a `DropdownMenuSeparator` (`user-menu`).
 
+## A screen read by id → a way back on 404
+
+- Pass `notFoundBack` to `QueryBoundary`: a 404 then offers that link instead of "Thử lại".
+
 ## Empty state
 
 - Say "loaded fine, holds nothing" only through `EmptyState` (`components/shared/empty-state.tsx`). Inside a table it arrives through `table-body-state`.
@@ -68,6 +72,7 @@ A new interaction convention goes here; its reason goes in `frontend.md`.
 
 ## Unsaved work → a save bar pinned to the bottom
 
+- Report every draft with `useUnsavedWork(dirty)` (`hooks/use-unsaved-work.ts`): it guards a reload, and the header asks through it before a Guild switch.
 - Put Save and discard in `UnsavedChangesBar` (`components/shared/unsaved-changes-bar.tsx`), rendered only while there is something to save. The save error replaces the count.
 - Make it `sticky`, `--app-bottom-inset` plus a small gap from the bottom. Never `fixed`.
 - Pass `undo` (`{ onUndo, canUndo }`) when the screen has undo; the bar then shows "Hoàn tác" between reset and save.

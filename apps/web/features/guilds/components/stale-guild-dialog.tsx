@@ -10,6 +10,7 @@ import { allowLeave, hasUnsavedWork } from "@/hooks/use-unsaved-work";
 import { switchGuild } from "../api/switch-guild";
 import { useStaleGuild } from "../hooks/use-stale-guild";
 import { loadNewGuild } from "../lib/load-new-guild";
+import { SWITCH_FAILED_MESSAGE } from "../lib/switch-failed-message";
 
 interface StaleGuildDialogProps {
   /** The Guild the page was loaded on */
@@ -82,7 +83,7 @@ export function StaleGuildDialog({ shownGuild, guilds }: StaleGuildDialogProps) 
             cancelLabel="Tải lại"
             cancelIcon={<RefreshCw />}
             onCancel={reloadOnNewGuild}
-            fallbackError="Không đổi được bang, vui lòng thử lại."
+            fallbackError={SWITCH_FAILED_MESSAGE}
             successMessage={null}
             run={() => switchGuild(tabGuildId)}
             onDone={dismiss}

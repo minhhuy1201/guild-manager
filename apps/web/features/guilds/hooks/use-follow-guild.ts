@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { GuildId } from "@guild/shared/schemas";
 
+import type { CombinableQuery } from "@/lib/query-group";
 import { switchGuild } from "../api/switch-guild";
 
 /**
@@ -11,9 +12,9 @@ import { switchGuild } from "../api/switch-guild";
  * again. Unlike `useSwitchGuild`, it stays on a detail page: the id belongs to the new Guild.
  * It asks once per Guild, so a refused switch is not repeated.
  * @param guildId - The Guild to move to, null while there is none
- * @returns The TanStack mutation; its variables are the Guild asked for
+ * @returns The switch as a `combineQueries` entry; retry asks for the same Guild again
  */
-export function useFollowGuild(guildId: GuildId | null) {
+export function useFollowGuild(guildId: GuildId | null): CombinableQuery {
   const follow = useMutation({
     mutationFn: switchGuild,
     onSuccess: () => window.location.reload(),
@@ -27,5 +28,11 @@ export function useFollowGuild(guildId: GuildId | null) {
     mutate(guildId);
   }, [guildId, mutate]);
 
-  return follow;
+  return {
+    // Stays pending after a successful switch too: the reload takes the page over.
+    isPending: guildId !== null && !follow.isError,
+    isError: follow.isError,
+    error: follow.error,
+    refetch: async () => follow.variables && follow.mutateAsync(follow.variables),
+  };
 }

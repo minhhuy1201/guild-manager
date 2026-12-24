@@ -198,13 +198,7 @@ export function PovScreen({ id }: PovScreenProps) {
         error: open.error,
         refetch: () => open.mutateAsync(id),
       },
-      {
-        // Stays pending after a successful switch too: the reload takes the page over.
-        isPending: otherGuildId !== null && !follow.isError,
-        isError: follow.isError,
-        error: follow.error,
-        refetch: async () => follow.variables && follow.mutateAsync(follow.variables),
-      },
+      follow,
     ],
     "Không mở được POV."
   );

@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { combineQueries } from "@/lib/query-group";
 
 import { useFollowGuild } from "../hooks/use-follow-guild";
+import { SWITCH_FAILED_MESSAGE } from "../lib/switch-failed-message";
 
 interface LinkedGuildProps {
   /** The Guild to move to, null when the link moves nobody */
@@ -37,18 +38,7 @@ export function LinkedGuild({ guildId }: LinkedGuildProps) {
 
   if (guildId === null) return null;
 
-  const state = combineQueries(
-    [
-      {
-        // Stays pending after a successful switch too: the reload takes the page over.
-        isPending: !follow.isError,
-        isError: follow.isError,
-        error: follow.error,
-        refetch: () => follow.mutateAsync(guildId),
-      },
-    ],
-    "Không đổi được bang, vui lòng thử lại."
-  );
+  const state = combineQueries([follow], SWITCH_FAILED_MESSAGE);
 
   return (
     <QueryBoundary state={state} skeleton={<Skeleton className="h-64 w-full rounded-container" />}>

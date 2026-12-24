@@ -4,6 +4,7 @@ import { ArrowRightLeft } from "lucide-react";
 import type { GuildSummary } from "@guild/shared/schemas";
 
 import { MutationDialog } from "@/components/shared/mutation-dialog";
+import { SWITCH_FAILED_MESSAGE } from "../lib/switch-failed-message";
 
 interface SwitchGuildDialogProps {
   /** The Guild waiting on the answer, null while nothing is asked */
@@ -39,7 +40,7 @@ export function SwitchGuildDialog({ guild, onClose, onConfirm }: SwitchGuildDial
       variant="destructive"
       cancelLabel="Ở lại"
       showCancel
-      fallbackError="Không đổi được bang, vui lòng thử lại."
+      fallbackError={SWITCH_FAILED_MESSAGE}
       successMessage={null}
       run={async () => {
         if (guild) await onConfirm(guild.id);
