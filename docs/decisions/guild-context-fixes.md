@@ -29,3 +29,10 @@ Bugs found on 2026-12-24 where a link, tab, form or button acts on another Guild
 - **Decision:** leave and Auto-attend answers are computed from the member's current Guild, so a move changes past days of both Guilds. This plan does not fix it.
 - **Reason:** a fix needs a stored move date, hence a migration; it is separate work.
 - **Changes:** none.
+
+## 2026-12-24 - A Manager who changes Guild becomes a Member
+
+- **Decided by:** user (chủ app)
+- **Decision:** a move with an unchanged role turns a Manager into a Member, as it does a Guild Leader. It applies to every move, the sign-in ones included. An Admin stays Admin.
+- **Reason:** not recorded
+- **Changes:** overrides "MANAGER mất Grants" in the "Chuyển bang" rule of `docs/specs/federation.md`, under which a Manager kept the role.

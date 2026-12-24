@@ -1124,7 +1124,7 @@ describe('CharactersService', () => {
       });
     });
 
-    it('Quản lý mất Grants nhưng vẫn là Quản lý', async () => {
+    it('Quản lý thành bang chúng và mất Grants', async () => {
       prisma.character.findUnique.mockResolvedValue({
         ...ROW,
         guildId: GUILD,
@@ -1135,7 +1135,7 @@ describe('CharactersService', () => {
 
       expect(prisma.character.update.mock.calls[0][0].data).toEqual({
         guildId: 'lon-ton',
-        role: GuildRole.MANAGER,
+        role: GuildRole.MEMBER,
         capabilities: [],
         grantedCommands: [],
       });
@@ -1300,7 +1300,7 @@ describe('CharactersService', () => {
       expect(prisma.$executeRaw).not.toHaveBeenCalled();
     });
 
-    it('vai gửi lại y nguyên: Quản lý mất quyền', async () => {
+    it('vai gửi lại y nguyên: Quản lý thành bang chúng, mất quyền', async () => {
       memberIs(GuildRole.MANAGER, [Capability.TACTICS]);
 
       const member = await moveWith({
@@ -1308,7 +1308,11 @@ describe('CharactersService', () => {
         capabilities: [Capability.TACTICS],
       });
 
-      expect(member).toMatchObject({ guildId: 'lon-ton', capabilities: [] });
+      expect(member).toMatchObject({
+        guildId: 'lon-ton',
+        role: GuildRole.MEMBER,
+        capabilities: [],
+      });
     });
 
     it('vai gửi lại y nguyên: Admin vẫn là Admin', async () => {

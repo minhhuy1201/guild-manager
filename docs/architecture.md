@@ -578,8 +578,8 @@ Guilds' role ids, the class roles and the existing `Character` row into one verd
 
 `CharactersService.moveToGuild(memberId, guildId, cause)` is the only writer of `Character.guildId`; the
 sign-in and an Admin's PATCH of `guildId` both go through it. In one transaction it applies
-`roleAfterMove` (a Manager keeps the role and loses the Grants; a Guild Leader drops to MEMBER, since
-they lead one Guild only) and takes the member out of the formation cells of the old Guild's days still to be
+`roleAfterMove` (a Manager and a Guild Leader drop to MEMBER and the Grants go, since the appointment
+belongs to the old Guild; a role the same save changes is kept instead) and takes the member out of the formation cells of the old Guild's days still to be
 played, with the same lock order and `formationVersion` bump as `releaseCharacterFromSession`. That
 release is repeated in `characters` rather than called, because `team-builder` already imports
 `characters` and the reverse import would be a cycle. Attendance, POVs and cat races stay in the old
