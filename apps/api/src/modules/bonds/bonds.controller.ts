@@ -1,22 +1,42 @@
 import { Controller, Delete, Get, Param, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { OwnBond } from '@guild/shared/schemas';
+import { Capability } from '@guild/shared/enums';
+import type { BondPair, GuildId, OwnBond } from '@guild/shared/schemas';
 
 import {
   AuditSelfService,
+  CapabilityGuard,
+  CurrentGuild,
   CurrentUser,
   JwtAuthGuard,
+  RequireCapability,
   type RequestActor,
 } from '../../common';
 import { BondsService } from './bonds.service';
 
-/** Bonds of the signed-in member's own character; nobody declares them for somebody else. */
+/**
+ * Bonds: each member declares their own (nobody does it for somebody else), and the team builder reads
+ * the active Guild's pairs.
+ */
 @ApiTags('bonds')
 @ApiBearerAuth()
 @Controller('bonds')
 @UseGuards(JwtAuthGuard)
 export class BondsController {
   constructor(private readonly bonds: BondsService) {}
+
+  /**
+   * Every Bond of the active Guild, for the team builder.
+   * @param guildId - The active Guild
+   * @returns The pairs
+   */
+  @Get()
+  @UseGuards(CapabilityGuard)
+  @RequireCapability(Capability.TEAM_BUILDER)
+  @ApiOperation({ summary: 'Nhất Tuyến Khiên của bang' })
+  listPairs(@CurrentGuild() guildId: GuildId): Promise<BondPair[]> {
+    return this.bonds.listPairs(guildId);
+  }
 
   /**
    * The caller's Bonds.

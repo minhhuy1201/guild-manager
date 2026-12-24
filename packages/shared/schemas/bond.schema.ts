@@ -10,3 +10,10 @@ export const ownBondSchema = z.object({
 });
 
 export type OwnBond = z.infer<typeof ownBondSchema>;
+
+/** A Bond as the team builder reads it: the two members, in no meaningful order. */
+export const bondPairSchema = z.object({
+  characterIds: z.tuple([characterSchema.shape.id, characterSchema.shape.id]),
+});
+
+export type BondPair = z.infer<typeof bondPairSchema>;

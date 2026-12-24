@@ -4,7 +4,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { useInvalidate } from "@/hooks/use-invalidate";
 import { fromAction } from "@/lib/action-result";
-import { addBond, fetchOwnBonds, removeBond } from "../api/bonds-api";
+import {
+  addBond,
+  fetchBondPairs,
+  fetchOwnBonds,
+  removeBond,
+} from "../api/bonds-api";
 import { bondKeys } from "../api/bonds-keys";
 
 /**
@@ -17,6 +22,19 @@ export function useOwnBonds() {
     queryFn: fromAction(fetchOwnBonds),
     // The other member can declare or remove one at any time, so every opening reads again.
     staleTime: 0,
+  });
+}
+
+/**
+ * Query every Bond of the active Guild.
+ * @param enabled - Whether there is a line-up to mark
+ * @returns The TanStack query result
+ */
+export function useBondPairs(enabled: boolean) {
+  return useQuery({
+    queryKey: bondKeys.pairs(),
+    queryFn: fromAction(fetchBondPairs),
+    enabled,
   });
 }
 

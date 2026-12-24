@@ -11,6 +11,9 @@ import {
 import { GUILD_CLASS_IMAGE, guildClassSurface } from "@/lib/guild-class";
 import { cn } from "@/lib/utils";
 import type { PoolCandidate } from "../lib/pool";
+import { useBondViewStore } from "../store/bond-view-store";
+import { BondDisc } from "./bond-disc";
+import { useBondMarks } from "./bond-marks-context";
 
 interface MemberCardProps {
   /** Member or Guest to display */
@@ -30,6 +33,9 @@ interface MemberCardProps {
  * name, in place of the note: a phone has no hover to open a tooltip, so a red border alone told a
  * thumb nothing. The name wraps to two lines rather than being cut to one, and the tooltip still
  * carries it whole for a mouse.
+ * Where the screen provides Bond marks, a bonded member wears a disc on the avatar, the card lights
+ * up while a partner stands in the same team, and the tooltip says where each partner is. A warning
+ * outranks the light, which would otherwise ring the warning border.
  * @param character - Character to display
  * @param warning - Why this placement needs attention, if any
  * @param note - Short note shown under the name, if any
@@ -46,15 +52,39 @@ export function MemberCard({
   const { borderColor, backgroundColor } = guildClassSurface(
     character.guildClass
   );
+  const marks = useBondMarks();
+  const setHoveredId = useBondViewStore((state) => state.setHoveredId);
+  const partners = marks?.index.partnersOf(character.id) ?? [];
+  const isBonded = partners.length > 0;
+  const isBondActive =
+    (marks?.index.activePartnersOf(character.id).length ?? 0) > 0;
+  const isLit = isBondActive && !warning;
+
+  const avatar = (
+    <Avatar size="sm" className="shrink-0">
+      <AvatarImage
+        src={GUILD_CLASS_IMAGE[character.guildClass]}
+        alt={classLabel}
+      />
+      <AvatarFallback>{classLabel[0]}</AvatarFallback>
+    </Avatar>
+  );
 
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <div
+            data-bond-active={isLit ? "" : undefined}
+            onPointerEnter={
+              marks ? () => setHoveredId(character.id) : undefined
+            }
+            onPointerLeave={marks ? () => setHoveredId(null) : undefined}
             className={cn(
               "flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left shadow-sm",
               warning && "border-destructive",
+              isLit &&
+                "shadow-[inset_3px_0_0_var(--jade),0_0_0_1px_color-mix(in_oklab,var(--jade)_55%,transparent),0_0_14px_-1px_color-mix(in_oklab,var(--jade)_60%,transparent)]",
               className
             )}
             // The surface always carries the class, the border only when nothing is wrong with the
@@ -63,13 +93,14 @@ export function MemberCard({
               warning ? { backgroundColor } : { borderColor, backgroundColor }
             }
           >
-            <Avatar size="sm" className="shrink-0">
-              <AvatarImage
-                src={GUILD_CLASS_IMAGE[character.guildClass]}
-                alt={classLabel}
-              />
-              <AvatarFallback>{classLabel[0]}</AvatarFallback>
-            </Avatar>
+            {isBonded ? (
+              <span className="relative flex shrink-0">
+                {avatar}
+                <BondDisc isActive={isBondActive} />
+              </span>
+            ) : (
+              avatar
+            )}
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="line-clamp-2 text-sm font-medium break-words">
                 {character.name}
@@ -93,7 +124,18 @@ export function MemberCard({
           </div>
         }
       />
-      <TooltipContent>{character.name}</TooltipContent>
+      <TooltipContent>
+        {marks && isBonded ? (
+          <span className="flex flex-col gap-0.5 py-0.5">
+            <span className="font-semibold">{character.name}</span>
+            {partners.map((id) => (
+              <span key={id}>{`${marks.nameOf(id)} · ${marks.placeOf(id)}`}</span>
+            ))}
+          </span>
+        ) : (
+          character.name
+        )}
+      </TooltipContent>
     </Tooltip>
   );
 }

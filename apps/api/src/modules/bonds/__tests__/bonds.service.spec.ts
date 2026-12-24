@@ -95,10 +95,12 @@ describe('BondsService', () => {
     pairs = [];
 
     const bond = {
-      findMany: ({ where }: { where: { OR: PairWhere[] } }) =>
+      findMany: ({ where }: { where: PairWhere & { OR?: PairWhere[] } }) =>
         Promise.resolve(
           pairs
-            .filter((pair) => where.OR.some((branch) => matches(pair, branch)))
+            .filter((pair) =>
+              (where.OR ?? [where]).some((branch) => matches(pair, branch)),
+            )
             .map((pair) => ({
               ...pair,
               characterA: memberById(pair.characterAId),
@@ -206,6 +208,17 @@ describe('BondsService', () => {
     move('b', GUILD);
     await expect(service.listOwn(A)).resolves.toEqual([BOND_WITH_B]);
     await expect(service.listOwn(B)).resolves.toEqual([BOND_WITH_A]);
+  });
+
+  it('lists the pairs of one Guild only, both members in it', async () => {
+    await service.add(A, ['b', 'c']);
+    pairs.push({ characterAId: 'a', characterBId: 'x' });
+    move('c', OTHER_GUILD);
+
+    await expect(service.listPairs(GUILD)).resolves.toEqual([
+      { characterIds: ['a', 'b'] },
+    ]);
+    await expect(service.listPairs(OTHER_GUILD)).resolves.toEqual([]);
   });
 
   it('refuses a caller without a character', async () => {

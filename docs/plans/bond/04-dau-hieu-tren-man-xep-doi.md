@@ -15,16 +15,16 @@ kéo thuộc ticket 05.
 
 **Model:** sonnet - có logic gom nhóm và một route đọc mới.
 
-**Status:** todo
+**Status:** done
 
-- [ ] `GET /bonds` cần `TEAM_BUILDER`, chỉ trả cặp mà cả hai người đang thuộc Guild đang mở; test phủ Guild khác và
+- [x] `GET /bonds` cần `TEAM_BUILDER`, chỉ trả cặp mà cả hai người đang thuộc Guild đang mở; test phủ Guild khác và
       người không có quyền.
-- [ ] Chỉ mục Bond là hàm thuần, test phủ: hai cặp trong một đội, nhóm ba người, ba nhóm, cặp khác đội, cặp còn trong
+- [x] Chỉ mục Bond là hàm thuần, test phủ: hai cặp trong một đội, nhóm ba người, ba nhóm, cặp khác đội, cặp còn trong
       danh sách chưa xếp, ô trống.
-- [ ] Dấu hiệu tính theo đội hình đang hiện, kể cả bản nháp chưa lưu, và theo trận đang mở.
-- [ ] Tooltip ghi tên đội, "chưa xếp" hoặc "không tham gia ngày này".
-- [ ] Ngày chưa đánh vẫn hiện sau khi đã gửi Discord. Ngày đã đánh không có dấu hiệu nào và không có nút.
-- [ ] Nút đứng cạnh các tab trận, có cả ở Toàn màn hình; lựa chọn giữ nguyên khi đổi ngày, đổi trận, vào ra Toàn màn hình.
-- [ ] Không tải được Bond: vẫn xếp và lưu được, có báo lỗi.
-- [ ] Ảnh gửi Discord không có dấu hiệu nào, có test giữ điều này.
-- [ ] Thẻ vừa có Bond vừa báo nghỉ vẫn đọc ra là đã báo nghỉ.
+- [x] Dấu hiệu tính theo đội hình đang hiện, kể cả bản nháp chưa lưu, và theo trận đang mở.
+- [x] Tooltip ghi tên đội, "chưa xếp" hoặc "không tham gia ngày này".
+- [x] Ngày chưa đánh vẫn hiện sau khi đã gửi Discord. Ngày đã đánh không có dấu hiệu nào và không có nút.
+- [x] Nút đứng cạnh các tab trận, có cả ở Toàn màn hình; lựa chọn giữ nguyên khi đổi ngày, đổi trận, vào ra Toàn màn hình.
+- [x] Không tải được Bond: vẫn xếp và lưu được, có báo lỗi.
+- [x] Ảnh gửi Discord không có dấu hiệu nào, có test giữ điều này.
+- [x] Thẻ vừa có Bond vừa báo nghỉ vẫn đọc ra là đã báo nghỉ.

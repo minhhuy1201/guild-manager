@@ -3,7 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ownBondSchema, type OwnBond } from '@guild/shared/schemas';
+import {
+  bondPairSchema,
+  ownBondSchema,
+  type BondPair,
+  type GuildId,
+  type OwnBond,
+} from '@guild/shared/schemas';
 
 import type { RequestActor } from '../../common';
 import { verifyResponse } from '../../config';
@@ -89,6 +95,23 @@ export class BondsService {
     });
 
     return this.listFor(own);
+  }
+
+  /**
+   * Every Bond of one Guild, for the team builder.
+   * @param guildId - The Guild
+   * @returns The pairs whose two members are both in that Guild now
+   */
+  async listPairs(guildId: GuildId): Promise<BondPair[]> {
+    const rows = await this.prisma.bond.findMany({
+      where: { characterA: { guildId }, characterB: { guildId } },
+    });
+
+    return rows.map(({ characterAId, characterBId }) =>
+      verifyResponse(bondPairSchema, {
+        characterIds: [characterAId, characterBId],
+      } satisfies BondPair),
+    );
   }
 
   /**

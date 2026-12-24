@@ -1,6 +1,6 @@
 "use server";
 
-import type { OwnBond } from "@guild/shared/schemas";
+import type { BondPair, OwnBond } from "@guild/shared/schemas";
 
 import { authHeader } from "@/features/auth/server";
 import { type ActionResult, toActionResult } from "@/lib/action-result";
@@ -13,6 +13,16 @@ import { apiFetch } from "@/lib/api-client";
 export async function fetchOwnBonds(): Promise<ActionResult<OwnBond[]>> {
   return toActionResult(async () =>
     apiFetch<OwnBond[]>("/bonds/me", { headers: await authHeader() })
+  );
+}
+
+/**
+ * Get every Bond of the active Guild, for the team builder.
+ * @returns The pairs; a failure without the team builder Capability
+ */
+export async function fetchBondPairs(): Promise<ActionResult<BondPair[]>> {
+  return toActionResult(async () =>
+    apiFetch<BondPair[]>("/bonds", { headers: await authHeader() })
   );
 }
 

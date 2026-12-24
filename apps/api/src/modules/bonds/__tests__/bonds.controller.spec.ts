@@ -1,8 +1,14 @@
 import { GUARDS_METADATA } from '@nestjs/common/constants';
-import { GuildRole } from '@guild/shared/enums';
+import { Capability, GuildRole } from '@guild/shared/enums';
 
-import { JwtAuthGuard, TOKEN_TYPE, type RequestActor } from '../../../common';
+import {
+  CapabilityGuard,
+  JwtAuthGuard,
+  TOKEN_TYPE,
+  type RequestActor,
+} from '../../../common';
 import { AUDIT_SELF_SERVICE_METADATA } from '../../../common/audit/audit.decorators';
+import { ACCESS_REQUIREMENT_METADATA } from '../../../common/decorators/require-access.decorator';
 import { BondsController } from '../bonds.controller';
 import type { BondsService } from '../bonds.service';
 
@@ -15,7 +21,12 @@ const USER: RequestActor = {
 };
 
 describe('BondsController', () => {
-  let bonds: { listOwn: jest.Mock; add: jest.Mock; remove: jest.Mock };
+  let bonds: {
+    listOwn: jest.Mock;
+    add: jest.Mock;
+    remove: jest.Mock;
+    listPairs: jest.Mock;
+  };
   let controller: BondsController;
 
   beforeEach(() => {
@@ -23,6 +34,7 @@ describe('BondsController', () => {
       listOwn: jest.fn().mockResolvedValue([]),
       add: jest.fn().mockResolvedValue([]),
       remove: jest.fn().mockResolvedValue([]),
+      listPairs: jest.fn().mockResolvedValue([]),
     };
     controller = new BondsController(bonds as unknown as BondsService);
   });
@@ -47,6 +59,25 @@ describe('BondsController', () => {
       );
     },
   );
+
+  it('lets only the team builder read the Guild’s pairs, and only the active Guild’s', async () => {
+    const handler = Object.getOwnPropertyDescriptor(
+      BondsController.prototype,
+      'listPairs',
+    )?.value as object;
+
+    expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(
+      CapabilityGuard,
+    );
+    expect(Reflect.getMetadata(ACCESS_REQUIREMENT_METADATA, handler)).toEqual({
+      kind: 'capability',
+      capability: Capability.TEAM_BUILDER,
+    });
+
+    await controller.listPairs('giang-ho');
+
+    expect(bonds.listPairs).toHaveBeenCalledWith('giang-ho');
+  });
 
   it('acts for the caller', async () => {
     await controller.listOwn(USER);
