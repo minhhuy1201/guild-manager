@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ACCESS_TOKEN_COOKIE,
   ACCESS_TOKEN_MAX_AGE,
+  ACTIVE_GUILD_COOKIE,
   REFRESH_TOKEN_COOKIE,
   WEB_AUTH_ERROR,
 } from "@/features/auth/core";
@@ -205,6 +206,32 @@ describe("proxy", () => {
     expect(response.cookies.get(ACCESS_TOKEN_COOKIE)?.value).toBe("");
     expect(response.cookies.get(REFRESH_TOKEN_COOKIE)?.value).toBe("");
     expect(refreshRequest).not.toHaveBeenCalled();
+  });
+
+  it("giữ cả phần sau dấu ? của link trong đích đến", async () => {
+    const target = `${ROUTES.settings}?tab=guild`;
+
+    const response = await proxy(request(target));
+
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe(ROUTES.login);
+    expect(location.searchParams.get("redirect")).toBe(target);
+    // The query stays inside `redirect` and does not leak onto the login page's own.
+    expect(location.searchParams.get("tab")).toBeNull();
+  });
+
+  it("gia hạn phiên không phải đăng nhập mới nên giữ bang đang chọn", async () => {
+    refreshRequest.mockResolvedValue(RENEWED);
+    const req = request(ROUTES.teamBuilder, {
+      access: await token(-10),
+      refresh: await token(3600),
+    });
+    req.cookies.set(ACTIVE_GUILD_COOKIE, "lon-ton");
+
+    const response = await proxy(req);
+
+    expect(response.cookies.get(ACTIVE_GUILD_COOKIE)).toBeUndefined();
+    expect(req.cookies.get(ACTIVE_GUILD_COOKIE)?.value).toBe("lon-ton");
   });
 
   // The bare domain is where people are sent, so a session dying there sends them to the landing

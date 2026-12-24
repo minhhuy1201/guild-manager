@@ -8,10 +8,10 @@ Spec: [`docs/specs/federation.md`](../../specs/federation.md) · Decisions: [`do
 
 **Model:** sonnet - đổi hành vi của luồng đăng nhập
 
-**Status:** todo
+**Status:** done
 
-- [ ] Chưa đăng nhập mở link có phần sau dấu `?`: đăng nhập xong về đúng link đầy đủ
-- [ ] Đích đến vẫn đi qua `safeRedirect`; địa chỉ ngoài trang vẫn bị chặn
-- [ ] Đổi mã thất bại: trang đăng nhập còn giữ đích, thử lại thành công thì về đúng đích
-- [ ] Đăng nhập mới (cả đường đăng ký) xoá `active_guild`; làm mới token thì không
-- [ ] Test cho từng trường hợp
+- [x] Chưa đăng nhập mở link có phần sau dấu `?`: đăng nhập xong về đúng link đầy đủ
+- [x] Đích đến vẫn đi qua `safeRedirect`; địa chỉ ngoài trang vẫn bị chặn
+- [x] Đổi mã thất bại: trang đăng nhập còn giữ đích, thử lại thành công thì về đúng đích
+- [x] Đăng nhập mới (cả đường đăng ký) xoá `active_guild`; làm mới token thì không
+- [x] Test cho từng trường hợp
