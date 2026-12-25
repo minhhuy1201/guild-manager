@@ -6,6 +6,7 @@ import {
   INTERACTION_RESPONSE_TYPE,
 } from '../discord.constants';
 import { callerDiscordId, commandOptionValue } from '../interaction.schema';
+import { invalidOptionReply } from '../invalid-option-reply';
 import { ephemeralText } from '../reply';
 import type {
   AutocompleteReply,
@@ -19,7 +20,8 @@ const LINK_OPTION = 'link';
 /** Separates the two halves of a `tran` value; battle day ids never contain a colon. */
 const MATCH_SEPARATOR = ':';
 
-const INVALID_MATCH = 'Trận không hợp lệ. Chọn một trận trong danh sách gợi ý.';
+const INVALID_MATCH =
+  'Trận không hợp lệ. Gõ vài chữ ở mục "tran" rồi chọn một trận trong danh sách gợi ý.';
 const INVALID_LINK =
   'Link không hợp lệ. Dán một link bắt đầu bằng http hoặc https.';
 const SUBMITTED = 'Đã nộp';
@@ -43,10 +45,8 @@ function encodeMatch(sessionId: string, matchIndex: number): string {
  * @returns The match, or null when the value is not one `encodeMatch` produces
  */
 function decodeMatch(
-  value: string | null,
+  value: string,
 ): { sessionId: string; matchIndex: number } | null {
-  if (!value) return null;
-
   const cut = value.lastIndexOf(MATCH_SEPARATOR);
   const sessionId = value.slice(0, cut);
   const matchIndex = Number(value.slice(cut + 1));
@@ -99,15 +99,21 @@ export const povCommand: SlashCommand = {
   },
 
   execute: async (interaction, deps): Promise<CommandReply> => {
-    const match = decodeMatch(commandOptionValue(interaction, MATCH_OPTION));
+    const typedMatch = commandOptionValue(interaction, MATCH_OPTION);
+    if (!typedMatch) return invalidOptionReply(interaction, MATCH_OPTION);
+
+    const match = decodeMatch(typedMatch);
     if (!match) return ephemeralText(INVALID_MATCH);
+
+    const url = commandOptionValue(interaction, LINK_OPTION);
+    if (!url) return invalidOptionReply(interaction, LINK_OPTION);
 
     const resolved = await deps.actors.resolve(callerDiscordId(interaction));
     if (!resolved?.character) return ephemeralText(NOT_LINKED);
 
     const input = povSubmitSchema.safeParse({
       ...match,
-      url: commandOptionValue(interaction, LINK_OPTION),
+      url,
     });
 
     if (!input.success) {

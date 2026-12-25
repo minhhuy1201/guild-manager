@@ -49,6 +49,26 @@ describe("Callback đăng nhập Discord", () => {
     expect((await locationFor()).pathname).toBe(ROUTES.root);
   });
 
+  it("đổi mã thất bại thì trang đăng nhập vẫn giữ đích đến", async () => {
+    exchangeRequest.mockRejectedValue(new Error("mã đã dùng"));
+    const target = `${ROUTES.settings}?tab=guild`;
+
+    const location = await locationFor(target);
+
+    expect(location.pathname).toBe(ROUTES.login);
+    expect(location.searchParams.get("error")).toBe("phien-het-han");
+    expect(location.searchParams.get("redirect")).toBe(target);
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it("đổi mã thất bại thì không chuyển tiếp đích ngoài trang", async () => {
+    exchangeRequest.mockRejectedValue(new Error("mã đã dùng"));
+
+    const location = await locationFor("//evil.example");
+
+    expect(location.searchParams.get("redirect")).toBe(ROUTES.root);
+  });
+
   // `redirect` is a URL parameter, and anyone in Discord can repost that button. A browser reads a
   // backslash exactly as a slash, so `/\host` leaves the domain just as `//host` does.
   it.each(["//evil.example", "/\\evil.example", "https://evil.example"])(

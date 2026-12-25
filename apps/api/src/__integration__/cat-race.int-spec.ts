@@ -235,6 +235,67 @@ describe('cat races across Guilds (real Postgres)', () => {
     ).resolves.toBe(0);
   });
 
+  describe('after a participant moved to the other Guild', () => {
+    beforeEach(async () => {
+      await prisma.character.update({
+        where: { id: MEMBER_A2 },
+        data: { guildId: GUILD_B },
+      });
+    });
+
+    /**
+     * Replace the roster of Guild A's event.
+     * @param ids - The new participants, one ticket each
+     * @returns The response
+     */
+    function putRoster(ids: string[]) {
+      return harness.send(
+        ADMIN_A,
+        'PUT',
+        `/cat-races/${EVENT_A}/participants`,
+        {
+          participants: ids.map((characterId) => ({ characterId, tickets: 1 })),
+        },
+      );
+    }
+
+    /**
+     * Who is on the roster of Guild A's event.
+     * @returns Character ids, sorted
+     */
+    async function rosterA(): Promise<string[]> {
+      const rows = await prisma.catRaceParticipant.findMany({
+        where: { eventId: EVENT_A },
+        orderBy: { characterId: 'asc' },
+      });
+
+      return rows.map((row) => row.characterId);
+    }
+
+    it.each([
+      ['unchanged', [MEMBER_A1, MEMBER_A2]],
+      ['with someone added', ['cr-admin-a', MEMBER_A1, MEMBER_A2]],
+      ['with the mover taken off', [MEMBER_A1]],
+    ])('saves the roster %s', async (_case, ids) => {
+      const { status } = await putRoster(ids);
+
+      expect(status).toBe(200);
+      await expect(rosterA()).resolves.toEqual(ids);
+    });
+
+    it('still refuses a newcomer from the other Guild', async () => {
+      const { status, json } = await putRoster([
+        MEMBER_A1,
+        MEMBER_A2,
+        MEMBER_B1,
+      ]);
+
+      expect(status).toBe(400);
+      expect(json).toMatchObject({ message: UNKNOWN_MEMBER });
+      await expect(rosterA()).resolves.toEqual([MEMBER_A1, MEMBER_A2]);
+    });
+  });
+
   it.each([
     ['reading', 'GET', `/cat-races/${EVENT_B}`, undefined],
     ['renaming', 'PATCH', `/cat-races/${EVENT_B}`, { name: 'Chiếm' }],

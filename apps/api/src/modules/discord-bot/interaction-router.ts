@@ -13,6 +13,7 @@ import {
   LeaveService,
 } from '../attendance/attendance.public';
 import { BattleSessionsService } from '../battle-sessions/battle-sessions.public';
+import { BondsService } from '../bonds/bonds.public';
 import { CharactersService } from '../characters/characters.public';
 import { ClassSurveyService } from '../class-survey/class-survey.public';
 import { PovService } from '../pov/pov.public';
@@ -30,6 +31,7 @@ import {
   openSurveyPanel,
 } from './class-survey-panel';
 import { openAutoAttend, switchAutoAttend } from './auto-attend-reply';
+import { addBonds, openBondPanel, removeBonds } from './bond-panel';
 import { BotChannelService } from './bot-channel.service';
 import { DiscordRestClient } from './discord-rest';
 import { PovAnnouncerService } from './pov-announcer.service';
@@ -48,9 +50,12 @@ import type {
 import {
   ANNOUNCEMENT_ATTENDANCE_ID,
   ANNOUNCEMENT_AUTO_ATTEND_ID,
+  ANNOUNCEMENT_BOND_ID,
   ANNOUNCEMENT_LEAVE_ID,
   AUTO_ATTEND_OFF_ID,
   AUTO_ATTEND_ON_ID,
+  BOND_ADD_ID,
+  BOND_REMOVE_ID,
   decodePovInsightId,
   decodeSurveyComponentId,
   decodeTeamNoticeRetryId,
@@ -113,6 +118,17 @@ export const INSIGHT_REMOVED = 'Insight đã bỏ.';
 /** Shown when a submitted form is not one this build knows how to read. */
 const STALE_FORM = 'Biểu mẫu này không còn dùng được. Bấm lại nút Xin nghỉ.';
 
+/**
+ * Answers for commands dropped on purpose whose job moved elsewhere. Discord keeps listing them
+ * until `discord:register` runs and each member's client reloads.
+ */
+const REMOVED_COMMAND_REPLIES: ReadonlyMap<string, string> = new Map([
+  [
+    'cau-hinh-kenh',
+    'Lệnh này đã gỡ. Chọn kênh trên web: Thiết lập, tab "Bang hội".',
+  ],
+]);
+
 /** Built once: the registry never changes after the module is loaded. */
 const commandsByName = new Map(
   commands.map((command) => [command.definition.name, command]),
@@ -144,6 +160,7 @@ export class InteractionRouter {
     private readonly povs: PovService,
     private readonly povAnnouncer: PovAnnouncerService,
     private readonly audit: AuditService,
+    private readonly bonds: BondsService,
   ) {}
 
   private readonly logger = new Logger(InteractionRouter.name);
@@ -178,8 +195,6 @@ export class InteractionRouter {
    * Route one interaction to whatever answers it.
    * @param interaction - The validated interaction
    * @returns The reply
-   * @throws Error when the command name is not in the registry — Discord was told about a command
-   *   this build does not have, which is a deploy/registration mismatch, not a user error
    */
   private async dispatch(interaction: Interaction): Promise<InteractionReply> {
     switch (interaction.type) {
@@ -189,9 +204,15 @@ export class InteractionRouter {
       case INTERACTION_TYPE.applicationCommand: {
         const command = commandsByName.get(interaction.data.name);
 
+        // Discord still lists a command this build dropped until it is registered again.
         if (!command) {
-          throw new Error(
+          this.logger.warn(
             `Lệnh Discord chưa có trong registry: ${interaction.data.name}`,
+          );
+
+          return ephemeralText(
+            REMOVED_COMMAND_REPLIES.get(interaction.data.name) ??
+              `Lệnh /${interaction.data.name} không còn dùng được. Tải lại Discord (Ctrl+R) để cập nhật danh sách lệnh.`,
           );
         }
 
@@ -307,8 +328,8 @@ export class InteractionRouter {
    * The announcement's button gets a **new** ephemeral message rather than an update. It sits on a
    * message the whole guild is reading, so updating would replace the announcement itself with the
    * presser's own board — the first person to press would delete it for everyone. The Auto-attend
-   * button does the same, and its panel's own buttons rewrite that private panel. Every other
-   * component is an attendance button, which does sit on a message it is entitled to rewrite.
+   * and Bond buttons do the same, and their panels' own controls rewrite that private panel. Every
+   * other component is an attendance button, which does sit on a message it is entitled to rewrite.
    *
    * A refusal is answered privately for the same reason: the `/diem-danh-ho` board is public, and a
    * bystander pressing it must not replace what the channel is reading with a sentence meant for
@@ -333,6 +354,10 @@ export class InteractionRouter {
 
     if (interaction.data.custom_id === ANNOUNCEMENT_AUTO_ATTEND_ID) {
       return openAutoAttend(callerDiscordId(interaction), this.deps);
+    }
+
+    if (interaction.data.custom_id === ANNOUNCEMENT_BOND_ID) {
+      return openBondPanel(interaction, this.deps);
     }
 
     // Old POV messages still carry the Insight button; answer it instead of letting Discord fail it.
@@ -365,6 +390,15 @@ export class InteractionRouter {
 
     if (interaction.data.custom_id === AUTO_ATTEND_OFF_ID) {
       return switchAutoAttend(callerDiscordId(interaction), false, this.deps);
+    }
+
+    // Both selects sit on the private panel the Bond button opened.
+    if (interaction.data.custom_id === BOND_ADD_ID) {
+      return addBonds(interaction, this.deps);
+    }
+
+    if (interaction.data.custom_id === BOND_REMOVE_ID) {
+      return removeBonds(interaction, this.deps);
     }
 
     const outcome = await handleAttendanceButton(interaction, this.deps);
@@ -529,6 +563,7 @@ export class InteractionRouter {
       povs: this.povs,
       povAnnouncer: this.povAnnouncer,
       audit: this.audit,
+      bonds: this.bonds,
     };
   }
 }

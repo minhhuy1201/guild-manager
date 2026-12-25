@@ -14,7 +14,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { ROUTES } from "@/config/routes";
 
 interface TacticHeaderProps {
-  /** The tactic's name, or a loading placeholder until it arrives */
+  /** The tactic's name, or a placeholder while it loads or after it failed to */
   title: string;
 }
 

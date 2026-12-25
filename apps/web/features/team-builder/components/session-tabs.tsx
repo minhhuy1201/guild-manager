@@ -68,7 +68,7 @@ export function SessionTabs({
         overridden under that same modifier - otherwise the row of session cards is squeezed to 32px
         and spills over the "Trận 1 / Tạo trận 2" row below it.
       */}
-      <TabsList className="grid w-full gap-2 border-0 bg-transparent p-0 shadow-none dark:bg-transparent group-data-horizontal/tabs:h-auto sm:grid-cols-2 lg:grid-cols-3">
+      <TabsList className="grid w-full grid-cols-1 gap-2 border-0 bg-transparent p-0 shadow-none dark:bg-transparent group-data-horizontal/tabs:h-auto sm:grid-cols-2 lg:grid-cols-3">
         {sessions.map((session) => {
           const subtitle = getSessionSubtitle(session);
           const progress = matchProgress(session.matches, slotCount);

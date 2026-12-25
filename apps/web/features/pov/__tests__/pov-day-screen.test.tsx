@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GuildClass } from "@guild/shared/enums";
 import type { PovDayDetail, PovRow } from "@guild/shared/schemas";
 
+import { ApiError } from "@/lib/api-client";
+
 const { usePovDay } = vi.hoisted(() => ({ usePovDay: vi.fn() }));
 
 vi.mock("../hooks/use-pov", () => ({ usePovDay }));
@@ -64,6 +66,23 @@ afterEach(cleanup);
 const LOADED = { isPending: false, isError: false, error: null, refetch: vi.fn(), data: DETAIL };
 
 describe("PovDayScreen", () => {
+  it.each([
+    [404, ["/pov"], false],
+    [500, [], true],
+  ])("on a %i offers the way out it can use", (statusCode, links, canRetry) => {
+    usePovDay.mockReturnValue({
+      ...LOADED,
+      data: undefined,
+      isError: true,
+      error: new ApiError("Hỏng rồi.", statusCode),
+    });
+
+    render(<PovDayScreen sessionId="s1" />);
+
+    expect(screen.queryAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(links);
+    expect(screen.queryByRole("button", { name: "Thử lại" }) !== null).toBe(canRetry);
+  });
+
   it("titles the page with the API label and groups POVs by match, each row one link", () => {
     usePovDay.mockReturnValue(LOADED);
 

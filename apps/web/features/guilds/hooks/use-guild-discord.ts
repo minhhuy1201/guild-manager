@@ -18,7 +18,7 @@ import {
 import { guildKeys } from "../api/guilds-keys";
 
 /**
- * Query the active Guild's Discord role and channels.
+ * Query the active Guild's Discord role, channels and class channels.
  * @returns The TanStack query result
  */
 export function useGuildDiscordConfig() {
@@ -55,7 +55,7 @@ export function useClassRoles(isEnabled: boolean) {
 }
 
 /**
- * The save of the active Guild's role and channels.
+ * The save of the active Guild's role, channels and class channels.
  * @returns The TanStack mutation (use mutateAsync to catch backend errors)
  */
 export function useUpdateGuildDiscordConfig() {

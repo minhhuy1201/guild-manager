@@ -10,6 +10,7 @@ import {
 const LINKS = {
   webOrigin: 'https://mmgh-nth.vercel.app',
   guildRoleId: '999888777',
+  guildId: 'lon-ton',
 };
 
 /** Monday 2026-08-31 00:00 VN — the week every fixture below belongs to. */
@@ -140,7 +141,7 @@ describe('buildAnnouncement', () => {
     expect(description).not.toContain('🎮');
   });
 
-  it('bốn nút: điểm danh mang custom_id hằng số, mở web là link button', () => {
+  it('năm nút: điểm danh mang custom_id hằng số, mở web là link button', () => {
     const payload = buildAnnouncement([session()], LINKS);
     const [attendance, , , website] = payload.components![0].components;
 
@@ -153,12 +154,12 @@ describe('buildAnnouncement', () => {
     // Not the bare origin: signed out, the bare origin is the guild's landing page, which is right
     // for a stranger typing the domain and wrong for this button - everyone reading it is already
     // in the guild's Discord and on their way to mark attendance. Going through the login page with
-    // a redirect back to "/" sends both audiences where they belong.
+    // a redirect to the attendance page of this Guild sends both audiences where they belong.
     expect(website).toEqual({
       type: 2,
       style: BUTTON_STYLE.link,
       label: '🌐 Mở website',
-      url: 'https://mmgh-nth.vercel.app/dang-nhap?redirect=%2F',
+      url: 'https://mmgh-nth.vercel.app/dang-nhap?redirect=%2Fdiem-danh%3Fbang%3Dlon-ton',
     });
   });
 

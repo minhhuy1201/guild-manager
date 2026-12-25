@@ -95,7 +95,7 @@ export function AttendanceHistoryScope() {
 
   return (
     <Card variant="inset" className="py-3">
-      <CardContent className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+      <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
         <div className="flex flex-col gap-1.5">
           <FieldLabel htmlFor={`${SCOPE}-week`} icon={<CalendarRange />}>
             Tuần

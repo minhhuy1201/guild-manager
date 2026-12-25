@@ -132,7 +132,8 @@ export function TeamColumn({
           </div>
         </div>
       </CardHeader>
-      <CardContent className="flex flex-col gap-2 px-3">
+      {/* The Bond lines read a team's edges off this list to run between the columns. */}
+      <CardContent data-bond-team className="flex flex-col gap-2 px-3">
         {slots.map((slot) => {
           const character = occupants.get(slot.id);
 

@@ -3,7 +3,12 @@ import { GuildRole } from '@guild/shared/enums';
 import { TOKEN_TYPE } from '../../../common';
 import type { CommandDeps, MessagePayload } from '../commands/command.types';
 import { nhacDiemDanhCommand } from '../commands/nhac-diem-danh.command';
-import { INTERACTION_RESPONSE_TYPE, MESSAGE_FLAG } from '../discord.constants';
+import {
+  INTERACTION_RESPONSE_TYPE,
+  MAX_CONTENT_LENGTH,
+  MESSAGE_FLAG,
+} from '../discord.constants';
+import { DiscordApiError } from '../discord-rest';
 import type { ReminderOutcome } from '../reminder.service';
 
 /** The active Guild every call in this spec acts in. */
@@ -99,15 +104,12 @@ describe('/nhac-diem-danh', () => {
       status: 'sent',
       sessionCount: 2,
       missingCount: 5,
-      deliveredCount: 4,
       unlinked: [],
-      blocked: [],
-      unsent: [],
     });
 
     const message = await finalMessage(deps);
 
-    expect(message.content).toBe('Đã nhắc 4/5 người cho 2 ngày đánh.');
+    expect(message.content).toBe('Đã nhắc 5 người cho 2 ngày đánh.');
   });
 
   it('không chọn phạm vi thì chạy đúng luật của cron', async () => {
@@ -143,18 +145,22 @@ describe('/nhac-diem-danh', () => {
       status: 'nothing-due',
     });
 
-    await expect(
-      nhacDiemDanhCommand.execute(
-        {
-          ...INTERACTION,
-          data: {
-            name: 'nhac-diem-danh',
-            options: [{ name: 'pham-vi', value: 'month' }],
-          },
+    const reply = await nhacDiemDanhCommand.execute(
+      {
+        ...INTERACTION,
+        data: {
+          name: 'nhac-diem-danh',
+          options: [{ name: 'pham-vi', value: 'month' }],
         },
-        deps,
-      ),
-    ).rejects.toThrow('pham-vi');
+      },
+      deps,
+    );
+
+    expect(reply.data).toEqual({
+      content:
+        'Thiếu hoặc sai mục "pham-vi" của /nhac-diem-danh. Tải lại Discord (Ctrl+R) rồi gõ lại lệnh; vẫn lỗi thì báo Admin.',
+      flags: MESSAGE_FLAG.ephemeral,
+    });
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -178,22 +184,68 @@ describe('/nhac-diem-danh', () => {
     expect(message.content).toContain('đủ');
   });
 
-  it('nêu tên ba nhóm không nhận được', async () => {
+  it('nêu tên người chưa liên kết Discord', async () => {
     const { deps } = makeDeps(actor(GuildRole.ADMIN), {
       status: 'sent',
       sessionCount: 1,
-      missingCount: 4,
-      deliveredCount: 1,
-      unlinked: ['Chim Sẻ'],
-      blocked: ['Cún Con'],
-      unsent: ['Mèo Béo'],
+      missingCount: 2,
+      unlinked: ['Chim Sẻ', 'Cún Con'],
     });
 
     const message = await finalMessage(deps);
 
-    expect(message.content).toContain('Chim Sẻ');
-    expect(message.content).toContain('Cún Con');
-    expect(message.content).toContain('Mèo Béo');
+    expect(message.content).toBe(
+      'Đã nhắc 2 người cho 1 ngày đánh.\n- Chưa liên kết Discord: Chim Sẻ, Cún Con',
+    );
+  });
+
+  it('cắt danh sách chưa liên kết theo giới hạn ký tự', async () => {
+    const { deps } = makeDeps(actor(GuildRole.ADMIN), {
+      status: 'sent',
+      sessionCount: 1,
+      missingCount: 400,
+      unlinked: Array.from(
+        { length: 400 },
+        (_, index) => `Thành Viên Số ${index} Tên Hơi Dài`,
+      ),
+    });
+
+    const message = await finalMessage(deps);
+
+    expect(message.content.length).toBeLessThanOrEqual(MAX_CONTENT_LENGTH);
+    expect(message.content).toContain('người nữa');
+  });
+
+  it('chưa chọn channel Bang chiến thì nói cách sửa', async () => {
+    const { deps } = makeDeps(actor(GuildRole.ADMIN), { status: 'no-channel' });
+
+    const message = await finalMessage(deps);
+
+    expect(message.content).toContain('Bang chiến');
+    expect(message.content).toContain('Thiết lập / Bang hội');
+    expect(message.content).not.toContain('/cau-hinh-kenh');
+  });
+
+  it('Discord trả 403 thì nêu quyền cần bật', async () => {
+    const { deps, run } = makeDeps(actor(GuildRole.ADMIN), {
+      status: 'nothing-due',
+    });
+    run.mockRejectedValue(new DiscordApiError(403, '1', '{}'));
+
+    const message = await finalMessage(deps);
+
+    expect(message.content).toContain('View Channel');
+    expect(message.content).toContain('Embed Links');
+  });
+
+  it('lỗi khác đi theo đường lỗi chung của router', async () => {
+    const boom = new DiscordApiError(500, '1', '{}');
+    const { deps, run } = makeDeps(actor(GuildRole.ADMIN), {
+      status: 'nothing-due',
+    });
+    run.mockRejectedValue(boom);
+
+    await expect(finalMessage(deps)).rejects.toBe(boom);
   });
 
   it('thành viên thường bị từ chối và không chạy gì', async () => {

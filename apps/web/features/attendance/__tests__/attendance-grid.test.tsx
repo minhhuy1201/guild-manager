@@ -9,6 +9,7 @@ import type {
 } from "@guild/shared/schemas";
 
 import { toastSuccess } from "@/components/shared/toast";
+import { hasUnsavedWork } from "@/hooks/use-unsaved-work";
 import { ApiError } from "@/lib/api-client";
 import { recordKey } from "../lib/record-key";
 import { useAttendanceFilterStore } from "../store/attendance-filter-store";
@@ -328,6 +329,7 @@ describe("AttendanceGrid - admin bấm thẳng vào ô", () => {
     window.dispatchEvent(event);
 
     expect(event.defaultPrevented).toBe(true);
+    expect(hasUnsavedWork()).toBe(true);
   });
 
   it("member không bấm được ô nào", () => {

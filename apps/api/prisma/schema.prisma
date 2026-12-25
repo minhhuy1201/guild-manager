@@ -79,7 +79,6 @@ enum Capability {
 enum GrantableCommand {
   DIEM_DANH_HO
   CHAO_MUNG
-  CAU_HINH_KENH
   THONG_BAO
   NHAC_DIEM_DANH
   KHAO_SAT_LUU_PHAI
@@ -110,6 +109,7 @@ model Guild {
   catRaceEvents    CatRaceEvent[]
   classSurveys     ClassSurvey[]
   botChannels      BotChannel[]
+  classChannels    ClassChannel[]
   guests           Guest[]
 }
 
@@ -149,6 +149,8 @@ model Character {
   leaves             Leave[]
   autoAttendPeriods  AutoAttendPeriod[]
   classSurveyAnswers ClassSurveyAnswer[]
+  bondsAsA           Bond[]              @relation("BondCharacterA")
+  bondsAsB           Bond[]              @relation("BondCharacterB")
 
   catRaceParticipants CatRaceParticipant[]
   catRaceEntrants     CatRaceEntrant[]
@@ -423,8 +425,8 @@ model Guest {
 /// A Discord channel one Guild's bot messages go to, keyed `(guildId, purpose)`.
 ///
 /// Configuration of one Guild like TeamName. A purpose with no row is not configured yet: an Admin
-/// picks it in the "Bang hội" settings tab, or types `/cau-hinh-kenh` in the channel. Rows from
-/// before the Federation belong to `giang-ho`. Read and written only through `GuildsService`.
+/// picks it in the "Bang hội" settings tab. Rows from before the Federation belong to `giang-ho`.
+/// Read and written only through `GuildsService`.
 model BotChannel {
   /// The Guild whose messages go to this channel. Restrict: a Guild is never deleted.
   guildId   String
@@ -435,6 +437,23 @@ model BotChannel {
   updatedAt DateTime          @updatedAt
 
   @@id([guildId, purpose])
+}
+
+/// The Discord chat channel of one class in one Guild, keyed `(guildId, guildClass)`.
+///
+/// Configuration of one Guild like BotChannel. A class with no row has no channel picked. Two classes
+/// may share a channel, so `channelId` is not unique. The bot only links to it, never posts there.
+/// Read and written only through `GuildsService`.
+model ClassChannel {
+  /// The Guild whose class chat this is. Restrict: a Guild is never deleted.
+  guildId    String
+  guild      Guild      @relation(fields: [guildId], references: [id], onDelete: Restrict)
+  guildClass GuildClass
+  /// Discord channel id (a snowflake).
+  channelId  String
+  updatedAt  DateTime   @updatedAt
+
+  @@id([guildId, guildClass])
 }
 
 /// The Discord role that marks one class, for the whole Federation: a sign-in maps a member's class
@@ -542,6 +561,22 @@ model AutoAttendPeriod {
   character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
 
   @@index([characterId])
+}
+
+/// A pair of members with a "Nhất Tuyến Khiên", one row per pair whoever declared it. A pair counts
+/// only while both are in one Guild; the row outlives a move so the Bond returns with the member.
+/// CHECK ("characterAId" < "characterBId") by byte order is written by hand in the migration,
+/// because Prisma cannot express it: it stops a reversed duplicate and a Bond with oneself.
+model Bond {
+  characterAId String
+  characterBId String
+  createdAt    DateTime @default(now())
+
+  characterA Character @relation("BondCharacterA", fields: [characterAId], references: [id], onDelete: Cascade)
+  characterB Character @relation("BondCharacterB", fields: [characterBId], references: [id], onDelete: Cascade)
+
+  @@id([characterAId, characterBId])
+  @@index([characterBId])
 }
 
 /// How sure a member is about a planned class change. Values must match the ClassChangeConfidence enum in packages/shared/enums.

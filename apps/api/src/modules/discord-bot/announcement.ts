@@ -1,5 +1,5 @@
 import { formatVnDayMonth, shiftVnDate } from '@guild/shared/lib';
-import type { BattleSession } from '@guild/shared/schemas';
+import type { BattleSession, GuildId } from '@guild/shared/schemas';
 
 import type { GuildPingLinks, MessagePayload } from './commands/command.types';
 import { EMBED_COLOR, MAX_EMBED_DESCRIPTION_LENGTH } from './discord.constants';
@@ -71,12 +71,12 @@ function toBlock(session: BattleSession): string {
  * notifies people for mentions in the message text.
  *
  * @param sessions - Battle days of the open week, in the order they are played
- * @param links - Web origin and the guild role to mention
+ * @param links - Web origin, the guild role to mention and the Guild posting
  * @returns The message body, ready to be wrapped by `publicMessage`
  */
 export function buildAnnouncement(
   sessions: readonly BattleSession[],
-  links: GuildPingLinks,
+  links: GuildPingLinks & { guildId: GuildId },
 ): MessagePayload {
   const heading =
     sessions.length > 0
@@ -108,7 +108,7 @@ export function buildAnnouncement(
         footer: { text: FOOTER },
       },
     ],
-    components: [buildEntryButtons(links.webOrigin)],
+    components: [buildEntryButtons(links.webOrigin, links.guildId)],
     allowed_mentions: { roles: [links.guildRoleId] },
   };
 }

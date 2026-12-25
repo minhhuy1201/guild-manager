@@ -1003,6 +1003,19 @@ describe('CharactersService', () => {
       await expect(service.findByDiscordId('111')).resolves.toBeNull();
     });
 
+    it('tra nhiều Discord ID trong một lần đọc', async () => {
+      const linked = { ...ROW, discordId: '111' };
+      prisma.character.findMany.mockResolvedValue([linked]);
+
+      await expect(service.findByDiscordIds(['111', '222'])).resolves.toEqual([
+        linked,
+      ]);
+      expect(prisma.character.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.character.findMany).toHaveBeenCalledWith({
+        where: { discordId: { in: ['111', '222'] } },
+      });
+    });
+
     it('ghi lại tên Discord, avatar và thời điểm đăng nhập gần nhất', async () => {
       const at = new Date('2026-08-24T10:00:00.000Z');
 
@@ -1124,7 +1137,7 @@ describe('CharactersService', () => {
       });
     });
 
-    it('Quản lý mất Grants nhưng vẫn là Quản lý', async () => {
+    it('Quản lý thành bang chúng và mất Grants', async () => {
       prisma.character.findUnique.mockResolvedValue({
         ...ROW,
         guildId: GUILD,
@@ -1135,7 +1148,7 @@ describe('CharactersService', () => {
 
       expect(prisma.character.update.mock.calls[0][0].data).toEqual({
         guildId: 'lon-ton',
-        role: GuildRole.MANAGER,
+        role: GuildRole.MEMBER,
         capabilities: [],
         grantedCommands: [],
       });
@@ -1197,6 +1210,172 @@ describe('CharactersService', () => {
       expect(prisma.formationSlot.deleteMany).not.toHaveBeenCalled();
       expect(prisma.battleSession.update).not.toHaveBeenCalled();
       expect(prisma.character.update).toHaveBeenCalled();
+    });
+  });
+
+  describe('chuyển bang kèm đổi vai', () => {
+    /** The one member row, which every write changes so the move reads what the edit left. */
+    let row: typeof ROW;
+
+    /**
+     * Start the member in the source Guild with a role and its Grants.
+     * @param role - Role stored before the save
+     * @param grants - Capabilities stored before the save
+     */
+    function memberIs(role: GuildRole, grants: Capability[] = []): void {
+      row = { ...ROW, role, capabilities: grants };
+    }
+
+    beforeEach(() => {
+      memberIs(GuildRole.MEMBER);
+      prisma.character.findUnique.mockImplementation(() =>
+        Promise.resolve(row),
+      );
+      prisma.character.update.mockImplementation(({ data }) => {
+        row = { ...row, ...data };
+
+        return Promise.resolve(row);
+      });
+      prisma.character.count.mockResolvedValue(0);
+    });
+
+    /** Save the Admin's dialog with a move to Lon Ton. */
+    function moveWith(input: {
+      role?: GuildRole;
+      capabilities?: Capability[];
+      grantedCommands?: GrantableCommand[];
+    }) {
+      return service.update(
+        GUILD,
+        ROW.id,
+        { guildId: 'lon-ton', ...input },
+        ADMIN,
+      );
+    }
+
+    it('bổ nhiệm Đương Gia cùng lúc chuyển bang thì giữ vai ở bang đích', async () => {
+      const member = await moveWith({ role: GuildRole.GUILD_LEADER });
+
+      expect(member).toMatchObject({
+        guildId: 'lon-ton',
+        role: GuildRole.GUILD_LEADER,
+      });
+    });
+
+    it('đếm ghế Đương Gia ở bang đích: bang cũ đủ ghế không cản', async () => {
+      prisma.character.count.mockImplementation(
+        ({ where }: { where: { guildId?: string } }) =>
+          Promise.resolve(where.guildId === GUILD ? 5 : 4),
+      );
+
+      await expect(
+        moveWith({ role: GuildRole.GUILD_LEADER }),
+      ).resolves.toMatchObject({ role: GuildRole.GUILD_LEADER });
+      expect(prisma.character.count).toHaveBeenLastCalledWith({
+        where: { guildId: 'lon-ton', role: GuildRole.GUILD_LEADER },
+      });
+    });
+
+    it('bang đích đủ ghế Đương Gia thì từ chối, không ghi gì, kể cả bang', async () => {
+      prisma.character.count.mockResolvedValue(5);
+
+      await expect(moveWith({ role: GuildRole.GUILD_LEADER })).rejects.toThrow(
+        'Bang này đã đủ 5 Đương Gia.',
+      );
+      expect(prisma.character.update).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('bổ nhiệm Quản lý cùng lúc chuyển bang thì giữ vai và quyền đã gửi', async () => {
+      const member = await moveWith({
+        role: GuildRole.MANAGER,
+        capabilities: [Capability.TACTICS],
+        grantedCommands: [GrantableCommand.THONG_BAO],
+      });
+
+      expect(member).toMatchObject({
+        guildId: 'lon-ton',
+        role: GuildRole.MANAGER,
+        capabilities: [Capability.TACTICS],
+        grantedCommands: [GrantableCommand.THONG_BAO],
+      });
+    });
+
+    it('vai gửi lại y nguyên: Đương Gia về Member ở bang đích', async () => {
+      memberIs(GuildRole.GUILD_LEADER);
+
+      const member = await moveWith({ role: GuildRole.GUILD_LEADER });
+
+      expect(member).toMatchObject({
+        guildId: 'lon-ton',
+        role: GuildRole.MEMBER,
+      });
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it('vai gửi lại y nguyên: Quản lý thành bang chúng, mất quyền', async () => {
+      memberIs(GuildRole.MANAGER, [Capability.TACTICS]);
+
+      const member = await moveWith({
+        role: GuildRole.MANAGER,
+        capabilities: [Capability.TACTICS],
+      });
+
+      expect(member).toMatchObject({
+        guildId: 'lon-ton',
+        role: GuildRole.MEMBER,
+        capabilities: [],
+      });
+    });
+
+    it('vai gửi lại y nguyên: Admin vẫn là Admin', async () => {
+      memberIs(GuildRole.ADMIN);
+
+      const member = await moveWith({ role: GuildRole.ADMIN });
+
+      expect(member).toMatchObject({
+        guildId: 'lon-ton',
+        role: GuildRole.ADMIN,
+      });
+    });
+
+    it('hạ Admin cuối cùng kèm chuyển bang vẫn bị từ chối', async () => {
+      memberIs(GuildRole.ADMIN);
+
+      await expect(moveWith({ role: GuildRole.MEMBER })).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.character.update).not.toHaveBeenCalled();
+    });
+
+    it('nhật ký hai bang ghi vai cuối cùng', async () => {
+      const onChange = jest.fn();
+
+      await service.update(
+        GUILD,
+        ROW.id,
+        { guildId: 'lon-ton', role: GuildRole.GUILD_LEADER },
+        ADMIN,
+        onChange,
+      );
+
+      const change = {
+        before: { guildId: GUILD, role: GuildRole.MEMBER },
+        after: { guildId: 'lon-ton', role: GuildRole.GUILD_LEADER },
+      };
+      expect(onChange).toHaveBeenCalledWith({
+        before: expect.objectContaining(change.before) as unknown,
+        after: expect.objectContaining(change.after) as unknown,
+      });
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          guildId: 'lon-ton',
+          change: {
+            before: expect.objectContaining(change.before) as unknown,
+            after: expect.objectContaining(change.after) as unknown,
+          },
+        }),
+      );
     });
   });
 

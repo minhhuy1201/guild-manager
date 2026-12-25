@@ -64,9 +64,9 @@ _Avoid_: message, extra announcement, thông báo thêm
 ## Attendance on Discord
 
 **Attendance reminder** (UI: "Nhắc điểm danh"):
-A direct message to one guild character, of any role, listing the battle days whose attendance deadline is near and that
-they have not answered yet.
-_Avoid_: ping, nhắc chung, DM
+A message posted into a **Guild**'s battle channel that pings the characters, of any role, who have not answered the
+battle days whose attendance deadline is near.
+_Avoid_: ping (the mention inside it, not the message), DM, nhắc riêng
 
 ## Cat race
 
@@ -151,6 +151,12 @@ A player from outside the **Guild**, known only by a name and a class, whom a **
 its own list to fill places in scrim line-ups. A Guest never signs in, never answers attendance,
 and never plays in a Guild War.
 _Avoid_: outsider, sub, mercenary, ngoại bang, guest member
+
+**Bond** (UI: "Nhất Tuyến Khiên"):
+A pair of Members of one **Guild** whose characters are close enough in the game to get a stat bonus
+when they stand in the same team. It has no direction and no level: either Member may declare it or
+remove it for both.
+_Avoid_: friendship, intimacy, link, thân mật
 
 ## Tactics
 

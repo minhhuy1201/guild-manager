@@ -5,6 +5,7 @@ import type {
   LeaveService,
 } from '../../attendance/attendance.public';
 import type { AuditService } from '../../audit/audit.public';
+import type { BondsService } from '../../bonds/bonds.public';
 import type { BattleSessionsService } from '../../battle-sessions/battle-sessions.public';
 import type { CharactersService } from '../../characters/characters.public';
 import type { ClassSurveyService } from '../../class-survey/class-survey.public';
@@ -96,12 +97,22 @@ export interface StringSelectComponent {
   custom_id: string;
   placeholder: string;
   options: SelectOption[];
+  /** Most options one selection may hold; Discord defaults to 1 */
+  max_values?: number;
+}
+
+/** A drop-down of the server's members, alone in its action row like a string select. */
+export interface UserSelectComponent {
+  type: (typeof COMPONENT_TYPE)['userSelect'];
+  custom_id: string;
+  placeholder: string;
+  max_values: number;
 }
 
 /** A horizontal strip of components. Discord allows at most 5 of these per message. */
 export interface ActionRow {
   type: (typeof COMPONENT_TYPE)['actionRow'];
-  components: (ButtonComponent | StringSelectComponent)[];
+  components: (ButtonComponent | StringSelectComponent | UserSelectComponent)[];
 }
 
 /**
@@ -243,6 +254,8 @@ export interface CommandDeps {
   leaves: LeaveService;
   autoAttend: AutoAttendService;
   classSurveys: ClassSurveyService;
+  /** Who the caller has a "Nhất Tuyến Khiên" with, for the bond panel */
+  bonds: BondsService;
   battleSessions: BattleSessionsService;
   characters: CharactersService;
   actors: ActorResolver;

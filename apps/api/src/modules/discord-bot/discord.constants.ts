@@ -52,6 +52,8 @@ export const COMPONENT_TYPE = {
   /** A drop-down of fixed options; sits alone in its action row */
   stringSelect: 3,
   textInput: 4,
+  /** A drop-down of the server's members; sits alone in its action row */
+  userSelect: 5,
   /** Wraps one input inside a modal and gives it a caption */
   label: 18,
 } as const;
@@ -110,6 +112,9 @@ export const COMMAND_OPTION_TYPE = {
  * battle day, so this is the number of days it can offer buttons for.
  */
 export const MAX_ACTION_ROWS = 5;
+
+/** The most options a select offers, and the most values one selection sends. */
+export const MAX_SELECT_OPTIONS = 25;
 
 /** Discord rejects the whole message when `content` exceeds this. */
 export const MAX_CONTENT_LENGTH = 2000;

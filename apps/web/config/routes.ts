@@ -52,3 +52,12 @@ export function povDayPath(sessionId: string): string {
 export function povPath(id: string): string {
   return `${ROUTES.pov}/${encodeURIComponent(id)}`;
 }
+
+/**
+ * Path of the feature a page belongs to: "/pov/tran/abc" gives "/pov".
+ * @param pathname - Path of any page
+ * @returns The feature's own page, equal to `pathname` when already there
+ */
+export function sectionPath(pathname: string): string {
+  return `/${pathname.split("/")[1]}`;
+}
