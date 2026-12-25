@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 const TRIGGER_ID = "audit-day-range";
 const LABEL_ID = `${TRIGGER_ID}-label`;
+const VALUE_ID = `${TRIGGER_ID}-value`;
 
 /** Quick ranges ending today; `days` counts today itself. */
 const PRESETS = [
@@ -117,11 +118,11 @@ export function AuditDayRange({ from, to, onChange }: AuditDayRangeProps) {
           <PopoverTrigger
             ref={triggerRef}
             // The label alone would be the whole name, hiding the chosen range from a screen reader.
-            aria-labelledby={`${LABEL_ID} ${TRIGGER_ID}`}
+            aria-labelledby={`${LABEL_ID} ${VALUE_ID}`}
             render={<Button type="button" variant="outline" size="lg" id={TRIGGER_ID} />}
             className="w-full justify-between px-3.5 font-normal"
           >
-            <span className={cn("truncate", !hasRange && "text-muted-foreground")}>
+            <span id={VALUE_ID} className={cn("truncate", !hasRange && "text-muted-foreground")}>
               {rangeText(from, to)}
             </span>
             <ChevronDown className="size-4" />
