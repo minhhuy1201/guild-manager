@@ -279,4 +279,22 @@ describe("MembersPanel - khai hộ Nhất Tuyến Khiên", () => {
     expect(api.saveMemberBonds).not.toHaveBeenCalled();
     expect(toastSuccess).not.toHaveBeenCalled();
   });
+
+  it("drops a pick that someone else saved while the dialog was open", async () => {
+    renderPanel();
+    openDialog();
+    await pick("Dũng");
+
+    saved = [bondWith("Dũng")];
+    await client.invalidateQueries();
+
+    await waitFor(() =>
+      expect(screen.queryByText("sẽ thêm")).toBeNull()
+    );
+    press("Lưu");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).toBeNull()
+    );
+    expect(api.saveMemberBonds).not.toHaveBeenCalled();
+  });
 });

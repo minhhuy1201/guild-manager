@@ -150,8 +150,7 @@ describe('BondsController', () => {
     expect(request.auditChange).toEqual(names);
   });
 
-  // Declaring on one's own row is declaring for oneself, which is not audited.
-  it('leaves only a save on the caller’s own row out of the audit log', () => {
+  it('names the member in the route as the audit target', () => {
     const handler = Object.getOwnPropertyDescriptor(
       BondsController.prototype,
       'changeForMember',

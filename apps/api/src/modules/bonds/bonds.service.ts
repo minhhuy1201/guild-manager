@@ -141,10 +141,13 @@ export class BondsService {
       throw new BadRequestException(ADD_AND_REMOVE);
     }
     await this.ensurePartners(member, add);
+    // A Bond across Guilds is hidden, not gone: a manager must not delete what no screen shows.
+    const guildIds = await this.characters.listIds(this.prisma, member.guildId);
+    const removable = remove.filter((id) => guildIds.has(id));
 
     const { before, after } = await this.prisma.$transaction(async (tx) => {
       const before = await this.listFor(member, tx);
-      await this.deleteBonds(member.id, remove, tx);
+      await this.deleteBonds(member.id, removable, tx);
       await this.createBonds(member.id, add, tx);
 
       return { before, after: await this.listFor(member, tx) };

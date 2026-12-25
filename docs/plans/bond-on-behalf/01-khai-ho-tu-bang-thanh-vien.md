@@ -47,6 +47,7 @@ Sau khi đổi `packages/shared` phải build lại gói đó và khởi động
 - [x] Hộp thoại tự khai trên trang điểm danh và bảng khai trên Discord không đổi hành vi.
 - [x] Kiểm tay trên trình duyệt, ghi lại kết quả: hàng ba nút ở bề rộng 360px không tràn và bấm được từng nút; hộp thoại
       ở giao diện tối.
+      Kết quả 2026-12-25, đạt: 360px ba nút không đè tên, giao diện tối, thêm, gỡ, Lưu, Nhật ký Trước/Sau; chưa xem bằng vai Quản lý và Đương Gia.
 - [x] `docs/architecture.md` có hai route mới, và dòng mô tả module `bonds` cùng chú thích của controller không còn nói
       mỗi người chỉ khai được cho mình.
 - [ ] Thư mục bản thử đã xoá, và không file nào còn nhắc tới nó.

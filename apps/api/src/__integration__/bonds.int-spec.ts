@@ -133,6 +133,48 @@ describe('Guild Bond pairs (real Postgres)', () => {
     },
   );
 
+  it('leaves a Bond with a member of another Guild in place', async () => {
+    const { status } = await harness.send(
+      BUILDER_A,
+      'PATCH',
+      '/bonds/members/bond-a2',
+      { add: [], remove: ['bond-b1'] },
+    );
+
+    expect(status).toBe(200);
+    await expect(
+      prisma.bond.count({
+        where: { characterAId: 'bond-a2', characterBId: 'bond-b1' },
+      }),
+    ).resolves.toBe(1);
+  });
+
+  it('does not audit a save on the caller’s own row', async () => {
+    const admin = 'bond-discord-admin';
+    await prisma.character.create({
+      data: {
+        id: 'bond-a3',
+        name: 'Admin A',
+        discordId: admin,
+        role: GuildRole.ADMIN,
+        guildClass: GuildClass.CUU_LINH,
+        guildId: GUILD_A,
+      },
+    });
+
+    const { status } = await harness.send(
+      admin,
+      'PATCH',
+      '/bonds/members/bond-a3',
+      { add: ['bond-a1'], remove: [] },
+    );
+
+    expect(status).toBe(200);
+    await expect(
+      prisma.auditEntry.count({ where: { actorDiscordId: admin } }),
+    ).resolves.toBe(0);
+  });
+
   it('returns only the pairs with both members in the active Guild', async () => {
     const { status, json } = await harness.send(BUILDER_A, 'GET', '/bonds');
 

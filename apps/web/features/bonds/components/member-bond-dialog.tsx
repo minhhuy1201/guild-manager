@@ -78,10 +78,12 @@ function MemberBondForm({ member, characters, onDone }: MemberBondFormProps) {
     .filter(({ id }) => added.includes(id) && !bondedIds.has(id))
     .map(({ id, name, guildClass }) => ({ characterId: id, name, guildClass }));
   const rows = [...bonds, ...pending];
+  // Not `added`: a refetch can save a pick or drop its member, and neither is sent then.
+  const pendingIds = pending.map(({ characterId }) => characterId);
   const candidates = characters.filter(
     ({ id }) => id !== member.id && !bondedIds.has(id) && !added.includes(id)
   );
-  const isDirty = added.length > 0 || removed.length > 0;
+  const isDirty = pendingIds.length > 0 || removed.length > 0;
 
   /**
    * Mark one member to be added.
@@ -98,7 +100,7 @@ function MemberBondForm({ member, characters, onDone }: MemberBondFormProps) {
    * @param characterId - The member of the row
    */
   function handleToggle(characterId: string) {
-    if (added.includes(characterId)) {
+    if (pendingIds.includes(characterId)) {
       setAdded(added.filter((id) => id !== characterId));
     } else if (removed.includes(characterId)) {
       setRemoved(removed.filter((id) => id !== characterId));
@@ -124,7 +126,7 @@ function MemberBondForm({ member, characters, onDone }: MemberBondFormProps) {
       }
       run={async () => {
         if (!isDirty) return;
-        await saveBonds.mutateAsync({ add: added, remove: removed });
+        await saveBonds.mutateAsync({ add: pendingIds, remove: removed });
       }}
       onDone={onDone}
     >
@@ -150,7 +152,7 @@ function MemberBondForm({ member, characters, onDone }: MemberBondFormProps) {
           ) : (
             <ul className="flex flex-col gap-2">
               {rows.map(({ characterId, name, guildClass }) => {
-                const isNew = added.includes(characterId);
+                const isNew = pendingIds.includes(characterId);
                 const isRemoved = removed.includes(characterId);
 
                 return (
