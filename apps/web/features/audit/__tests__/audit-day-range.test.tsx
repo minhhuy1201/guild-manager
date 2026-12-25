@@ -36,7 +36,7 @@ function renderFilters(patch: { from?: string; to?: string } = {}) {
 }
 
 /** The range button; its name is its label, its text the value or hint. */
-const trigger = () => screen.getByRole("button", { name: "Khoảng ngày" });
+const trigger = () => screen.getByRole("button", { name: /^Khoảng ngày/ });
 
 /** A day of the open calendar, by its Vietnamese short date. */
 function day(label: string): HTMLButtonElement {

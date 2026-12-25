@@ -21,3 +21,12 @@ export function fromDayKey(key: string): Date {
 
   return new Date(year, month - 1, day);
 }
+
+/**
+ * A day key as members read dates.
+ * @param key - `YYYY-MM-DD`
+ * @returns `dd/mm/yyyy`
+ */
+export function displayDay(key: string): string {
+  return key.split("-").reverse().join("/");
+}

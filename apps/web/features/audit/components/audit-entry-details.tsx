@@ -23,7 +23,9 @@ export function AuditEntryDetails({ entry, guilds }: AuditEntryDetailsProps) {
         { title: "Trước", value: entry.before },
         { title: "Sau", value: entry.after },
       ];
-  const blocks = [{ title: "Dữ liệu gửi lên", value: entry.payload }, ...rawChange].filter((block) => block.value !== null && block.value !== undefined);
+  const blocks = [{ title: "Dữ liệu gửi lên", value: entry.payload }, ...rawChange].filter(
+    (block) => block.value !== null && block.value !== undefined
+  );
 
   return (
     <div className="flex flex-col gap-3">

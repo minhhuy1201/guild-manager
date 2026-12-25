@@ -1,21 +1,6 @@
-const TIME_ZONE = "Asia/Ho_Chi_Minh";
+import { shiftVnDate, vnDateKey, vnParts } from "@guild/shared/lib";
 
-/** Vietnam has no daylight saving, so a day is always this long. */
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-// en-CA writes a date as YYYY-MM-DD.
-const dayKeyFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-const timeFormat = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: TIME_ZONE,
-  hour: "2-digit",
-  minute: "2-digit",
-});
+import { displayDay } from "@/lib/day-key";
 
 /**
  * The time of an entry on the Vietnam clock.
@@ -23,7 +8,9 @@ const timeFormat = new Intl.DateTimeFormat("vi-VN", {
  * @returns The time as HH:mm
  */
 export function formatAuditTime(iso: string): string {
-  return timeFormat.format(new Date(iso));
+  const { hour, minute } = vnParts(new Date(iso));
+
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
 /**
@@ -36,19 +23,19 @@ export function dayHeadings(
   entries: readonly { id: string; at: string }[],
   now: Date
 ): Map<string, string> {
-  const today = dayKeyFormat.format(now);
-  const yesterday = dayKeyFormat.format(new Date(now.getTime() - DAY_MS));
+  const today = vnDateKey(now);
+  const yesterday = vnDateKey(shiftVnDate(now, -1, 0, 0));
   const headings = new Map<string, string>();
   let previous = "";
 
   for (const entry of entries) {
-    const day = dayKeyFormat.format(new Date(entry.at));
+    const day = vnDateKey(new Date(entry.at));
     if (day === previous) continue;
     previous = day;
 
     if (day === today) headings.set(entry.id, "Hôm nay");
     else if (day === yesterday) headings.set(entry.id, "Hôm qua");
-    else headings.set(entry.id, day.split("-").reverse().join("/"));
+    else headings.set(entry.id, displayDay(day));
   }
 
   return headings;

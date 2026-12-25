@@ -1,6 +1,6 @@
 # Tổng quan: các màn hiện có dễ đọc hơn
 
-**Trạng thái:** draft, chờ người dùng duyệt cách chia ticket.
+**Trạng thái:** done.
 
 **Mục tiêu:** các màn hiện có dễ đọc hơn và bớt thao tác. Không thêm trang, API, migration hay dependency.
 

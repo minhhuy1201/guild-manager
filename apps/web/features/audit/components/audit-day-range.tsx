@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { fromDayKey, toDayKey } from "@/lib/day-key";
+import { displayDay, fromDayKey, toDayKey } from "@/lib/day-key";
 import { cn } from "@/lib/utils";
 
 const TRIGGER_ID = "audit-day-range";
+const LABEL_ID = `${TRIGGER_ID}-label`;
 
 /** Quick ranges ending today; `days` counts today itself. */
 const PRESETS = [
@@ -23,15 +24,6 @@ const PRESETS = [
 ];
 
 /**
- * A day key as members read dates.
- * @param key - `YYYY-MM-DD`
- * @returns `dd/mm/yyyy`
- */
-function displayDay(key: string): string {
-  return `${key.slice(8, 10)}/${key.slice(5, 7)}/${key.slice(0, 4)}`;
-}
-
-/**
  * The range as the button shows it; a link may carry only one end.
  * @param from - First day, empty for no bound
  * @param to - Last day, empty for no bound
@@ -39,7 +31,9 @@ function displayDay(key: string): string {
  */
 function rangeText(from: string, to: string): string {
   if (from && to) {
-    return from === to ? displayDay(from) : `${displayDay(from)} - ${displayDay(to)}`;
+    if (from === to) return displayDay(from);
+
+    return `${displayDay(from)} - ${displayDay(to)}`;
   }
 
   if (from) return `Từ ${displayDay(from)}`;
@@ -117,11 +111,13 @@ export function AuditDayRange({ from, to, onChange }: AuditDayRangeProps) {
 
   return (
     <div className="flex w-full flex-col gap-1.5 sm:w-72">
-      <Label htmlFor={TRIGGER_ID}>Khoảng ngày</Label>
+      <Label id={LABEL_ID} htmlFor={TRIGGER_ID}>Khoảng ngày</Label>
       <div className="relative">
         <Popover open={isOpen} onOpenChange={handleOpenChange}>
           <PopoverTrigger
             ref={triggerRef}
+            // The label alone would be the whole name, hiding the chosen range from a screen reader.
+            aria-labelledby={`${LABEL_ID} ${TRIGGER_ID}`}
             render={<Button type="button" variant="outline" size="lg" id={TRIGGER_ID} />}
             className="w-full justify-between px-3.5 font-normal"
           >
@@ -138,7 +134,6 @@ export function AuditDayRange({ from, to, onChange }: AuditDayRangeProps) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="max-sm:h-11"
                   onClick={() => pickPreset(days)}
                 >
                   {label}
