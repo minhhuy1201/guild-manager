@@ -108,6 +108,17 @@ describe("AuditScreen", () => {
     expect(screen.getByText("Sau")).toBeTruthy();
   });
 
+  it("dòng khai hộ hiện tên người có Bond ở khối Trước và Sau", async () => {
+    renderScreen([
+      entry({ action: "PATCH /api/bonds/members/:id", before: [], after: ["Bình", "Cường"] }),
+    ]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Chi tiết" }));
+
+    expect(screen.getByText("Trước").nextElementSibling?.textContent).toBe("[]");
+    expect(screen.getByText("Sau").nextElementSibling?.textContent).toContain("Cường");
+  });
+
   it("dòng cấp liên đoàn ghi 'Cả liên đoàn'", async () => {
     renderScreen([entry({ guildId: null, guildName: null })]);
 

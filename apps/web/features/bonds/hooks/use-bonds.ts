@@ -1,14 +1,17 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import type { BondChange } from "@guild/shared/schemas";
 
 import { useInvalidate } from "@/hooks/use-invalidate";
 import { fromAction } from "@/lib/action-result";
 import {
   addBond,
   fetchBondPairs,
+  fetchMemberBonds,
   fetchOwnBonds,
   removeBond,
+  saveMemberBonds,
 } from "../api/bonds-api";
 import { bondKeys } from "../api/bonds-keys";
 
@@ -63,6 +66,35 @@ export function useRemoveBond() {
 
   return useMutation({
     mutationFn: (characterId: string) => remove(characterId),
+    onSuccess: invalidate,
+  });
+}
+
+/**
+ * Query another member's Bonds.
+ * @param characterId - The member
+ * @returns The TanStack query result
+ */
+export function useMemberBonds(characterId: string) {
+  return useQuery({
+    queryKey: bondKeys.member(characterId),
+    queryFn: fromAction(() => fetchMemberBonds(characterId)),
+    // Dropped on close, so every opening waits for the list as it is now.
+    gcTime: 0,
+  });
+}
+
+/**
+ * The save of another member's Bonds; it stays pending until every list has refetched.
+ * @param characterId - The member
+ * @returns The TanStack mutation, taking who to add and who to remove
+ */
+export function useSaveMemberBonds(characterId: string) {
+  const invalidate = useInvalidate("bond");
+  const save = fromAction(saveMemberBonds);
+
+  return useMutation({
+    mutationFn: (change: BondChange) => save(characterId, change),
     onSuccess: invalidate,
   });
 }

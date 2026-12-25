@@ -1,6 +1,6 @@
 "use server";
 
-import type { BondPair, OwnBond } from "@guild/shared/schemas";
+import type { BondChange, BondPair, OwnBond } from "@guild/shared/schemas";
 
 import { authHeader } from "@/features/auth/server";
 import { type ActionResult, toActionResult } from "@/lib/action-result";
@@ -54,6 +54,40 @@ export async function removeBond(
     apiFetch<OwnBond[]>(`/bonds/me/${encodeURIComponent(characterId)}`, {
       method: "DELETE",
       headers: await authHeader(),
+    })
+  );
+}
+
+/**
+ * Get another member's Bonds, for whoever may edit their row.
+ * @param characterId - The member
+ * @returns The members on the other side, ordered by name
+ */
+export async function fetchMemberBonds(
+  characterId: string
+): Promise<ActionResult<OwnBond[]>> {
+  return toActionResult(async () =>
+    apiFetch<OwnBond[]>(`/bonds/members/${encodeURIComponent(characterId)}`, {
+      headers: await authHeader(),
+    })
+  );
+}
+
+/**
+ * Save another member's Bonds, all or nothing.
+ * @param characterId - The member
+ * @param change - Who to add and who to remove
+ * @returns The member's Bonds after the change
+ */
+export async function saveMemberBonds(
+  characterId: string,
+  change: BondChange
+): Promise<ActionResult<OwnBond[]>> {
+  return toActionResult(async () =>
+    apiFetch<OwnBond[]>(`/bonds/members/${encodeURIComponent(characterId)}`, {
+      method: "PATCH",
+      headers: await authHeader(),
+      body: JSON.stringify(change),
     })
   );
 }

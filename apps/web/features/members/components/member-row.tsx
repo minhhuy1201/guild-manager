@@ -1,11 +1,13 @@
 "use client";
 
+import { HeartHandshake } from "lucide-react";
 import { GuildRole, GUILD_ROLE_LABEL } from "@guild/shared/enums";
 import type { GuildMember } from "@guild/shared/schemas";
 
 import {
   DeleteAction,
   EditAction,
+  RowActionButton,
   RowActions,
 } from "@/components/shared/action-buttons";
 import { GuildClassIcon } from "@/components/shared/guild-class-icon";
@@ -33,6 +35,8 @@ interface MemberRowProps {
   member: GuildMember;
   /** What the viewer may do to this row */
   access: MemberAccess;
+  /** Called on the Bond button */
+  onBonds: (member: GuildMember) => void;
   /** Called on Edit */
   onEdit: (member: GuildMember) => void;
   /** Called on Delete */
@@ -43,6 +47,7 @@ interface MemberRowProps {
  * One member row in the management table. Read-only: every change goes through the member form.
  * @param props.member - Member of this row
  * @param props.access - What the viewer may do to this row
+ * @param props.onBonds - Called on the Bond button
  * @param props.onEdit - Called on Edit
  * @param props.onDelete - Called on Delete
  * @returns The table row
@@ -50,6 +55,7 @@ interface MemberRowProps {
 export function MemberRow({
   member,
   access,
+  onBonds,
   onEdit,
   onDelete,
 }: MemberRowProps) {
@@ -82,7 +88,12 @@ export function MemberRow({
       </TableCell>
       <TableCell className={cn("text-center", ACTIONS_COLUMN)}>
         {access.canEdit ? (
-          <RowActions>
+          <RowActions className="max-sm:gap-0">
+            <RowActionButton
+              label={`Nhất Tuyến Khiên của ${member.name}`}
+              icon={<HeartHandshake className="size-4" />}
+              onClick={() => onBonds(member)}
+            />
             <EditAction
               label={`Sửa ${member.name}`}
               onClick={() => onEdit(member)}

@@ -41,6 +41,7 @@ function renderRow(
         <MemberRow
           member={member}
           access={access}
+          onBonds={vi.fn()}
           onEdit={vi.fn()}
           onDelete={vi.fn()}
         />

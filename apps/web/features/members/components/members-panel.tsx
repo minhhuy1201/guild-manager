@@ -16,6 +16,7 @@ import { combineQueries } from "@/lib/query-group";
 import { matchesRosterFilter, type RosterFilter } from "@/lib/roster-filter";
 import { useMembers } from "../hooks/use-members";
 import { useSession } from "@/features/auth";
+import { MemberBondDialog } from "@/features/bonds";
 import { isUnlinked } from "../lib/unlinked";
 import { cn } from "@/lib/utils";
 import { ACTIONS_COLUMN, DISCORD_COLUMN, MEMBER_COLUMN_CLASSES } from "../lib/columns";
@@ -42,6 +43,7 @@ export function MembersPanel() {
   const [editing, setEditing] = useState<GuildMember | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleting, setDeleting] = useState<GuildMember | null>(null);
+  const [bonding, setBonding] = useState<GuildMember | null>(null);
 
   const [unlinkedOnly, setUnlinkedOnly] = useState(false);
 
@@ -124,6 +126,7 @@ export function MembersPanel() {
             key={member.id}
             member={member}
             access={memberAccess(session?.role, member)}
+            onBonds={setBonding}
             onEdit={(target) => {
               setEditing(target);
               setFormOpen(true);
@@ -139,6 +142,11 @@ export function MembersPanel() {
         open={formOpen}
         member={editing}
         onOpenChange={setFormOpen}
+      />
+      <MemberBondDialog
+        member={bonding}
+        characters={allMembers}
+        onClose={() => setBonding(null)}
       />
       <DeleteMemberDialog member={deleting} onClose={() => setDeleting(null)} />
     </div>

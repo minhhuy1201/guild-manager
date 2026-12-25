@@ -31,6 +31,17 @@ export const characterIdOf: SelfServiceTarget = (request) => {
 };
 
 /**
+ * The target of a request whose route names a member in `:id`.
+ * @param request - The request
+ * @returns The member id
+ */
+export const paramIdOf: SelfServiceTarget = (request) => {
+  const { id } = request.params;
+
+  return typeof id === 'string' ? id : undefined;
+};
+
+/**
  * The target of a request whose handler reported the member it acted on (`auditTargetId`), for a
  * route that names the record rather than the member. Nothing reported means the handler did not
  * get that far, and the interceptor treats the call as the caller's own.

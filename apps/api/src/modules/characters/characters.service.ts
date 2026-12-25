@@ -178,6 +178,36 @@ export class CharactersService {
   }
 
   /**
+   * A member of the active Guild whose row the caller may edit, for a module that changes something
+   * of theirs under the same rule as "Sửa thành viên".
+   * @param guildId - The active Guild; a member of another Guild reads as missing
+   * @param id - Member id
+   * @param actor - The caller
+   * @returns The member row
+   * @throws NotFoundException when no such member exists in the active Guild
+   * @throws ForbiddenException when `memberWriteDenial` refuses the row
+   */
+  async requireEditable(
+    guildId: GuildId,
+    id: string,
+    actor: Pick<JwtPayload, 'role'>,
+  ): Promise<GuildMemberRow> {
+    const member = await this.prisma.character.findUnique({
+      where: { id, guildId },
+    });
+    if (!member) throw new NotFoundException(NOT_FOUND);
+    refuseWhenDenied(
+      memberWriteDenial(
+        actor.role,
+        { role: member.role as GuildRole },
+        undefined,
+      ),
+    );
+
+    return member;
+  }
+
+  /**
    * Add a member to the active Guild; the id is system-generated.
    * @param guildId - The active Guild, which the member joins
    * @param input - Name, class and optionally the Discord ID
