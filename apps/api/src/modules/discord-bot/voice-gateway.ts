@@ -4,8 +4,10 @@ import { z } from 'zod';
 /** Gateway opcodes the one-shot read uses. */
 const GATEWAY_OP = { dispatch: 0, identify: 2, invalidSession: 9, hello: 10 };
 
-/** `GUILDS | GUILD_VOICE_STATES`: neither is privileged. */
-const INTENTS = (1 << 0) | (1 << 7);
+/** Discord's gateway intent bits the read asks for; neither is privileged. */
+const INTENT = { guilds: 0b0000_0001, guildVoiceStates: 0b1000_0000 };
+
+const INTENTS = INTENT.guilds | INTENT.guildVoiceStates;
 
 /** How long the read may take, well above the 2-3 seconds it normally does. */
 const TIMEOUT_MS = 10_000;
