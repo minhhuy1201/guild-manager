@@ -12,6 +12,9 @@ const { announceState, formationScreen } = vi.hoisted(() => ({
 
 // Some child hooks reach the attendance barrel, which carries `server-only`; no action runs here.
 vi.mock("server-only", () => ({}));
+vi.mock("@/features/bonds", () => ({
+  useBondPairs: () => ({ data: [], isError: false }),
+}));
 vi.mock("../../hooks/use-formation-screen", () => ({
   useFormationScreen: () => formationScreen.value,
 }));
@@ -139,7 +142,7 @@ function editableScreen() {
     },
     teamSettings: { dirty: false, saving: false, changeCount: 0, saveErrorMessage: null, names: {} },
     copy: { sourceLabel: "Thứ 6", canCopy: true, copy: vi.fn() },
-    pool: { absentIds: new Set<string>(), occupantsById: new Map(), pool: [], classCounts: [], otherMatchIds: new Set<string>(), prefill: null },
+    pool: { absentIds: new Set<string>(), occupantsById: new Map(), pool: [], classCounts: [], otherMatchIds: new Set<string>(), eligibleIds: new Set<string>(), prefill: null },
     dnd: { activeCharacter: null },
   };
 }

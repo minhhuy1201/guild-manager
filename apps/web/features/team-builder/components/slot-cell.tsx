@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import type { SlotDropData } from "../lib/dnd-data";
 import type { PoolCandidate } from "../lib/pool";
 import type { Slot } from "../types/formation";
+import { BondGutter } from "./bond-gutter";
+import { useBondMarks } from "./bond-marks-context";
 import { DraggableMember } from "./draggable-member";
 import { MemberCard } from "./member-card";
 import { SlotNoteInput } from "./slot-note-input";
@@ -37,6 +39,9 @@ interface SlotCellProps {
  * phone's width, which left a name seven letters, so there it folds behind a button: a jade dot says
  * a note is there, the note itself reads as a line under the row, and the button opens the field on
  * a row of its own. One field either way - two would drift apart and be read twice.
+ *
+ * While Bond marks show, an empty note narrows to hand its width to the name, and widens again once
+ * it is focused or holds text.
  * @param slot - Slot this cell renders
  * @param character - Character currently standing here, if any
  * @param readOnly - Render without drag handles
@@ -61,9 +66,17 @@ export function SlotCell({
   });
   const [isNoteOpen, setNoteOpen] = useState(false);
   const hasNote = note.length > 0;
+  const hasBondMarks = useBondMarks() !== null;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div
+      className={cn(
+        "relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
+        hasBondMarks &&
+          "sm:has-[:placeholder-shown:not(:focus)]:grid-cols-[minmax(0,1fr)_3.25rem]"
+      )}
+    >
+      <BondGutter slotId={slot.id} />
       <div
         ref={setNodeRef}
         className={cn(

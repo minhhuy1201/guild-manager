@@ -27,6 +27,9 @@ vi.mock("../hooks/use-attendance", () => ({
 vi.mock("../components/auto-attend-toggle", () => ({
   AutoAttendToggle: () => <div data-testid="auto-attend" />,
 }));
+vi.mock("@/features/bonds", () => ({
+  BondButton: () => <div data-testid="bond" />,
+}));
 vi.mock("../components/my-leave-banner", () => ({ MyLeaveBanner: () => null }));
 vi.mock("../components/leave-dialog", () => ({ LeaveDialog: () => null }));
 
@@ -50,14 +53,16 @@ describe("LeaveSection", () => {
     render(<LeaveSection canManageOthers />);
 
     expectOwnControls(true);
+    expect(screen.queryByTestId("bond")).not.toBeNull();
   });
 
-  it("shows to an account without a character, as before", () => {
+  it("shows to an account without a character, as before, but with no Bond button", () => {
     homeGuildId = null;
 
     render(<LeaveSection canManageOthers />);
 
     expectOwnControls(true);
+    expect(screen.queryByTestId("bond")).toBeNull();
   });
 
   it("is hidden in another Guild", () => {
@@ -66,6 +71,7 @@ describe("LeaveSection", () => {
     render(<LeaveSection canManageOthers />);
 
     expectOwnControls(false);
+    expect(screen.queryByTestId("bond")).toBeNull();
   });
 
   it("is hidden while the session is loading", () => {

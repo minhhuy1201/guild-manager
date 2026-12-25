@@ -1003,6 +1003,19 @@ describe('CharactersService', () => {
       await expect(service.findByDiscordId('111')).resolves.toBeNull();
     });
 
+    it('tra nhiều Discord ID trong một lần đọc', async () => {
+      const linked = { ...ROW, discordId: '111' };
+      prisma.character.findMany.mockResolvedValue([linked]);
+
+      await expect(service.findByDiscordIds(['111', '222'])).resolves.toEqual([
+        linked,
+      ]);
+      expect(prisma.character.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.character.findMany).toHaveBeenCalledWith({
+        where: { discordId: { in: ['111', '222'] } },
+      });
+    });
+
     it('ghi lại tên Discord, avatar và thời điểm đăng nhập gần nhất', async () => {
       const at = new Date('2026-08-24T10:00:00.000Z');
 

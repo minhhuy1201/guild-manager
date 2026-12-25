@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GuildClass } from "@guild/shared/enums";
 import type { Character } from "@guild/shared/schemas";
 
-import { MemberPicker } from "../components/member-picker";
+import { MemberPicker } from "../member-picker";
 
 const CHARACTERS: Character[] = [
   { id: "char-1", name: "Mèo Mập", guildClass: GuildClass.CUU_LINH },

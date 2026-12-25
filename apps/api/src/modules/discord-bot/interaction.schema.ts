@@ -94,8 +94,10 @@ const messageComponentInteractionSchema = z.object({
   // snake_case because this is Discord's payload, read verbatim.
   data: z.object({
     custom_id: z.string().min(1),
-    /** Chosen option values of a string select; a button sends none. */
+    /** Chosen option values of a string select, or account ids of a user select; a button sends none. */
     values: z.array(z.string()).optional(),
+    /** The accounts behind a user select's values, read to tell a bot apart. */
+    resolved: resolvedDataSchema.optional(),
   }),
   /**
    * The message the component sits on. Only its flags are read, to tell a public board from an

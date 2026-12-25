@@ -149,6 +149,8 @@ model Character {
   leaves             Leave[]
   autoAttendPeriods  AutoAttendPeriod[]
   classSurveyAnswers ClassSurveyAnswer[]
+  bondsAsA           Bond[]              @relation("BondCharacterA")
+  bondsAsB           Bond[]              @relation("BondCharacterB")
 
   catRaceParticipants CatRaceParticipant[]
   catRaceEntrants     CatRaceEntrant[]
@@ -559,6 +561,22 @@ model AutoAttendPeriod {
   character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
 
   @@index([characterId])
+}
+
+/// A pair of members with a "Nhất Tuyến Khiên", one row per pair whoever declared it. A pair counts
+/// only while both are in one Guild; the row outlives a move so the Bond returns with the member.
+/// CHECK ("characterAId" < "characterBId") by byte order is written by hand in the migration,
+/// because Prisma cannot express it: it stops a reversed duplicate and a Bond with oneself.
+model Bond {
+  characterAId String
+  characterBId String
+  createdAt    DateTime @default(now())
+
+  characterA Character @relation("BondCharacterA", fields: [characterAId], references: [id], onDelete: Cascade)
+  characterB Character @relation("BondCharacterB", fields: [characterBId], references: [id], onDelete: Cascade)
+
+  @@id([characterAId, characterBId])
+  @@index([characterBId])
 }
 
 /// How sure a member is about a planned class change. Values must match the ClassChangeConfidence enum in packages/shared/enums.

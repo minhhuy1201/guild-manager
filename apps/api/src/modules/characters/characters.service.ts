@@ -444,6 +444,17 @@ export class CharactersService {
   }
 
   /**
+   * Look several members up by Discord ID in one read.
+   * @param discordIds - Discord IDs to find
+   * @returns The rows found, in no particular order; an ID nobody has is absent
+   */
+  async findByDiscordIds(discordIds: string[]): Promise<GuildMemberRow[]> {
+    return this.prisma.character.findMany({
+      where: { discordId: { in: discordIds } },
+    });
+  }
+
+  /**
    * Read a whole member row by id.
    * @param id - Member id
    * @returns The Character row, or null when it does not exist
