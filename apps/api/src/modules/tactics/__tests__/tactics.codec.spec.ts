@@ -109,17 +109,15 @@ describe('tactics.codec', () => {
     };
 
     // The list only needs the stage count; the detail read is where the broken element is reported.
-    expect(toSummary(broken as never).stageCount).toBe(2);
-    expect(() => toDetail(broken as never)).toThrow(/Thủ cổng tây/);
+    expect(toSummary(broken).stageCount).toBe(2);
+    expect(() => toDetail(broken)).toThrow(/Thủ cổng tây/);
   });
 
   it('fails loudly, naming the tactic, when the list cannot even find the stages', () => {
     const noStages = { ...row, stages: { nonsense: true } };
 
-    expect(() => toSummary(noStages as never)).toThrow(
-      InternalServerErrorException,
-    );
-    expect(() => toSummary(noStages as never)).toThrow(/Thủ cổng tây/);
+    expect(() => toSummary(noStages)).toThrow(InternalServerErrorException);
+    expect(() => toSummary(noStages)).toThrow(/Thủ cổng tây/);
   });
 
   it('rejects a preset whose stored icon key is unknown', () => {

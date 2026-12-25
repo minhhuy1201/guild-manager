@@ -19,9 +19,7 @@ describe('PovSubmitController', () => {
     const member = { memberId: 'm1', role: GuildRole.MEMBER, capabilities: [] };
     const body = { sessionId: 's1', matchIndex: 1, url: 'https://youtu.be/x' };
 
-    await expect(controller.submit(GUILD, member, body as never)).resolves.toBe(
-      outcome,
-    );
+    await expect(controller.submit(GUILD, member, body)).resolves.toBe(outcome);
     expect(announcer.submitAndPost).toHaveBeenCalledWith(GUILD, member, body);
   });
 });
