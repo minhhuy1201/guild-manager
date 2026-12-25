@@ -13,3 +13,10 @@
 - **Decision:** Khi rê chuột, không vẽ thêm dây tới người cùng đội vì dây dọc mép trái đội đã nối họ; thẻ của họ vẫn nổi lên. Khi kéo, mọi người có Bond đều có dây.
 - **Reason:** hai dây cho một cặp là lặp lại cùng một thông tin.
 - **Changes:** spec mục "Màn xếp đội hình", "Dây nối: rê chuột vào thẻ, hoặc kéo thẻ, thì vẽ dây tới thẻ của từng người kia".
+
+## 2026-12-25 - Quản lý khai hộ được
+
+- **Decided by:** user (chủ app)
+- **Decision:** Người sửa được hàng của một thành viên (theo luật Sửa thành viên hiện có) thì khai và gỡ được Bond thay họ, từ nút riêng ở mỗi hàng của bảng Quản lý thành viên. Hộp thoại có nút Lưu. Việc khai hộ được ghi vào Nhật ký; tự khai vẫn không ghi. Chi tiết ở `docs/specs/bond-on-behalf.md`.
+- **Reason:** để người có quyền, Đương Gia và Admin khai thay thành viên.
+- **Changes:** spec `docs/specs/bond.md`, mục "Trang điểm danh": "Mỗi người chỉ sửa Bond của mình. Quản lý không khai hộ được."; mục "Out of Scope": "Quản lý khai hộ".

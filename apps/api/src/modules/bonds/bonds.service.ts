@@ -6,6 +6,8 @@ import {
 import {
   bondPairSchema,
   ownBondSchema,
+  type BondChange,
+  type BondListChange,
   type BondPair,
   type GuildId,
   type OwnBond,
@@ -13,7 +15,10 @@ import {
 
 import type { RequestActor } from '../../common';
 import { verifyResponse } from '../../config';
-import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import {
+  PrismaService,
+  type PrismaTransactionClient,
+} from '../../infrastructure/prisma/prisma.service';
 import {
   CharactersService,
   toCharacter,
@@ -23,6 +28,11 @@ import {
 
 const CHARACTER_NOT_FOUND = 'Không tìm thấy thành viên.';
 const BOND_WITH_SELF = 'Không khai Nhất Tuyến Khiên với chính mình được.';
+const ADD_AND_REMOVE =
+  'Một người không thể vừa được thêm vừa bị gỡ trong một lần lưu.';
+
+/** Receives the names before and after a save, for the audit entry of the request. */
+export type ReportBondChange = (change: BondListChange) => void;
 
 /** The two ids of a Bond, in the one order the table accepts. */
 type BondKey = { characterAId: string; characterBId: string };
@@ -60,19 +70,8 @@ export class BondsService {
    */
   async add(actor: RequestActor, characterIds: string[]): Promise<OwnBond[]> {
     const own = await this.requireCharacter(actor);
-    if (characterIds.includes(own.id)) {
-      throw new BadRequestException(BOND_WITH_SELF);
-    }
-
-    const guildIds = await this.characters.listIds(this.prisma, own.guildId);
-    if (characterIds.some((id) => !guildIds.has(id))) {
-      throw new NotFoundException(CHARACTER_NOT_FOUND);
-    }
-
-    await this.prisma.bond.createMany({
-      data: characterIds.map((id) => bondKey(own.id, id)),
-      skipDuplicates: true,
-    });
+    await this.ensurePartners(own, characterIds);
+    await this.createBonds(own.id, characterIds);
 
     return this.listFor(own);
   }
@@ -89,12 +88,70 @@ export class BondsService {
     characterIds: string[],
   ): Promise<OwnBond[]> {
     const own = await this.requireCharacter(actor);
-
-    await this.prisma.bond.deleteMany({
-      where: { OR: characterIds.map((id) => bondKey(own.id, id)) },
-    });
+    await this.deleteBonds(own.id, characterIds);
 
     return this.listFor(own);
+  }
+
+  /**
+   * The Bonds of a member the caller may edit.
+   * @param guildId - The active Guild
+   * @param characterId - The member
+   * @param actor - JWT payload of the caller
+   * @returns The members on the other side, ordered by name
+   * @throws NotFoundException when the member is not in the active Guild
+   * @throws ForbiddenException when the caller may not edit the member's row
+   */
+  async listForMember(
+    guildId: GuildId,
+    characterId: string,
+    actor: RequestActor,
+  ): Promise<OwnBond[]> {
+    return this.listFor(
+      await this.characters.requireEditable(guildId, characterId, actor),
+    );
+  }
+
+  /**
+   * Add and remove Bonds of a member the caller may edit, all or nothing. The edit rule covers that
+   * member only: the other side is anyone else in their Guild.
+   * @param guildId - The active Guild
+   * @param characterId - The member
+   * @param change - Who to add and who to remove
+   * @param actor - JWT payload of the caller
+   * @param onChange - Receives the names before and after, once the save is committed
+   * @returns The member's Bonds after the change
+   * @throws NotFoundException when the member, or one to add, is not in the active Guild
+   * @throws ForbiddenException when the caller may not edit the member's row
+   * @throws BadRequestException when the member is among those added, or an id is in both lists
+   */
+  async change(
+    guildId: GuildId,
+    characterId: string,
+    { add, remove }: BondChange,
+    actor: RequestActor,
+    onChange?: ReportBondChange,
+  ): Promise<OwnBond[]> {
+    const member = await this.characters.requireEditable(
+      guildId,
+      characterId,
+      actor,
+    );
+    if (add.some((id) => remove.includes(id))) {
+      throw new BadRequestException(ADD_AND_REMOVE);
+    }
+    await this.ensurePartners(member, add);
+
+    const { before, after } = await this.prisma.$transaction(async (tx) => {
+      const before = await this.listFor(member, tx);
+      await this.deleteBonds(member.id, remove, tx);
+      await this.createBonds(member.id, add, tx);
+
+      return { before, after: await this.listFor(member, tx) };
+    });
+    onChange?.({ before: namesOf(before), after: namesOf(after) });
+
+    return after;
   }
 
   /**
@@ -117,11 +174,15 @@ export class BondsService {
   /**
    * One member's Bonds with members of the Guild they are in now.
    * @param own - The member
+   * @param client - The transaction to read in, if any
    * @returns The members on the other side, ordered by name
    */
-  private async listFor(own: GuildMemberRow): Promise<OwnBond[]> {
+  private async listFor(
+    own: GuildMemberRow,
+    client: PrismaTransactionClient = this.prisma,
+  ): Promise<OwnBond[]> {
     const { id, guildId } = own;
-    const rows = await this.prisma.bond.findMany({
+    const rows = await client.bond.findMany({
       where: {
         OR: [
           { characterAId: id, characterB: { guildId } },
@@ -139,6 +200,62 @@ export class BondsService {
   }
 
   /**
+   * Assert that each of these can be bonded with the member.
+   * @param member - The member
+   * @param characterIds - The other side
+   * @throws BadRequestException when the member is among them
+   * @throws NotFoundException when one of them is not in the member's Guild
+   */
+  private async ensurePartners(
+    member: GuildMemberRow,
+    characterIds: string[],
+  ): Promise<void> {
+    if (characterIds.includes(member.id)) {
+      throw new BadRequestException(BOND_WITH_SELF);
+    }
+
+    const guildIds = await this.characters.listIds(this.prisma, member.guildId);
+    if (characterIds.some((id) => !guildIds.has(id))) {
+      throw new NotFoundException(CHARACTER_NOT_FOUND);
+    }
+  }
+
+  /**
+   * The write that declares Bonds.
+   * @param memberId - One side of every pair
+   * @param characterIds - The other sides
+   * @param client - The transaction to write in, if any
+   * @returns The pending Prisma write
+   */
+  private createBonds(
+    memberId: string,
+    characterIds: string[],
+    client: PrismaTransactionClient = this.prisma,
+  ) {
+    return client.bond.createMany({
+      data: characterIds.map((id) => bondKey(memberId, id)),
+      skipDuplicates: true,
+    });
+  }
+
+  /**
+   * The write that removes Bonds.
+   * @param memberId - One side of every pair
+   * @param characterIds - The other sides
+   * @param client - The transaction to write in, if any
+   * @returns The pending Prisma write
+   */
+  private deleteBonds(
+    memberId: string,
+    characterIds: string[],
+    client: PrismaTransactionClient = this.prisma,
+  ) {
+    return client.bond.deleteMany({
+      where: { OR: characterIds.map((id) => bondKey(memberId, id)) },
+    });
+  }
+
+  /**
    * The character bound to the caller.
    * @param actor - JWT payload of the caller
    * @returns The member row
@@ -150,6 +267,15 @@ export class BondsService {
 
     return member;
   }
+}
+
+/**
+ * The names on the other side of some Bonds, in the order given.
+ * @param bonds - The Bonds
+ * @returns Their names
+ */
+function namesOf(bonds: OwnBond[]): string[] {
+  return bonds.map((bond) => bond.name);
 }
 
 /**

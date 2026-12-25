@@ -133,7 +133,8 @@ export function MutationForm({
   return (
     <form onSubmit={handleSubmit} className="grid gap-4">
       {/* The title needs more air than the grid's own gap gives it, or it reads as part of the body. */}
-      <DialogHeader className="mb-2">
+      {/* The right padding keeps a long title clear of the corner X. */}
+      <DialogHeader className="mb-2 pr-8">
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
 

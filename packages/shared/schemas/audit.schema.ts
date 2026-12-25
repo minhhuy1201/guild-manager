@@ -55,6 +55,15 @@ export interface MemberChange {
   after: MemberSnapshot | null;
 }
 
+/** A Bond change: the names of the members bonded with one member, ordered by name. */
+export interface BondListChange {
+  before: string[];
+  after: string[];
+}
+
+/** What an entry can keep before and after. */
+export type AuditChange = MemberChange | BondListChange;
+
 /** One audit entry as `/nhat-ky` shows it. */
 export const auditEntryViewSchema = z.object({
   id: z.string(),

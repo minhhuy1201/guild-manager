@@ -1,12 +1,12 @@
 import { AuditSource, type AuditResult } from '@guild/shared/enums';
-import type { MemberChange } from '@guild/shared/schemas';
+import type { AuditChange } from '@guild/shared/schemas';
 
 import type { AuthenticatedRequest } from '../guards/jwt-auth.guard';
 import type { AuditEntryInput } from './audit-sink';
 
-/** A request a controller may attach the before and after of a member change to. */
+/** A request a controller may attach the before and after of a change to. */
 export interface AuditedRequest extends AuthenticatedRequest {
-  auditChange?: MemberChange;
+  auditChange?: AuditChange;
   /** The member a self-service route found it acted on, for a route whose body does not name one. */
   auditTargetId?: string;
 }

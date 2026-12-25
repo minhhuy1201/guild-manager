@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { GuildClass, GuildRole } from '@guild/shared/enums';
 
 import { TOKEN_TYPE, type RequestActor } from '../../../common';
@@ -15,6 +19,7 @@ type Member = {
   guildClass: GuildClass;
   guildId: string;
   discordId: string;
+  role: GuildRole;
 };
 type Pair = { characterAId: string; characterBId: string };
 type PairWhere = Partial<Pair> & {
@@ -34,15 +39,30 @@ function actorOf(id: string): RequestActor {
 }
 
 /** A member row, Discord identity included, as Prisma hands it back. */
-function memberOf(id: string, name: string, guildId = GUILD): Member {
+function memberOf(
+  id: string,
+  name: string,
+  guildId = GUILD,
+  role: GuildRole = GuildRole.MEMBER,
+): Member {
   return {
     id,
     name,
     guildClass: GuildClass.CUU_LINH,
     guildId,
     discordId: `discord-${id}`,
+    role,
   };
 }
+
+/** A manager editing somebody else's row, in the given role. */
+function editorOf(role: GuildRole): RequestActor {
+  return { ...actorOf('editor'), role };
+}
+
+const ADMIN = editorOf(GuildRole.ADMIN);
+const LEADER = editorOf(GuildRole.GUILD_LEADER);
+const MANAGER = editorOf(GuildRole.MANAGER);
 
 const A = actorOf('a');
 const B = actorOf('b');
@@ -61,6 +81,9 @@ describe('BondsService', () => {
   let members: Member[];
   let pairs: Pair[];
   let service: BondsService;
+  /** The reads made outside a transaction, and inside one. */
+  let reads: jest.Mock;
+  let transactionReads: jest.Mock;
 
   const memberById = (id: string) =>
     members.find((member) => member.id === id) as Member;
@@ -126,24 +149,41 @@ describe('BondsService', () => {
         return Promise.resolve({ count: 0 });
       },
     };
-    const characters = {
-      findByDiscordId: (discordId: string) =>
+    const character = {
+      findUnique: ({
+        where,
+      }: {
+        where: { id?: string; discordId?: string; guildId?: string };
+      }) =>
         Promise.resolve(
-          members.find((member) => member.discordId === discordId) ?? null,
+          members.find(
+            (member) =>
+              (where.id ?? member.id) === member.id &&
+              (where.discordId ?? member.discordId) === member.discordId &&
+              (where.guildId ?? member.guildId) === member.guildId,
+          ) ?? null,
         ),
-      listIds: (_client: unknown, guildId: string) =>
+      findMany: ({ where }: { where: { guildId: string } }) =>
         Promise.resolve(
-          new Set(
-            members
-              .filter((member) => member.guildId === guildId)
-              .map((member) => member.id),
-          ),
+          members.filter((member) => member.guildId === where.guildId),
         ),
     };
-    service = new BondsService(
-      { bond } as unknown as PrismaService,
-      characters as unknown as CharactersService,
+    reads = jest.fn(bond.findMany);
+    transactionReads = jest.fn(bond.findMany);
+    const prisma = {
+      bond: { ...bond, findMany: reads },
+      character,
+      $transaction: (work: (tx: unknown) => Promise<unknown>) =>
+        work({ bond: { ...bond, findMany: transactionReads } }),
+    } as unknown as PrismaService;
+    // The real member service, so the edit rule under test is the one "Sửa thành viên" applies.
+    const characters = new CharactersService(
+      prisma,
+      {} as never,
+      {} as never,
+      {} as never,
     );
+    service = new BondsService(prisma, characters);
   });
 
   it('shows a Bond to both members once either declares it', async () => {
@@ -219,6 +259,162 @@ describe('BondsService', () => {
       { characterIds: ['a', 'b'] },
     ]);
     await expect(service.listPairs(OTHER_GUILD)).resolves.toEqual([]);
+  });
+
+  describe('declaring for another member', () => {
+    beforeEach(() => {
+      members.push(
+        memberOf('admin', 'Ánh', GUILD, GuildRole.ADMIN),
+        memberOf('leader', 'Dũng', GUILD, GuildRole.GUILD_LEADER),
+        memberOf('manager', 'Giang', GUILD, GuildRole.MANAGER),
+      );
+    });
+
+    const change = (add: string[] = [], remove: string[] = []) => ({
+      add,
+      remove,
+    });
+
+    it.each([
+      ['Admin', ADMIN, ['a', 'manager', 'leader', 'admin']],
+      ['Đương Gia', LEADER, ['a', 'manager']],
+      ['Quản lý', MANAGER, ['a']],
+    ])(
+      'lets %s open only the rows they may edit',
+      async (_who, actor, open) => {
+        for (const id of ['a', 'manager', 'leader', 'admin']) {
+          const read = service.listForMember(GUILD, id, actor);
+          const save = service.change(GUILD, id, change(['b']), actor);
+
+          if (open.includes(id)) {
+            await expect(read).resolves.toEqual([]);
+            await expect(save).resolves.toEqual([BOND_WITH_B]);
+            await service.change(GUILD, id, change([], ['b']), actor);
+          } else {
+            await expect(read).rejects.toThrow(ForbiddenException);
+            await expect(save).rejects.toThrow(ForbiddenException);
+            expect(pairs).toEqual([]);
+          }
+        }
+      },
+    );
+
+    it.each([['x'], ['nobody']])(
+      'treats member %s, not in the active Guild, as missing',
+      async (id) => {
+        await expect(service.listForMember(GUILD, id, ADMIN)).rejects.toThrow(
+          NotFoundException,
+        );
+        await expect(
+          service.change(GUILD, id, change(['b']), ADMIN),
+        ).rejects.toThrow(NotFoundException);
+        expect(pairs).toEqual([]);
+      },
+    );
+
+    it('lets a Manager bond a Member with a Manager, Guild Leader or Admin', async () => {
+      const bonds = await service.change(
+        GUILD,
+        'a',
+        change(['manager', 'leader', 'admin']),
+        MANAGER,
+      );
+
+      expect(bonds.map((bond) => bond.characterId)).toEqual([
+        'admin',
+        'leader',
+        'manager',
+      ]);
+    });
+
+    it('adds and removes in one save, keeping a Bond declared meanwhile', async () => {
+      await service.add(A, ['b']);
+      // Declared by the other side after the manager's dialog opened.
+      await service.add(actorOf('leader'), ['a']);
+
+      const bonds = await service.change(
+        GUILD,
+        'a',
+        change(['c'], ['b']),
+        MANAGER,
+      );
+
+      expect(bonds.map((bond) => bond.characterId)).toEqual(['c', 'leader']);
+    });
+
+    it('succeeds on adding a Bond already there and removing one that is gone', async () => {
+      await service.add(A, ['b']);
+
+      await expect(
+        service.change(GUILD, 'a', change(['b'], ['c']), MANAGER),
+      ).resolves.toEqual([BOND_WITH_B]);
+    });
+
+    it.each([
+      ['an add', change(['c']), ['Bình'], ['Bình', 'Cường']],
+      ['a removal', change([], ['b']), ['Bình'], []],
+      ['both at once', change(['c'], ['b']), ['Bình'], ['Cường']],
+    ])(
+      'reports the names before and after %s',
+      async (_case, sent, before, after) => {
+        await service.add(A, ['b']);
+        const report = jest.fn();
+
+        await service.change(GUILD, 'a', sent, MANAGER, report);
+
+        expect(report.mock.calls).toEqual([[{ before, after }]]);
+      },
+    );
+
+    it('reports an empty list, ordered by name, for a member without Bonds', async () => {
+      const report = jest.fn();
+
+      await service.change(GUILD, 'a', change(['manager', 'c']), ADMIN, report);
+
+      expect(report).toHaveBeenCalledWith({
+        before: [],
+        after: ['Cường', 'Giang'],
+      });
+    });
+
+    it('reads before and after in the transaction that writes', async () => {
+      reads.mockClear();
+
+      await service.change(GUILD, 'a', change(['c']), MANAGER, jest.fn());
+
+      expect(transactionReads).toHaveBeenCalledTimes(2);
+      expect(reads).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a row the caller may not edit', 'leader', change(['b'])],
+      ['a save that is not valid', 'a', change(['x'])],
+    ])('reports nothing for %s', async (_case, id, sent) => {
+      const report = jest.fn();
+
+      await expect(
+        service.change(GUILD, id, sent, MANAGER, report),
+      ).rejects.toThrow();
+
+      expect(report).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the member themselves', change(['a'], ['b']), BadRequestException],
+      ['an id in both lists', change(['c'], ['c', 'b']), BadRequestException],
+      [
+        'a member of another Guild',
+        change(['c', 'x'], ['b']),
+        NotFoundException,
+      ],
+    ])('refuses %s and saves nothing', async (_case, sent, error) => {
+      await service.add(A, ['b']);
+
+      await expect(service.change(GUILD, 'a', sent, MANAGER)).rejects.toThrow(
+        error,
+      );
+      await expect(service.listOwn(A)).resolves.toEqual([BOND_WITH_B]);
+    });
   });
 
   it('refuses a caller without a character', async () => {

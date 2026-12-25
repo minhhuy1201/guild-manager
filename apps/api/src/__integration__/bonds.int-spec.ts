@@ -1,5 +1,6 @@
 import { Capability, GuildClass, GuildRole } from '@guild/shared/enums';
 
+import { AuditModule } from '../modules/audit/audit.module';
 import { BondsModule } from '../modules/bonds/bonds.module';
 import {
   GUILD_A,
@@ -12,15 +13,16 @@ const BUILDER_A = 'bond-discord-builder-a';
 const MEMBER_A = 'bond-discord-member-a';
 
 /**
- * `GET /bonds` against a real PostgreSQL with two Guilds: the team builder reads the pairs of the
- * Guild on screen, and a pair split across Guilds shows nowhere.
+ * The Bond routes against a real PostgreSQL with two Guilds: the team builder reads the pairs of the
+ * Guild on screen, a pair split across Guilds shows nowhere, and a manager opens members of the
+ * Guild on screen only.
  */
 describe('Guild Bond pairs (real Postgres)', () => {
   let harness: IsolationApp;
   let prisma: IsolationApp['prisma'];
 
   beforeAll(async () => {
-    harness = await startIsolationApp([BondsModule]);
+    harness = await startIsolationApp([BondsModule, AuditModule]);
     prisma = harness.prisma;
   });
 
@@ -41,7 +43,7 @@ describe('Guild Bond pairs (real Postgres)', () => {
           name: 'Builder A',
           discordId: BUILDER_A,
           role: GuildRole.MANAGER,
-          capabilities: [Capability.TEAM_BUILDER],
+          capabilities: [Capability.TEAM_BUILDER, Capability.MEMBERS],
         },
         { ...inA, id: 'bond-a2', name: 'Member A', discordId: MEMBER_A },
         { ...inB, id: 'bond-b1', name: 'Member B1' },
@@ -61,10 +63,75 @@ describe('Guild Bond pairs (real Postgres)', () => {
 
   /** Remove every row this suite writes; the Bonds go with their members. */
   async function cleanUp(): Promise<void> {
+    await prisma.auditEntry.deleteMany({
+      where: { actorDiscordId: { startsWith: 'bond-' } },
+    });
     await prisma.character.deleteMany({
       where: { id: { startsWith: 'bond-' } },
     });
   }
+
+  it('reads and saves another member’s Bonds, and audits the save', async () => {
+    const saved = await harness.send(
+      BUILDER_A,
+      'PATCH',
+      '/bonds/members/bond-a2',
+      { add: [], remove: ['bond-a1'] },
+    );
+
+    expect(saved).toEqual({ status: 200, json: [] });
+    await expect(
+      prisma.auditEntry.findMany({
+        where: { actorDiscordId: BUILDER_A },
+        select: { targetId: true, before: true, after: true },
+      }),
+    ).resolves.toEqual([
+      { targetId: 'bond-a2', before: ['Builder A'], after: [] },
+    ]);
+
+    await harness.send(BUILDER_A, 'PATCH', '/bonds/members/bond-a2', {
+      add: ['bond-a1'],
+      remove: [],
+    });
+    const read = await harness.send(BUILDER_A, 'GET', '/bonds/members/bond-a2');
+
+    expect(read.status).toBe(200);
+    expect(read.json).toMatchObject([{ characterId: 'bond-a1' }]);
+  });
+
+  it.each(['GET', 'PATCH'])(
+    '%s sees only the active Guild’s members',
+    async (method) => {
+      const body =
+        method === 'PATCH' ? { add: [], remove: ['bond-b2'] } : undefined;
+
+      const { status } = await harness.send(
+        BUILDER_A,
+        method,
+        '/bonds/members/bond-b1',
+        body,
+      );
+
+      expect(status).toBe(404);
+      await expect(prisma.bond.count()).resolves.toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it.each(['GET', 'PATCH'])(
+    '%s needs the MEMBERS Capability',
+    async (method) => {
+      const body = method === 'PATCH' ? { add: [], remove: [] } : undefined;
+
+      const { status } = await harness.send(
+        MEMBER_A,
+        method,
+        '/bonds/members/bond-a2',
+        body,
+      );
+
+      expect(status).toBe(403);
+    },
+  );
 
   it('returns only the pairs with both members in the active Guild', async () => {
     const { status, json } = await harness.send(BUILDER_A, 'GET', '/bonds');

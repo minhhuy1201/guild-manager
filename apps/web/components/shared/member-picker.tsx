@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 interface MemberPickerProps {
   /** Id of the trigger, for its label */
   id: string;
+  /** Heading of the field, "Thành viên" by default */
+  label?: string;
   /** Everyone that can be picked */
   characters: Character[];
   /** The picked character's id, empty while none */
@@ -30,6 +32,7 @@ interface MemberPickerProps {
  * A member picker with a search box: a button that opens a filtered list.
  * A guild is dozens of names, too many to scroll a plain select for.
  * @param id - Id of the trigger
+ * @param label - Heading of the field
  * @param characters - Everyone that can be picked
  * @param value - The picked character's id
  * @param onChange - Called with the picked character's id
@@ -37,6 +40,7 @@ interface MemberPickerProps {
  */
 export function MemberPicker({
   id,
+  label = "Thành viên",
   characters,
   value,
   onChange,
@@ -60,7 +64,7 @@ export function MemberPicker({
   return (
     <div className="flex flex-col gap-1.5">
       <FieldLabel htmlFor={id} icon={<User />}>
-        Thành viên
+        {label}
       </FieldLabel>
       <Popover
         open={isOpen}

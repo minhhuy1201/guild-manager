@@ -1,5 +1,5 @@
 import type { AuditResult, AuditSource, GuildRole } from '@guild/shared/enums';
-import type { GuildId, MemberChange } from '@guild/shared/schemas';
+import type { AuditChange, GuildId } from '@guild/shared/schemas';
 
 /** Who did the audited thing, as the entry keeps it. */
 export interface AuditActor {
@@ -22,8 +22,8 @@ export interface AuditEntryInput {
   targetId?: string | null;
   /** What was sent; the writer redacts it */
   payload?: unknown;
-  /** Before and after of a member change */
-  change?: MemberChange;
+  /** Before and after of a member change or a Bond change */
+  change?: AuditChange;
   result: AuditResult;
   /** When it happened; the writer reads its clock when absent. Two entries of one event share it. */
   at?: Date;

@@ -24,6 +24,9 @@ vi.mock("@/features/auth", () => ({
     data: { discordId: "viewer", role: m.viewerRole.current },
   }),
 }));
+vi.mock("@/features/bonds", () => ({
+  MemberBondDialog: () => null,
+}));
 vi.mock("../components/member-form-dialog", () => ({
   MemberFormDialog: () => null,
 }));
