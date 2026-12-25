@@ -70,7 +70,7 @@ export class BondsService {
    */
   async add(actor: RequestActor, characterIds: string[]): Promise<OwnBond[]> {
     const own = await this.requireCharacter(actor);
-    await this.ensurePartners(own, characterIds);
+    this.ensurePartners(own, characterIds, await this.guildIdsOf(own));
     await this.createBonds(own.id, characterIds);
 
     return this.listFor(own);
@@ -140,9 +140,9 @@ export class BondsService {
     if (add.some((id) => remove.includes(id))) {
       throw new BadRequestException(ADD_AND_REMOVE);
     }
-    await this.ensurePartners(member, add);
+    const guildIds = await this.guildIdsOf(member);
+    this.ensurePartners(member, add, guildIds);
     // A Bond across Guilds is hidden, not gone: a manager must not delete what no screen shows.
-    const guildIds = await this.characters.listIds(this.prisma, member.guildId);
     const removable = remove.filter((id) => guildIds.has(id));
 
     const { before, after } = await this.prisma.$transaction(async (tx) => {
@@ -203,21 +203,31 @@ export class BondsService {
   }
 
   /**
+   * The ids a member can be bonded with, the member's own among them.
+   * @param member - The member
+   * @returns Everyone in the member's Guild
+   */
+  private guildIdsOf(member: GuildMemberRow) {
+    return this.characters.listIds(this.prisma, member.guildId);
+  }
+
+  /**
    * Assert that each of these can be bonded with the member.
    * @param member - The member
    * @param characterIds - The other side
+   * @param guildIds - Everyone in the member's Guild
    * @throws BadRequestException when the member is among them
    * @throws NotFoundException when one of them is not in the member's Guild
    */
-  private async ensurePartners(
+  private ensurePartners(
     member: GuildMemberRow,
     characterIds: string[],
-  ): Promise<void> {
+    guildIds: { has(id: string): boolean },
+  ): void {
     if (characterIds.includes(member.id)) {
       throw new BadRequestException(BOND_WITH_SELF);
     }
 
-    const guildIds = await this.characters.listIds(this.prisma, member.guildId);
     if (characterIds.some((id) => !guildIds.has(id))) {
       throw new NotFoundException(CHARACTER_NOT_FOUND);
     }

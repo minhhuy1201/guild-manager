@@ -280,7 +280,7 @@ describe("MembersPanel - khai hộ Nhất Tuyến Khiên", () => {
     expect(toastSuccess).not.toHaveBeenCalled();
   });
 
-  it("drops a pick that someone else saved while the dialog was open", async () => {
+  it("bỏ lựa chọn thêm mà người khác đã lưu khi hộp thoại đang mở", async () => {
     renderPanel();
     openDialog();
     await pick("Dũng");
@@ -288,13 +288,24 @@ describe("MembersPanel - khai hộ Nhất Tuyến Khiên", () => {
     saved = [bondWith("Dũng")];
     await client.invalidateQueries();
 
-    await waitFor(() =>
-      expect(screen.queryByText("sẽ thêm")).toBeNull()
-    );
+    await waitFor(() => expect(screen.queryByText("sẽ thêm")).toBeNull());
     press("Lưu");
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).toBeNull()
-    );
+    await closed();
+    expect(api.saveMemberBonds).not.toHaveBeenCalled();
+  });
+
+  it("bỏ lựa chọn gỡ mà người khác đã gỡ khi hộp thoại đang mở", async () => {
+    saved = [bondWith("Dũng")];
+    renderPanel();
+    openDialog();
+    fireEvent.click(await screen.findByRole("button", { name: "Gỡ Dũng" }));
+
+    saved = [];
+    await client.invalidateQueries();
+
+    await waitFor(() => expect(screen.queryByText("sẽ gỡ")).toBeNull());
+    press("Lưu");
+    await closed();
     expect(api.saveMemberBonds).not.toHaveBeenCalled();
   });
 });
