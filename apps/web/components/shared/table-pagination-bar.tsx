@@ -39,7 +39,7 @@ export function TablePaginationBar({
   pageSizeId,
 }: TablePaginationBarProps) {
   return (
-    <div className="flex items-center justify-between gap-3 max-sm:flex-col">
+    <div className="flex items-center justify-between gap-3 max-md:flex-col">
       <p
         className="flex-1 text-sm whitespace-nowrap text-muted-foreground"
         aria-live="polite"

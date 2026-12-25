@@ -36,7 +36,7 @@ export function PageSizeSelect({
       value={String(value)}
       onValueChange={(next) => onValueChange(Number(next))}
     >
-      <SelectTrigger id={id} aria-label="Số hàng mỗi trang" className="w-32">
+      <SelectTrigger id={id} aria-label="Số hàng mỗi trang" className="w-36">
         <SelectValue>{value} / trang</SelectValue>
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false}>

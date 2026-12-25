@@ -46,6 +46,21 @@ const subcommandSchema = z.object({
   options: z.array(commandOptionSchema).optional(),
 });
 
+/**
+ * What Discord sends along with a USER option, keyed by user id: `data.resolved`. Only the fields
+ * read are declared. `members` holds partial guild members, and only for users Discord has server
+ * data for.
+ * https://docs.discord.com/developers/interactions/receiving-and-responding#interaction-object-resolved-data-structure
+ */
+const resolvedDataSchema = z.object({
+  users: z
+    .record(z.string(), z.object({ bot: z.boolean().optional() }))
+    .optional(),
+  members: z
+    .record(z.string(), z.object({ roles: z.array(z.string()) }))
+    .optional(),
+});
+
 const pingInteractionSchema = z.object({
   type: z.literal(INTERACTION_TYPE.ping),
 });
@@ -54,8 +69,7 @@ const applicationCommandInteractionSchema = z.object({
   type: z.literal(INTERACTION_TYPE.applicationCommand),
   /**
    * Channel the command was typed in, snake_case because this is Discord's payload. Required:
-   * `/cau-hinh-kenh` reads it instead of making an admin copy a channel id by hand, and Discord
-   * always sends it for a command used in a server — the bot registers guild commands only.
+   * Discord always sends it for a command used in a server — the bot registers guild commands only.
    */
   channel_id: z.string().min(1),
   /**
@@ -70,6 +84,7 @@ const applicationCommandInteractionSchema = z.object({
     options: z
       .array(z.union([commandOptionSchema, subcommandSchema]))
       .optional(),
+    resolved: resolvedDataSchema.optional(),
   }),
   ...invokerFields,
 });
@@ -79,8 +94,10 @@ const messageComponentInteractionSchema = z.object({
   // snake_case because this is Discord's payload, read verbatim.
   data: z.object({
     custom_id: z.string().min(1),
-    /** Chosen option values of a string select; a button sends none. */
+    /** Chosen option values of a string select, or account ids of a user select; a button sends none. */
     values: z.array(z.string()).optional(),
+    /** The accounts behind a user select's values, read to tell a bot apart. */
+    resolved: resolvedDataSchema.optional(),
   }),
   /**
    * The message the component sits on. Only its flags are read, to tell a public board from an
@@ -231,6 +248,19 @@ export function commandOptionValue(
   );
 
   return option && 'value' in option ? option.value : null;
+}
+
+/**
+ * The server member behind a USER option.
+ * @param interaction - The command invocation
+ * @param userId - The option value
+ * @returns Their roles, or null when Discord sent no member: they are not in the server
+ */
+export function resolvedMember(
+  interaction: ApplicationCommandInteraction,
+  userId: string,
+): { roles: string[] } | null {
+  return interaction.data.resolved?.members?.[userId] ?? null;
 }
 
 /** The subcommand a caller picked, with the values it was given. */

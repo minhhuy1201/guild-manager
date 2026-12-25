@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -17,6 +17,8 @@ import { UnsavedChangesBar } from "@/components/shared/unsaved-changes-bar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFocusMode } from "@/hooks/use-focus-mode";
+import { useUnsavedWork } from "@/hooks/use-unsaved-work";
+import { useBondLayer } from "../hooks/use-bond-layer";
 import { useFormationAnnounce } from "../hooks/use-formation-announce";
 import { useFormationScreen } from "../hooks/use-formation-screen";
 import { useSaveShortcut } from "../hooks/use-save-shortcut";
@@ -25,6 +27,10 @@ import type { FormationLayout } from "../types/formation";
 import { buildBannerTitle } from "../lib/banner-title";
 import { AbsentBanner } from "./absent-banner";
 import { AnnounceFormationDialog } from "./announce-formation-dialog";
+import { BondLoadError } from "./bond-load-error";
+import { BondMarksContext } from "./bond-marks-context";
+import { BondThreads } from "./bond-threads";
+import { BondToggle } from "./bond-toggle";
 import { CopyFormationDialog } from "./copy-formation-dialog";
 import { FocusModeOverlay } from "./focus-mode-overlay";
 import { FormationCaptureSheet } from "./formation-capture-sheet";
@@ -72,6 +78,14 @@ export function TeamBuilderScreen() {
     screen.draft.saveErrorMessage,
     screen.teamSettings.saveErrorMessage,
   ].filter((message): message is string => Boolean(message));
+  const bonds = useBondLayer({
+    editable,
+    assignment: screen.draft.assignment,
+    occupantsById: screen.pool.occupantsById,
+    eligibleIds: screen.pool.eligibleIds,
+    teamNames: screen.teamSettings.names,
+    draggingId: screen.dnd.activeCharacter?.id ?? null,
+  });
   const focusButtonRef = useRef<HTMLButtonElement>(null);
   const controlsRef = useRef<HTMLElement>(null);
   const focusReturn = useMemo(
@@ -124,20 +138,7 @@ export function TeamBuilderScreen() {
   useUndoShortcut(screen.draft.undo, screen.draft.canUndo && !saving);
 
   // Drafts live in memory, so leaving the page would silently drop them.
-  useEffect(() => {
-    if (!hasUnsaved) return;
-
-    /**
-     * Ask the browser to confirm before discarding unsaved drafts.
-     * @param event - The beforeunload event
-     */
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-    }
-
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [hasUnsaved]);
+  useUnsavedWork(hasUnsaved);
 
   if (screen.week.isError) {
     return (
@@ -198,18 +199,37 @@ export function TeamBuilderScreen() {
     />
   ) : null;
   const matchTabs = (
-    <MatchTabs
-      matchCount={screen.draft.matchCount}
-      activeMatchIndex={screen.draft.activeMatchIndex}
-      secondMatchHasMembers={Object.values(
-        screen.draft.matches[1]?.assignment ?? {}
-      ).some(Boolean)}
-      canAddMatch={screen.draft.canAddMatch}
-      onSelect={screen.draft.setActiveMatch}
-      onAdd={screen.draft.addMatch}
-      onRemove={screen.draft.removeMatch}
-    />
+    <div className="flex flex-wrap items-center gap-3">
+      <MatchTabs
+        matchCount={screen.draft.matchCount}
+        activeMatchIndex={screen.draft.activeMatchIndex}
+        secondMatchHasMembers={Object.values(
+          screen.draft.matches[1]?.assignment ?? {}
+        ).some(Boolean)}
+        canAddMatch={screen.draft.canAddMatch}
+        onSelect={screen.draft.setActiveMatch}
+        onAdd={screen.draft.addMatch}
+        onRemove={screen.draft.removeMatch}
+      />
+      {editable ? (
+        <BondToggle
+          label="Ẩn Nhất Tuyến Khiên"
+          isHidden={bonds.isHidden}
+          onToggle={bonds.toggle}
+        />
+      ) : null}
+      {editable && !bonds.isHidden ? (
+        <BondToggle
+          label="Ẩn dây nối"
+          isHidden={bonds.areLinesHidden}
+          onToggle={bonds.toggleLines}
+        />
+      ) : null}
+    </div>
   );
+  const bondError = bonds.errorMessage ? (
+    <BondLoadError message={bonds.errorMessage} onRetry={bonds.retry} />
+  ) : null;
   const absentCount = editable ? screen.pool.absentIds.size : 0;
   const removeAbsent = () =>
     screen.draft.removeFromActiveMatch(screen.pool.absentIds);
@@ -247,162 +267,174 @@ export function TeamBuilderScreen() {
   );
 
   return (
-    <DndContext
-      sensors={sensors}
-      onDragStart={screen.dnd.handleDragStart}
-      onDragEnd={screen.dnd.handleDragEnd}
-      onDragCancel={screen.dnd.cancelDrag}
-    >
-      <div className="flex flex-col gap-4" inert={focusMode.active}>
-        <PageHeader
-          banner="teamBuilder"
-          title="Xếp đội hình bang chiến"
-          actions={
-            <WeekPicker
-              weeks={screen.week.weeks}
-              value={screen.week.weekStart}
-              onChange={screen.week.setWeek}
-            />
-          }
-        />
+    <BondMarksContext value={bonds.marks}>
+      <DndContext
+        sensors={sensors}
+        onDragStart={screen.dnd.handleDragStart}
+        onDragEnd={screen.dnd.handleDragEnd}
+        onDragCancel={screen.dnd.cancelDrag}
+      >
+        <div className="flex flex-col gap-4" inert={focusMode.active}>
+          <PageHeader
+            banner="teamBuilder"
+            title="Xếp đội hình bang chiến"
+            actions={
+              <WeekPicker
+                weeks={screen.week.weeks}
+                value={screen.week.weekStart}
+                onChange={screen.week.setWeek}
+              />
+            }
+          />
 
-        {/* One control area in two rows: the battle sessions at full width, then the match controls on
-            the left and what to do with the line-up on the right. The DOM order is the visual order,
-            so focus follows the eye. */}
-        <section
-          ref={controlsRef}
-          aria-label="Điều khiển đội hình"
-          tabIndex={-1}
-          className="flex flex-col gap-3 rounded-container border border-border/60 bg-muted/60 p-3 outline-none"
-        >
-          <SessionTabs
-            sessions={screen.selection.sessions}
-            activeSessionId={screen.selection.activeSessionId}
-            dirtySessionIds={screen.draft.dirtySessionIds}
-            onSelect={screen.selection.setActiveSession}
+          {/* One control area in two rows: the battle sessions at full width, then the match controls on
+              the left and what to do with the line-up on the right. The DOM order is the visual order,
+              so focus follows the eye. */}
+          <section
+            ref={controlsRef}
+            aria-label="Điều khiển đội hình"
+            tabIndex={-1}
+            className="flex flex-col gap-3 rounded-container border border-border/60 bg-muted/60 p-3 outline-none"
+          >
+            <SessionTabs
+              sessions={screen.selection.sessions}
+              activeSessionId={screen.selection.activeSessionId}
+              dirtySessionIds={screen.draft.dirtySessionIds}
+              onSelect={screen.selection.setActiveSession}
+              slotCount={screen.draft.slotCount}
+            />
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              {matchTabs}
+
+              <FormationToolbar
+                dirty={dirty}
+                saving={saving}
+                editable={editable}
+                copySourceLabel={screen.copy.sourceLabel}
+                canCopy={screen.copy.canCopy}
+                onCopy={handleCopy}
+                announcing={announce.sending}
+                onAnnounce={() => announce.setOpen(true)}
+                onEnterFocus={focusMode.enter}
+                focusButtonRef={focusButtonRef}
+              />
+            </div>
+          </section>
+
+          <CopyFormationDialog
+            open={confirmingCopy}
+            sourceLabel={screen.copy.sourceLabel}
+            onOpenChange={setConfirmingCopy}
+            onConfirm={screen.copy.copy}
+          />
+
+          <AnnounceFormationDialog
+            open={announce.open}
+            filledCounts={screen.draft.matches.map(
+              (match) => Object.values(match.assignment).filter(Boolean).length
+            )}
             slotCount={screen.draft.slotCount}
-          />
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            {matchTabs}
-
-            <FormationToolbar
-              dirty={dirty}
-              saving={saving}
-              editable={editable}
-              copySourceLabel={screen.copy.sourceLabel}
-              canCopy={screen.copy.canCopy}
-              onCopy={handleCopy}
-              announcing={announce.sending}
-              onAnnounce={() => announce.setOpen(true)}
-              onEnterFocus={focusMode.enter}
-              focusButtonRef={focusButtonRef}
-            />
-          </div>
-        </section>
-
-        <CopyFormationDialog
-          open={confirmingCopy}
-          sourceLabel={screen.copy.sourceLabel}
-          onOpenChange={setConfirmingCopy}
-          onConfirm={screen.copy.copy}
-        />
-
-        <AnnounceFormationDialog
-          open={announce.open}
-          filledCounts={screen.draft.matches.map(
-            (match) => Object.values(match.assignment).filter(Boolean).length
-          )}
-          slotCount={screen.draft.slotCount}
-          blocked={dirty}
-          sending={announce.sending}
-          notifyMembers={announce.notifyMembers}
-          session={activeSession}
-          note={announce.note}
-          onNoteChange={announce.setNote}
-          outcome={announce.outcome}
-          failed={announce.failed}
-          onNotifyMembersChange={announce.setNotifyMembers}
-          onRetry={announce.retry}
-          onOpenChange={announce.setOpen}
-          onConfirm={announce.confirm}
-        />
-
-        {/* Sibling of the dialog, not a child: the dialog renders through a portal, while the
-            sheet has to stay in the normal tree to keep a real layout to screenshot. */}
-        {announce.open ? (
-          <FormationCaptureSheet
+            blocked={dirty}
+            sending={announce.sending}
+            notifyMembers={announce.notifyMembers}
             session={activeSession}
-            matches={screen.draft.matches}
-            occupantsById={screen.pool.occupantsById}
-            absentIds={screen.pool.absentIds}
-            names={screen.teamSettings.names}
-            colors={screen.teamSettings.colors}
-            icons={screen.teamSettings.icons}
+            note={announce.note}
+            onNoteChange={announce.setNote}
+            outcome={announce.outcome}
+            failed={announce.failed}
+            onNotifyMembersChange={announce.setNotifyMembers}
+            onRetry={announce.retry}
+            onOpenChange={announce.setOpen}
+            onConfirm={announce.confirm}
+          />
+
+          {/* Sibling of the dialog, not a child: the dialog renders through a portal, while the
+              sheet has to stay in the normal tree to keep a real layout to screenshot. */}
+          {announce.open ? (
+            <FormationCaptureSheet
+              session={activeSession}
+              matches={screen.draft.matches}
+              occupantsById={screen.pool.occupantsById}
+              absentIds={screen.pool.absentIds}
+              names={screen.teamSettings.names}
+              colors={screen.teamSettings.colors}
+              icons={screen.teamSettings.icons}
+            />
+          ) : null}
+
+          <SaveConflictDialog
+            formationLabel={activeSession.label}
+            isFormationStale={screen.draft.isStale}
+            isTeamSettingsStale={screen.teamSettings.isStale}
+            onReload={() => {
+              if (screen.draft.isStale) screen.draft.discardStale();
+              if (screen.teamSettings.isStale) screen.teamSettings.discardStale();
+            }}
+            onOverwrite={async () => {
+              await Promise.all([
+                screen.draft.isStale ? screen.draft.overwriteStale() : undefined,
+                screen.teamSettings.isStale
+                  ? screen.teamSettings.overwriteStale()
+                  : undefined,
+              ]);
+            }}
+            onClose={() => {
+              screen.draft.dismissStale();
+              screen.teamSettings.dismissStale();
+            }}
+          />
+
+          <PrefillBanner
+            result={screen.pool.prefill}
+            onClear={screen.draft.clearActiveDraft}
+          />
+
+          <AbsentBanner count={absentCount} onRemove={removeAbsent} />
+
+          {focusMode.active ? null : bondError}
+
+          {focusMode.active ? null : (
+            <>
+              {grid("screen")}
+              {pool("card")}
+            </>
+          )}
+
+          {focusMode.active ? null : saveBar}
+        </div>
+
+        {focusMode.active ? (
+          <FocusModeOverlay
+            title={bannerTitle}
+            onExit={focusMode.exit}
+            matchTabs={matchTabs}
+            notice={
+              <>
+                {bondError}
+                <AbsentBanner count={absentCount} onRemove={removeAbsent} compact />
+              </>
+            }
+            footer={saveBar}
+            grid={grid("focus")}
+            pool={pool("column")}
           />
         ) : null}
 
-        <SaveConflictDialog
-          formationLabel={activeSession.label}
-          isFormationStale={screen.draft.isStale}
-          isTeamSettingsStale={screen.teamSettings.isStale}
-          onReload={() => {
-            if (screen.draft.isStale) screen.draft.discardStale();
-            if (screen.teamSettings.isStale) screen.teamSettings.discardStale();
-          }}
-          onOverwrite={async () => {
-            await Promise.all([
-              screen.draft.isStale ? screen.draft.overwriteStale() : undefined,
-              screen.teamSettings.isStale
-                ? screen.teamSettings.overwriteStale()
-                : undefined,
-            ]);
-          }}
-          onClose={() => {
-            screen.draft.dismissStale();
-            screen.teamSettings.dismissStale();
-          }}
-        />
+        <BondThreads isOverFocusMode={focusMode.active} />
 
-        <PrefillBanner
-          result={screen.pool.prefill}
-          onClear={screen.draft.clearActiveDraft}
-        />
-
-        <AbsentBanner count={absentCount} onRemove={removeAbsent} />
-
-        {focusMode.active ? null : (
-          <>
-            {grid("screen")}
-            {pool("card")}
-          </>
-        )}
-
-        {focusMode.active ? null : saveBar}
-      </div>
-
-      {focusMode.active ? (
-        <FocusModeOverlay
-          title={bannerTitle}
-          onExit={focusMode.exit}
-          matchTabs={matchTabs}
-          notice={
-            <AbsentBanner count={absentCount} onRemove={removeAbsent} compact />
-          }
-          footer={saveBar}
-          grid={grid("focus")}
-          pool={pool("column")}
-        />
-      ) : null}
-
-      <DragOverlay>
-        {screen.dnd.activeCharacter ? (
-          <MemberCard
-            character={screen.dnd.activeCharacter}
-            className="cursor-grabbing shadow-lg ring-2 ring-jade/70"
-          />
-        ) : null}
-      </DragOverlay>
-    </DndContext>
+        <DragOverlay>
+          {screen.dnd.activeCharacter ? (
+            // Marked so the drag lines start from this copy and not from the card left behind.
+            <div data-bond-drag>
+              <MemberCard
+                character={screen.dnd.activeCharacter}
+                className="cursor-grabbing shadow-lg ring-2 ring-jade/70"
+              />
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+    </BondMarksContext>
   );
 }

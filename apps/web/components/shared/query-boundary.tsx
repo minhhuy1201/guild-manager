@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { ErrorState } from "@/components/shared/error-state";
+import { ErrorState, type ErrorBackLink } from "@/components/shared/error-state";
 import type { QueryGroupState } from "@/lib/query-group";
 
 interface QueryBoundaryProps {
@@ -12,6 +12,8 @@ interface QueryBoundaryProps {
   skeleton: ReactNode;
   /** Content rendered once every query has resolved. */
   children: ReactNode;
+  /** For a screen read by id: where a 404 sends the user instead of offering a retry. */
+  notFoundBack?: ErrorBackLink;
 }
 
 /**
@@ -25,10 +27,20 @@ interface QueryBoundaryProps {
  * @param state - Combined state of the group, from `combineQueries`
  * @param skeleton - Placeholder for the loading branch
  * @param children - Content for the resolved branch
+ * @param notFoundBack - Link shown for a 404 in place of the retry
  * @returns One of the three branches
  */
-export function QueryBoundary({ state, skeleton, children }: QueryBoundaryProps) {
+export function QueryBoundary({
+  state,
+  skeleton,
+  children,
+  notFoundBack,
+}: QueryBoundaryProps) {
   if (state.isError) {
+    if (state.isNotFound && notFoundBack) {
+      return <ErrorState message={state.errorMessage} back={notFoundBack} />;
+    }
+
     return <ErrorState message={state.errorMessage} onRetry={state.refetch} />;
   }
 

@@ -3,6 +3,7 @@ export * from "./audit.schema";
 export * from "./auto-attend.schema";
 export * from "./auth.schema";
 export * from "./battle-session.schema";
+export * from "./bond.schema";
 export * from "./cat-race.schema";
 export * from "./character.schema";
 export * from "./class-survey.schema";

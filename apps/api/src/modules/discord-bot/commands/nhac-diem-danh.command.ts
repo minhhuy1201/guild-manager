@@ -1,14 +1,20 @@
 import { GrantableCommand } from '@guild/shared/enums';
 import { assertNever } from '../../../common';
 import type { ReminderScope } from '../../battle-sessions/battle-sessions.public';
-import { COMMAND_OPTION_TYPE } from '../discord.constants';
-import { guildOptionDefinition } from '../guild-option';
+import { COMMAND_OPTION_TYPE, MAX_CONTENT_LENGTH } from '../discord.constants';
+import { isDiscordForbidden } from '../discord-rest';
 import {
   type ApplicationCommandInteraction,
   commandOptionValue,
 } from '../interaction.schema';
+import { takeWithinLimit } from '../message-limits';
+import { invalidOptionReply } from '../invalid-option-reply';
 import { deferredEphemeral } from '../reply';
-import { REMINDER_UNSENT_LABEL, undeliveredLines } from '../reminder-alert';
+import {
+  REMINDER_FORBIDDEN_REPLY,
+  REMINDER_NO_CHANNEL_REPLY,
+} from '../reminder-alert';
+import type { ReminderOutcome } from '../reminder.service';
 import { requireCommand } from '../require-command';
 import type {
   CommandResult,
@@ -42,27 +48,46 @@ const NOTHING_TO_SAY: Record<ReminderScope, string> = {
   week: 'Không có ai cần nhắc: tuần này không còn trận nào còn hạn, hoặc mọi người đã trả lời đủ.',
 };
 
+/** Heads the names of the people the message could not ping. */
+const UNLINKED_PREFIX = '- Chưa liên kết Discord: ';
+
+/**
+ * The private report of a reminder that was posted.
+ * @param outcome - What the run did
+ * @returns The counts, plus who has to be reminded by hand, within one message
+ */
+function sentReport(
+  outcome: Extract<ReminderOutcome, { status: 'sent' }>,
+): string {
+  const summary = `Đã nhắc ${outcome.missingCount} người cho ${outcome.sessionCount} ngày đánh.`;
+
+  if (outcome.unlinked.length === 0) return summary;
+
+  const names = takeWithinLimit(outcome.unlinked, {
+    separator: ', ',
+    // The summary, the newline after it and the prefix.
+    limit: MAX_CONTENT_LENGTH - summary.length - 1 - UNLINKED_PREFIX.length,
+    more: (count) => `và ${count} người nữa`,
+  }).text;
+
+  return `${summary}\n${UNLINKED_PREFIX}${names}`;
+}
+
 /**
  * Scope the admin picked, or the default when they left the option empty.
  * @param interaction - The command invocation
- * @returns The scope to run
- * @throws Error when the value is none of the choices - the registered definition and this build
- *   disagree, and the fix is `pnpm --filter api discord:register`
+ * @returns The scope to run, or null when the value is none of the choices
  */
-function scopeOf(interaction: ApplicationCommandInteraction): ReminderScope {
+function scopeOf(
+  interaction: ApplicationCommandInteraction,
+): ReminderScope | null {
   const value = commandOptionValue(interaction, SCOPE_OPTION);
 
   if (value === null) return DEFAULT_SCOPE;
 
   const choice = SCOPE_CHOICES.find((candidate) => candidate.value === value);
 
-  if (!choice) {
-    throw new Error(
-      `Option ${SCOPE_OPTION} của /nhac-diem-danh không hợp lệ: ${value} - chạy pnpm --filter api discord:register`,
-    );
-  }
-
-  return choice.value;
+  return choice?.value ?? null;
 }
 
 /**
@@ -89,7 +114,6 @@ export const nhacDiemDanhCommand: SlashCommand<CommandResult> = {
         required: false,
         choices: [...SCOPE_CHOICES],
       },
-      guildOptionDefinition,
     ],
   },
 
@@ -103,24 +127,31 @@ export const nhacDiemDanhCommand: SlashCommand<CommandResult> = {
     if (!check.ok) return check.reply;
 
     const scope = scopeOf(interaction);
+    if (!scope) return invalidOptionReply(interaction, SCOPE_OPTION);
     const { guildId } = check.caller;
 
-    // Sending one DM per member takes longer than Discord's 3 seconds, so acknowledge now; the
+    // Reading the week and posting can take longer than Discord's 3 seconds, so acknowledge now; the
     // router runs the follow-up and edits the original response with its result.
     return deferredEphemeral(async (): Promise<MessagePayload> => {
-      const outcome = await deps.reminders.run(guildId, scope);
+      let outcome: ReminderOutcome;
+      try {
+        outcome = await deps.reminders.run(guildId, scope);
+      } catch (error) {
+        // Only the refusal an admin can fix is translated; the router answers for the rest.
+        if (!isDiscordForbidden(error)) throw error;
+
+        return { content: REMINDER_FORBIDDEN_REPLY };
+      }
 
       switch (outcome.status) {
         case 'nothing-due':
           return { content: NOTHING_TO_SAY[scope] };
 
+        case 'no-channel':
+          return { content: REMINDER_NO_CHANNEL_REPLY };
+
         case 'sent':
-          return {
-            content: [
-              `Đã nhắc ${outcome.deliveredCount}/${outcome.missingCount} người cho ${outcome.sessionCount} ngày đánh.`,
-              ...undeliveredLines(outcome, REMINDER_UNSENT_LABEL),
-            ].join('\n'),
-          };
+          return { content: sentReport(outcome) };
 
         default:
           return assertNever(outcome, 'Kết quả nhắc điểm danh ngoài dự kiến');

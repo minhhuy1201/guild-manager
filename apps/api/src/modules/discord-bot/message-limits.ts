@@ -6,9 +6,9 @@
  * reminder at all that morning. The guild only has to grow, or a few days' deadlines only have to
  * fall together, for that to happen.
  *
- * Trimming, not batching: a reminder split across three messages is three messages people scroll
- * past. One message that names as many as fit and counts the rest stays readable, and the count is
- * what tells an admin something was left out.
+ * Name lists are trimmed, not batched: one message that names as many as fit and counts the rest
+ * stays readable, and the count tells an admin something was left out. The Attendance reminder's
+ * pings are the exception (`pingGroups` in reminder.ts): a trimmed ping is a person not reminded.
  */
 
 /** What to do with a list that does not fit. */

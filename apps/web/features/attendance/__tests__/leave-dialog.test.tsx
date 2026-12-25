@@ -43,7 +43,7 @@ vi.mock("../components/leave-range-field", () => ({
     </div>
   ),
 }));
-vi.mock("../components/member-picker", () => ({
+vi.mock("@/components/shared/member-picker", () => ({
   MemberPicker: (props: { value: string; onChange: (id: string) => void }) => (
     <div data-testid="member-picker" data-value={props.value}>
       <button type="button" onClick={() => props.onChange("char-2")}>

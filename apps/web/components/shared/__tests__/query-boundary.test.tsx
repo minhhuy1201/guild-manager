@@ -27,9 +27,9 @@ function makeState(overrides: Partial<QueryGroupState> = {}): QueryGroupState {
  * @param state - Query group state for this case
  * @returns The testing-library render result
  */
-function renderBoundary(state: QueryGroupState) {
+function renderBoundary(state: QueryGroupState, notFoundBack?: { href: string; label: string }) {
   return render(
-    <QueryBoundary state={state} skeleton={<div>Đang tải</div>}>
+    <QueryBoundary state={state} skeleton={<div>Đang tải</div>} notFoundBack={notFoundBack}>
       <div>Nội dung</div>
     </QueryBoundary>
   );
@@ -47,6 +47,27 @@ describe("QueryBoundary", () => {
 
     expect(screen.queryByText("Đang tải")).not.toBeNull();
     expect(screen.queryByText("Nội dung")).toBeNull();
+  });
+
+  const BACK = { href: "/pov", label: "Về danh sách" };
+  const FAILED = { isError: true, errorMessage: "Hỏng rồi." };
+
+  it("404 có đường về thì hiện link đó, không có Thử lại", () => {
+    renderBoundary(makeState({ ...FAILED, isNotFound: true }), BACK);
+
+    expect(screen.getByRole("link", { name: "Về danh sách" }).getAttribute("href")).toBe("/pov");
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+    expect(screen.queryByText("Hỏng rồi.")).not.toBeNull();
+  });
+
+  it.each([
+    ["lỗi không phải 404", { isNotFound: false }, BACK],
+    ["404 mà màn không có đường về", { isNotFound: true }, undefined],
+  ])("%s thì vẫn có Thử lại", (_, found, back) => {
+    renderBoundary(makeState({ ...FAILED, ...found }), back);
+
+    expect(screen.queryByRole("button", { name: "Thử lại" })).not.toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("vừa lỗi vừa đang tải thì hiện lỗi, không hiện skeleton", () => {

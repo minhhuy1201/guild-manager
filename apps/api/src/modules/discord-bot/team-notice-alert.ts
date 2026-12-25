@@ -105,7 +105,7 @@ function retryRows(sessionId: string, targets: RetryTarget[]): ActionRow[] {
 /**
  * The admin alert for Team notices that did not reach everyone.
  *
- * Lists the three groups the reminder's alert lists, and gives each member whose message merely
+ * Lists the three groups of people not reached, and gives each member whose message merely
  * failed a button to send it again. Members placed without answering "Có" are left out: skipping
  * them is the formation's choice, not a delivery that failed. Someone who refuses DMs or has no Discord ID gets no button:
  * pressing it could only fail the same way.

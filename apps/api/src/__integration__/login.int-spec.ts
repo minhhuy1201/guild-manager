@@ -139,14 +139,14 @@ describe('moving a member between Guilds (real Postgres)', () => {
     );
   }
 
-  it('changes the Guild, drops the Grants and releases only the cells still to be played', async () => {
+  it('changes the Guild, demotes a Manager, drops the Grants and releases only the cells still to be played', async () => {
     await characters.moveToGuild(MEMBER_ID, GUILD_B, 'SIGN_IN');
 
     const row = await prisma.character.findUniqueOrThrow({
       where: { id: MEMBER_ID },
     });
     expect(row.guildId).toBe(GUILD_B);
-    expect(row.role).toBe(GuildRole.MANAGER);
+    expect(row.role).toBe(GuildRole.MEMBER);
     expect(row.capabilities).toEqual([]);
 
     // The cell without a note is gone, the one with a note keeps it and loses its occupant.
@@ -196,6 +196,7 @@ describe('moving a member between Guilds (real Postgres)', () => {
     await guilds.updateDiscordConfig(GUILD_A, {
       roleId: ROLE_A,
       channels: {} as never,
+      classChannels: {} as never,
     });
     await guilds.setClassRoles({
       ...Object.fromEntries(

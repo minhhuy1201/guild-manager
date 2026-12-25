@@ -172,7 +172,7 @@ export function AnnounceFormationDialog({
           <DialogHeader>
             <DialogTitle>Gửi thông báo đội hình?</DialogTitle>
           </DialogHeader>
-          <div className="grid gap-4 lg:grid-cols-5 lg:gap-6">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5 lg:gap-6">
             <div className="grid content-start gap-3 lg:col-span-2">
               <ul className="grid gap-1 text-sm tabular-nums">
                 {filledCounts.map((filled, index) => (

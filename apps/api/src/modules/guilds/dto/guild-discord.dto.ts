@@ -4,7 +4,7 @@ import {
 } from '@guild/shared/schemas';
 import { createZodDto } from 'nestjs-zod';
 
-/** Body of PUT /guilds/discord: the active Guild's role and seven channels. */
+/** Body of PUT /guilds/discord: the active Guild's role, seven channels and class channels. */
 export class UpdateGuildDiscordConfigDto extends createZodDto(
   updateGuildDiscordConfigSchema,
 ) {}

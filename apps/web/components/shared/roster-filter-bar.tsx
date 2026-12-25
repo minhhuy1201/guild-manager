@@ -71,7 +71,7 @@ export function RosterFilterBar({
       className={cn(
         isInline
           ? "flex flex-wrap items-center gap-2"
-          : "grid gap-4 sm:grid-cols-2",
+          : "grid grid-cols-1 gap-4 sm:grid-cols-2",
         className
       )}
     >

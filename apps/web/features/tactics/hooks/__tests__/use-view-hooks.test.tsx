@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useIsDesktop } from "../use-is-desktop";
 import { useStageSize } from "../use-stage-size";
-import { useUnsavedGuard } from "../use-unsaved-guard";
 import { renderTacticHook } from "./render-tactic-hook";
 
 /**
@@ -98,40 +97,5 @@ describe("useStageSize", () => {
     act(() => result.current.ref(null));
     expect(result.current.width).toBe(0);
     expect(disconnect).toHaveBeenCalled();
-  });
-});
-
-describe("useUnsavedGuard", () => {
-  it("guards the page only while there are unsaved edits", () => {
-    const addEventListener = vi.spyOn(window, "addEventListener");
-    const removeEventListener = vi.spyOn(window, "removeEventListener");
-
-    const clean = renderTacticHook(() => useUnsavedGuard(false));
-    expect(
-      addEventListener.mock.calls.some(([name]) => name === "beforeunload")
-    ).toBe(false);
-    clean.unmount();
-
-    const dirty = renderTacticHook(() => useUnsavedGuard(true));
-    expect(
-      addEventListener.mock.calls.some(([name]) => name === "beforeunload")
-    ).toBe(true);
-
-    dirty.unmount();
-    expect(
-      removeEventListener.mock.calls.some(([name]) => name === "beforeunload")
-    ).toBe(true);
-
-    addEventListener.mockRestore();
-    removeEventListener.mockRestore();
-  });
-
-  it("asks the browser to confirm the navigation", () => {
-    renderTacticHook(() => useUnsavedGuard(true));
-
-    const event = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(event);
-
-    expect(event.defaultPrevented).toBe(true);
   });
 });

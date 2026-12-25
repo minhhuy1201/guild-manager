@@ -89,7 +89,7 @@ export function AttendanceHistoryFilters() {
   return (
     // Four columns from `lg`: the roster filter spans two and splits them in two, the presence
     // picker takes the third, the clear button the fourth - one row, as the table's header.
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
       <RosterFilterBar
         idPrefix={SCOPE}
         value={filter}

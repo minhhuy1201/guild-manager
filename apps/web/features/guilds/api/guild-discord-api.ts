@@ -12,7 +12,7 @@ import { type ActionResult, toActionResult } from "@/lib/action-result";
 import { apiFetch } from "@/lib/api-client";
 
 /**
- * The active Guild's Discord role and channels.
+ * The active Guild's Discord role, channels and class channels.
  * @returns The configuration; a failure value (`ok: false`) when the caller is not an Admin (403)
  */
 export async function fetchGuildDiscordConfig(): Promise<
@@ -26,8 +26,8 @@ export async function fetchGuildDiscordConfig(): Promise<
 }
 
 /**
- * Replace the active Guild's Discord role and channels.
- * @param input - The role and every channel; null clears one
+ * Replace the active Guild's Discord role, channels and class channels.
+ * @param input - The role, every channel and every class channel; null clears one
  * @returns The configuration as saved; a failure value (`ok: false`) when the role marks the other
  *   Guild (409)
  */

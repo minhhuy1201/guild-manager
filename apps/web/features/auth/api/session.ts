@@ -46,7 +46,9 @@ export function getAuthSecret(): string {
 }
 
 /**
- * Write the token pair into httpOnly cookies.
+ * Sign in: write the token pair into httpOnly cookies and drop the Guild pick. A pick left by a
+ * session that expired without a sign-out belongs to whoever signed in before. A token refresh is
+ * not a sign-in and does not come through here (`proxy.ts` writes its own cookies).
  * @param tokens - Access and refresh token issued by the API
  * @returns A promise resolving once the cookies are written
  */
@@ -61,6 +63,7 @@ export async function createSession(tokens: AuthTokens): Promise<void> {
     ...AUTH_COOKIE_OPTIONS,
     maxAge: REFRESH_TOKEN_MAX_AGE,
   });
+  cookieStore.delete(ACTIVE_GUILD_COOKIE);
 }
 
 /**

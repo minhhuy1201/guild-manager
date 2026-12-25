@@ -27,13 +27,13 @@ interface SettingsTabsProps {
 const TAB_PARAM = "tab";
 
 /**
- * Phone layout shared by the triggers: icon stacked over the short name, equal shares of the
- * row. `flex-1` items keep `min-width: auto`, so they cannot shrink below their text; `min-w-0`
- * lets them split the row evenly. Phone-only: from `sm` the list is `w-fit` and the longest
- * full name needs the room its content asks for.
+ * Compact layout shared by the triggers below `lg`: icon stacked over the short name, equal shares
+ * of the row. `flex-1` items keep `min-width: auto`, so they cannot shrink below their text;
+ * `min-w-0` lets them split the row evenly. From `lg` the list is `w-fit`: the four full names need
+ * about 940px, which a tablet or a phone turned sideways does not have.
  */
-const PHONE_TRIGGER_CLASS =
-  "max-sm:min-w-0 max-sm:flex-col max-sm:gap-0.5 max-sm:px-1 max-sm:py-1.5 max-sm:text-xs";
+const COMPACT_TRIGGER_CLASS =
+  "max-lg:min-w-0 max-lg:flex-col max-lg:gap-0.5 max-lg:px-0.5 max-lg:py-1.5 max-lg:text-xs max-[350px]:tracking-tighter";
 
 /**
  * The settings screen with its tabs: schedule, member management, leaves and the Guild's Discord
@@ -97,48 +97,48 @@ function SettingsTabPanels({ actor }: SettingsTabsProps) {
         if (target) selectTab(target);
       }}
     >
-      {/* Both full names side by side are wider than a phone: the strip overflowed and widened the
-          whole page. Below `sm` the list spans the row at its natural height, each tab takes an equal
+      {/* The full names side by side are wider than a phone or a tablet: the strip overflowed and
+          widened the whole page. Below `lg` the list spans the row at its natural height, each tab takes an equal
           share with its icon over a short name, and the accessible name stays the full one. */}
-      <TabsList className="max-sm:w-full max-sm:group-data-horizontal/tabs:h-auto">
+      <TabsList className="max-lg:w-full max-lg:group-data-horizontal/tabs:h-auto">
         {granted.includes(TAB.battles) && (
           <TabsTrigger
             value={TAB.battles}
             aria-label="Thiết lập lịch đánh"
-            className={PHONE_TRIGGER_CLASS}
+            className={COMPACT_TRIGGER_CLASS}
           >
             <Swords />
-            <span className="sm:hidden">Lịch đánh</span>
-            <span className="max-sm:hidden">Thiết lập lịch đánh</span>
+            <span className="lg:hidden">Lịch đánh</span>
+            <span className="max-lg:hidden">Thiết lập lịch đánh</span>
           </TabsTrigger>
         )}
         {granted.includes(TAB.members) && (
           <TabsTrigger
             value={TAB.members}
             aria-label="Quản lý thành viên"
-            className={PHONE_TRIGGER_CLASS}
+            className={COMPACT_TRIGGER_CLASS}
           >
             <Users />
-            <span className="sm:hidden">Thành viên</span>
-            <span className="max-sm:hidden">Quản lý thành viên</span>
+            <span className="lg:hidden">Thành viên</span>
+            <span className="max-lg:hidden">Quản lý thành viên</span>
           </TabsTrigger>
         )}
         {granted.includes(TAB.leaves) && (
           <TabsTrigger
             value={TAB.leaves}
             aria-label="Nghỉ phép của thành viên"
-            className={PHONE_TRIGGER_CLASS}
+            className={COMPACT_TRIGGER_CLASS}
           >
             <Plane />
-            <span className="sm:hidden">Nghỉ phép</span>
-            <span className="max-sm:hidden">Nghỉ phép của thành viên</span>
+            <span className="lg:hidden">Nghỉ phép</span>
+            <span className="max-lg:hidden">Nghỉ phép của thành viên</span>
           </TabsTrigger>
         )}
         {granted.includes(TAB.guild) && (
           <TabsTrigger
             value={TAB.guild}
             aria-label="Bang hội"
-            className={PHONE_TRIGGER_CLASS}
+            className={COMPACT_TRIGGER_CLASS}
           >
             <Castle />
             <span>Bang hội</span>
@@ -178,11 +178,7 @@ function SettingsTabPanels({ actor }: SettingsTabsProps) {
 
       {tab === TAB.guild && (
         <TabsContent value={TAB.guild}>
-          <Card>
-            <CardContent className="flex flex-col gap-4">
-              <GuildDiscordPanel isAdmin={actor.role === GuildRole.ADMIN} />
-            </CardContent>
-          </Card>
+          <GuildDiscordPanel isAdmin={actor.role === GuildRole.ADMIN} />
         </TabsContent>
       )}
     </Tabs>

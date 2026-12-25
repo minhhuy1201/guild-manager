@@ -35,8 +35,8 @@ const CLASS_ROLE_IS_GUILD_ROLE =
 
 /**
  * The one owner of the Guild rows and of the Discord configuration hanging off them: each Guild's
- * role and channels, and the class roles of the whole Federation. Nothing else reads or writes
- * `BotChannel` or `ClassRole`.
+ * role, channels and class channels, and the class roles of the whole Federation. Nothing else reads
+ * or writes `BotChannel`, `ClassChannel` or `ClassRole`.
  */
 @Injectable()
 export class GuildsService implements GuildDirectory {
@@ -97,7 +97,7 @@ export class GuildsService implements GuildDirectory {
   }
 
   /**
-   * One Guild's Discord role and channels.
+   * One Guild's Discord role, channels and class channels.
    * @param guildId - The Guild
    * @returns Its configuration, null where nothing is picked
    * @throws Error when the Guild row is missing: the id came from the request guard, which only
@@ -106,16 +106,16 @@ export class GuildsService implements GuildDirectory {
   async discordConfig(guildId: GuildId): Promise<GuildDiscordConfig> {
     const guild = await this.prisma.guild.findUniqueOrThrow({
       where: { id: guildId },
-      include: { botChannels: true },
+      include: { botChannels: true, classChannels: true },
     });
 
-    return toGuildDiscordConfig(guild, guild.botChannels);
+    return toGuildDiscordConfig(guild, guild.botChannels, guild.classChannels);
   }
 
   /**
-   * Replace one Guild's role and channels.
+   * Replace one Guild's role, channels and class channels, all or none.
    * @param guildId - The Guild
-   * @param input - The role and every channel; null clears one
+   * @param input - The role, every channel and every class channel; null clears one
    * @returns The configuration as saved
    * @throws ConflictException when the role already marks another Guild or stands for a class
    */
@@ -143,6 +143,12 @@ export class GuildsService implements GuildDirectory {
           ? []
           : [{ guildId, purpose: purpose as BotChannelPurpose, channelId }],
     );
+    const pickedForClasses = Object.entries(input.classChannels).flatMap(
+      ([guildClass, channelId]) =>
+        channelId === null
+          ? []
+          : [{ guildId, guildClass: guildClass as GuildClass, channelId }],
+    );
 
     try {
       await this.prisma.$transaction([
@@ -152,6 +158,8 @@ export class GuildsService implements GuildDirectory {
         }),
         this.prisma.botChannel.deleteMany({ where: { guildId } }),
         this.prisma.botChannel.createMany({ data: picked }),
+        this.prisma.classChannel.deleteMany({ where: { guildId } }),
+        this.prisma.classChannel.createMany({ data: pickedForClasses }),
       ]);
     } catch (error) {
       // The check above and this write are two steps: another save can take the role in between,
@@ -162,25 +170,6 @@ export class GuildsService implements GuildDirectory {
     }
 
     return this.discordConfig(guildId);
-  }
-
-  /**
-   * Point one purpose of one Guild at a channel, for `/cau-hinh-kenh`.
-   * @param guildId - The Guild
-   * @param purpose - What the channel is for
-   * @param channelId - Discord channel id
-   * @returns A promise resolving once the row is written
-   */
-  async setChannel(
-    guildId: GuildId,
-    purpose: BotChannelPurpose,
-    channelId: string,
-  ): Promise<void> {
-    await this.prisma.botChannel.upsert({
-      where: { guildId_purpose: { guildId, purpose } },
-      create: { guildId, purpose, channelId },
-      update: { channelId },
-    });
   }
 
   /**

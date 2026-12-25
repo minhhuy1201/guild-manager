@@ -308,7 +308,7 @@ export function RaceStage({
       {isFocused ? null : bar}
       <div
         className={cn(
-          "grid gap-4",
+          "grid grid-cols-1 gap-4",
           isFocused
             ? "min-h-0 flex-1 p-4 max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(16rem,20vw,22rem)] lg:grid-rows-[minmax(0,1fr)]"
             : "lg:grid-cols-[minmax(0,1fr)_17rem]"

@@ -46,11 +46,24 @@ const guildChannelsSchema = z.record(
   discordSnowflakeSchema.nullable(),
 );
 
-/** Body of PUT /guilds/discord: the active Guild's role and its seven channels, replaced whole. */
+/**
+ * One chat channel id per class; null = not picked yet. Every class is present. Unlike a class role,
+ * one channel may serve two classes.
+ */
+const classChannelsSchema = z.record(
+  z.enum(GuildClass),
+  discordSnowflakeSchema.nullable(),
+);
+
+/**
+ * Body of PUT /guilds/discord: the active Guild's role, its seven channels and its class channels,
+ * replaced whole.
+ */
 export const updateGuildDiscordConfigSchema = z.object({
   /** null unlinks the Guild from Discord */
   roleId: discordSnowflakeSchema.nullable(),
   channels: guildChannelsSchema,
+  classChannels: classChannelsSchema,
 });
 
 export type UpdateGuildDiscordConfigInput = z.infer<

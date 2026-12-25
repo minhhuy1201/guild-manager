@@ -178,6 +178,20 @@ describe('POVs across Guilds (real Postgres)', () => {
     expect(status).toBe(200);
   });
 
+  it('tells an Admin which Guild a POV belongs to, logging no view', async () => {
+    const before = await povsOfB();
+
+    const { status, json } = await harness.send(
+      ADMIN_A,
+      'POST',
+      `/povs/${POV_B}/open`,
+    );
+
+    expect(status).toBe(200);
+    expect(json).toEqual({ status: 'OTHER_GUILD', guildId: GUILD_B });
+    await expect(povsOfB()).resolves.toEqual(before);
+  });
+
   it('leaves out of "my POVs" the ones submitted in the other Guild', async () => {
     const { status, json } = await harness.send(MOVER, 'GET', '/povs/mine');
 
@@ -187,7 +201,13 @@ describe('POVs across Guilds (real Postgres)', () => {
 
   it.each([
     ['reading the POVs of', ADMIN_A, 'GET', `/povs/days/${DAY_B}`, undefined],
-    ['opening', ADMIN_A, 'POST', `/povs/${POV_B}/open`, undefined],
+    [
+      'opening, as a Member,',
+      MEMBER_A,
+      'POST',
+      `/povs/${POV_B}/open`,
+      undefined,
+    ],
     ['hiding', ADMIN_A, 'PUT', `/povs/${POV_B}/hidden`, { hidden: true }],
     [
       'deleting, as its own submitter,',

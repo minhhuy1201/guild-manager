@@ -43,7 +43,7 @@ export function ManageMenu({ actor }: ManageMenuProps) {
       <DropdownMenuTrigger
         className={cn(
           buttonVariants({ variant: "ghost", size: "lg" }),
-          "relative px-3 lg:px-5",
+          "relative px-3 max-lg:flex-col max-lg:gap-0.5 max-lg:text-xs lg:px-5",
           // The shared sliding bar only follows links, so the trigger carries its own underline.
           "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-jade after:opacity-0",
           isActive
@@ -53,7 +53,7 @@ export function ManageMenu({ actor }: ManageMenuProps) {
       >
         <SlidersHorizontal />
         Quản lý
-        <ChevronDown className="-mr-1 size-4 opacity-70" />
+        <ChevronDown className="-mr-1 size-4 opacity-70 max-lg:hidden" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"

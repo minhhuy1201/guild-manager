@@ -25,7 +25,7 @@ export function FederationGuilds() {
         <OrnamentDivider stroke="brush" />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {FEDERATION_GUILDS.map((guild) => (
           <article
             key={guild.name}

@@ -23,7 +23,7 @@ export function AuditEntryDetails({ entry }: AuditEntryDetailsProps) {
       {blocks.length === 0 && (
         <p className="text-sm text-muted-foreground">Không có dữ liệu kèm theo.</p>
       )}
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {blocks.map((block) => (
           <div key={block.title} className="min-w-0">
             <h3 className="mb-1 text-sm font-semibold">{block.title}</h3>
