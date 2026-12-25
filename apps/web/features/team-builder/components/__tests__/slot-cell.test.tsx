@@ -3,7 +3,9 @@ import { DndContext } from "@dnd-kit/core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { buildBondIndex } from "../../lib/bond-index";
 import type { Slot } from "../../types/formation";
+import { BondMarksContext, type BondMarks } from "../bond-marks-context";
 import { SlotCell } from "../slot-cell";
 
 afterEach(cleanup);
@@ -11,6 +13,28 @@ afterEach(cleanup);
 const SLOT: Slot = { id: "team-1-pos-3", team: 1, position: 3 };
 
 const NOTE = "Đứng cửa trái";
+
+const MARKS: BondMarks = {
+  index: buildBondIndex([], {}),
+  draggingId: null,
+  nameOf: (id) => id,
+  placeOf: () => "chưa xếp",
+};
+
+/**
+ * One empty slot without a note, under the given Bond marks.
+ * @param marks - The marks, null when they are off
+ * @returns The slot element
+ */
+function slotWithMarks(marks: BondMarks | null) {
+  return (
+    <DndContext>
+      <BondMarksContext value={marks}>
+        <SlotCell slot={SLOT} note="" onNoteChange={() => {}} />
+      </BondMarksContext>
+    </DndContext>
+  );
+}
 
 /**
  * Render one empty slot.
@@ -81,5 +105,17 @@ describe("SlotCell - ghi chú gọn dưới sm", () => {
     expect(screen.queryByRole("button", { name: "Ghi chú" })).toBeNull();
     // The field holds the text too; the line under the row is the one a closed note shows.
     expect(screen.getByText(NOTE, { selector: "p" })).toBeTruthy();
+  });
+});
+
+describe("SlotCell - Nhất Tuyến Khiên", () => {
+  it("bật dấu hiệu thì ô ghi chú trống giữ nguyên bề rộng", () => {
+    const { container, rerender } = render(slotWithMarks(null));
+    const row = container.firstElementChild as HTMLElement;
+    const classWhenOff = row.className;
+
+    rerender(slotWithMarks(MARKS));
+
+    expect(row.className).toBe(classWhenOff);
   });
 });

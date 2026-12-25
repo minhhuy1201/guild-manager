@@ -20,3 +20,10 @@
 - **Decision:** Người sửa được hàng của một thành viên (theo luật Sửa thành viên hiện có) thì khai và gỡ được Bond thay họ, từ nút riêng ở mỗi hàng của bảng Quản lý thành viên. Hộp thoại có nút Lưu. Việc khai hộ được ghi vào Nhật ký; tự khai vẫn không ghi. Chi tiết ở `docs/specs/bond-on-behalf.md`.
 - **Reason:** để người có quyền, Đương Gia và Admin khai thay thành viên.
 - **Changes:** spec `docs/specs/bond.md`, mục "Trang điểm danh": "Mỗi người chỉ sửa Bond của mình. Quản lý không khai hộ được."; mục "Out of Scope": "Quản lý khai hộ".
+
+## 2026-12-25 - Ô ghi chú trống giữ nguyên bề rộng khi bật dấu hiệu Bond
+
+- **Decided by:** user (chủ app)
+- **Decision:** Bỏ việc thu hẹp ô ghi chú trống. Từ `sm` trở lên, thẻ và ô ghi chú luôn chia 3:2, dù dấu hiệu Bond bật hay tắt.
+- **Reason:** chỉ hàng chưa có ghi chú bị giãn thẻ, nên các hàng lệch nhau và trông như lỗi. Dấu hiệu Bond không chiếm chỗ của tên.
+- **Changes:** thay câu "ô ghi chú trống thu hẹp để nhường chỗ cho tên" trong mục "Giao diện màn xếp đội hình theo bản A1" ở trên.
