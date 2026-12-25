@@ -23,8 +23,8 @@ import { GuildsService } from './guilds.service';
 
 /**
  * The Discord configuration of the "Bang hội" settings tab. An Admin and a Guild Leader set the
- * active Guild's role and channels; a Guild Leader's active Guild is always their own. The class
- * roles stay Admin only: they are one setting for the whole Federation.
+ * active Guild's role, channels and class channels; a Guild Leader's active Guild is always their own.
+ * The class roles stay Admin only: they are one setting for the whole Federation.
  */
 @ApiTags('guilds')
 @Controller('guilds')
@@ -34,7 +34,7 @@ export class GuildsController {
   constructor(private readonly guilds: GuildsService) {}
 
   /**
-   * The active Guild's Discord role and channels.
+   * The active Guild's Discord role, channels and class channels.
    * @param guildId - The active Guild
    * @returns Its configuration
    */
@@ -45,9 +45,9 @@ export class GuildsController {
   }
 
   /**
-   * Replace the active Guild's Discord role and channels.
+   * Replace the active Guild's Discord role, channels and class channels.
    * @param guildId - The active Guild
-   * @param body - The role and every channel
+   * @param body - The role, every channel and every class channel
    * @returns The configuration as saved
    */
   @Put('discord')

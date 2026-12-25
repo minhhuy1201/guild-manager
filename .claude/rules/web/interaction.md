@@ -56,6 +56,10 @@ A new interaction convention goes here; its reason goes in `frontend.md`.
 - Confirm every destructive action in a dialog.
 - Give a dangerous menu entry `DropdownMenuItem variant="destructive"`, never a hand-rolled `className`. Put "Đăng xuất" last, after a `DropdownMenuSeparator` (`user-menu`).
 
+## A screen read by id → a way back on 404
+
+- Pass `notFoundBack` to `QueryBoundary`: a 404 then offers that link instead of "Thử lại".
+
 ## Empty state
 
 - Say "loaded fine, holds nothing" only through `EmptyState` (`components/shared/empty-state.tsx`). Inside a table it arrives through `table-body-state`.
@@ -68,6 +72,7 @@ A new interaction convention goes here; its reason goes in `frontend.md`.
 
 ## Unsaved work → a save bar pinned to the bottom
 
+- Report every draft with `useUnsavedWork(dirty)` (`hooks/use-unsaved-work.ts`): it guards a reload, and the header asks through it before a Guild switch.
 - Put Save and discard in `UnsavedChangesBar` (`components/shared/unsaved-changes-bar.tsx`), rendered only while there is something to save. The save error replaces the count.
 - Make it `sticky`, `--app-bottom-inset` plus a small gap from the bottom. Never `fixed`.
 - Pass `undo` (`{ onUndo, canUndo }`) when the screen has undo; the bar then shows "Hoàn tác" between reset and save.
@@ -80,7 +85,7 @@ A new interaction convention goes here; its reason goes in `frontend.md`.
 - Skip a cat race with `S` while it runs, in the page and in focus mode; the Bỏ qua button carries the `S` cap. Same guards as `F` (`belongsElsewhere`, modifiers, `defaultPrevented`).
 - Auto-hide a broadcast screen's controls in focus mode (`useIdleChrome`): after `CHROME_IDLE_MS` (2s) without `pointermove` while the race runs, the plate and the exit button fade (opacity only, `data-idle`) and the cursor hides (`cursor-none`). Keep them focusable - never `inert` or `aria-hidden` - wake them on `pointermove`, and hold them shown while a control has focus. Never hide them outside the race.
 - Mark a dialog that is the screen itself with `SCREEN_DIALOG_ATTRIBUTE` (`lib/keyboard-target.ts`), so the screen's shortcuts still run inside it. The shell does it while active.
-- Draw focus mode as one `fixed inset-0 z-40` `role="dialog"` over the page, with no new z value. Ask for browser fullscreen on `document.documentElement`, never a child, and swallow a refusal. Fade opacity only.
+- Draw focus mode as one `fixed inset-0 z-40` `role="dialog"` over the page, with no new z value (one exception: the Bond lines use `z-[45]` there, above the frame and below `z-50` popups). Ask for browser fullscreen on `document.documentElement`, never a child, and swallow a refusal. Fade opacity only.
 - Mount the content once. When a remount would lose state (droppable ids, a canvas, a live feed), keep the shell around the content with `active` flipping in place: the shell keeps its root and child positions, so nothing remounts. A screen with nothing to lose may mount the shell only while on, with `active` always true (team builder overlay).
 - Give each half of a screen that swaps between two trees its own `useFocusMode` and shell (tactic page: editor and viewer). Pass the half's own `enabled`, so the mode closes when the page falls back to the other half.
 - Fit a map in focus mode on both axes: wrap the map box in an area that is `contents` outside the mode, measure it with `useStageSize` (width and height), and size the box to `fitStageWidth`. Keep the box's `ref`, drop handlers and overlays on the box itself, so every coordinate stays relative to the fitted map.

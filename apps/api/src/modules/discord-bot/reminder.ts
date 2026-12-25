@@ -1,4 +1,4 @@
-import type { BattleSession } from '@guild/shared/schemas';
+import type { BattleSession, GuildId } from '@guild/shared/schemas';
 
 import { formatDeadlineLabel } from '../battle-sessions/battle-sessions.public';
 import type { MessagePayload } from './commands/command.types';
@@ -191,12 +191,14 @@ function mention(id: string): string {
  *   empty, and never carrying an empty `missing`: `ReminderService` drops those first, so a message
  *   that says nothing is never built
  * @param webOrigin - Origin of the web app, for the link button
+ * @param guildId - Guild being reminded, for the link button
  * @returns The messages to post in order: the first carries the embed and the buttons, any further
  *   one only the pings that did not fit
  */
 export function buildReminder(
   due: readonly DueSession[],
   webOrigin: string,
+  guildId: GuildId,
 ): MessagePayload[] {
   const [first, ...rest] = pingGroups(mentionedIds(due));
 
@@ -221,7 +223,7 @@ export function buildReminder(
           footer: { text: FOOTER },
         },
       ],
-      components: [buildEntryButtons(webOrigin)],
+      components: [buildEntryButtons(webOrigin, guildId)],
       allowed_mentions: { users: first },
     },
     ...rest.map((ids) => ({

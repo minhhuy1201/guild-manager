@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useSession } from "@/features/auth";
+import { isVisitingGuild, useSession } from "@/features/auth";
 import { useCharacters } from "../hooks/use-attendance";
 import { useLeaves } from "../hooks/use-leaves";
 import { formatLeaveRange } from "../lib/leave-label";
@@ -32,6 +32,10 @@ export function LeavePanel() {
   const { data: leaves } = useLeaves();
   const { data: characters } = useCharacters();
   const [cancelling, setCancelling] = useState<Leave | null>(null);
+
+  // A character of another Guild is not one the picker lists, so it must not arrive preselected.
+  const ownCharacterId =
+    session && !isVisitingGuild(session) ? (session.character?.id ?? null) : null;
 
   const nameOf = new Map((characters ?? []).map((c) => [c.id, c.name]));
 
@@ -111,7 +115,7 @@ export function LeavePanel() {
         open={isOpen}
         onOpenChange={setIsOpen}
         canManageOthers
-        ownCharacterId={session?.character?.id ?? null}
+        ownCharacterId={ownCharacterId}
         characters={characters ?? []}
       />
     </>

@@ -6,10 +6,12 @@ import { ROUTES } from "@/config/routes";
 vi.mock("server-only", () => ({}));
 
 const setActiveGuild = vi.hoisted(() => vi.fn());
+const fetchMe = vi.hoisted(() => vi.fn());
 
 vi.mock("@/features/guilds/server", () => ({ setActiveGuild }));
+vi.mock("@/features/auth/server", () => ({ fetchMe }));
 
-import { POST } from "../chon-bang/route";
+import { GET, POST } from "../chon-bang/route";
 
 /**
  * Post a body to the route.
@@ -62,4 +64,26 @@ describe("Route chọn bang", () => {
       expect(setActiveGuild).not.toHaveBeenCalled();
     }
   );
+});
+
+describe("Route chọn bang - đọc bang đang chọn", () => {
+  it("trả bang mà request của phiên này đang tác động", async () => {
+    fetchMe.mockResolvedValue({
+      ok: true,
+      data: { activeGuild: { id: "lon-ton" } },
+    });
+
+    const response = await GET();
+
+    expect(await response.json()).toEqual({ guildId: "lon-ton" });
+  });
+
+  it("không đọc được tài khoản thì trả đúng mã và lời", async () => {
+    fetchMe.mockResolvedValue({ ok: false, message: "Hết phiên", statusCode: 401 });
+
+    const response = await GET();
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ message: "Hết phiên" });
+  });
 });

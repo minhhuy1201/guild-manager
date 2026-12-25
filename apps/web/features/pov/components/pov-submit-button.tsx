@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { PovSubmitDialog } from "./pov-submit-dialog";
 
 /**
- * The "Nộp POV" button and the dialog it opens. Every member sees it: submitting is not gated by
- * the POV Capability.
+ * The "Nộp POV" button and the dialog it opens. Submitting is not gated by the POV Capability, but
+ * the Character must be in the active Guild: the caller renders it only then.
  * @returns The button with its dialog
  */
 export function PovSubmitButton() {

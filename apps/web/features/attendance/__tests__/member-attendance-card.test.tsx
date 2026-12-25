@@ -33,6 +33,8 @@ const WEEK = {
 };
 
 let character: Character | null = CHARACTER;
+let activeGuildId = "giang-ho";
+let isSessionPending = false;
 let sessions: BattleSession[] = [];
 let records: Record<string, AttendanceRecord> = {};
 const markState = {
@@ -62,8 +64,20 @@ vi.mock("../hooks/use-attendance", () => ({
   useAttendanceRecords: () => ({ data: records }),
   useMarkAttendance: () => markState,
 }));
-vi.mock("@/features/auth", () => ({
-  useSession: () => ({ data: { character } }),
+vi.mock("@/features/auth", async () => ({
+  ...(await vi.importActual<typeof import("@/features/auth/lib/is-in-active-guild")>(
+    "@/features/auth/lib/is-in-active-guild"
+  )),
+  useSession: () => ({
+    data: isSessionPending
+      ? undefined
+      : {
+          character,
+          homeGuild: character && { id: "giang-ho" },
+          activeGuild: { id: activeGuildId },
+        },
+    isPending: isSessionPending,
+  }),
 }));
 vi.mock("@/components/shared/toast", () => ({ toastSuccess, toastError }));
 
@@ -153,6 +167,8 @@ afterEach(cleanup);
 describe("MemberAttendanceCard", () => {
   beforeEach(() => {
     character = CHARACTER;
+    activeGuildId = "giang-ho";
+    isSessionPending = false;
     sessions = [makeSession("sess-1")];
     records = {};
     boardState.isPending = false;
@@ -162,6 +178,22 @@ describe("MemberAttendanceCard", () => {
     markState.variables = undefined;
     toastSuccess.mockClear();
     toastError.mockClear();
+  });
+
+  it("is hidden in a Guild the viewer's character is not in", () => {
+    activeGuildId = "lon-ton";
+
+    const { container } = render(<MemberAttendanceCard />);
+
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("renders nothing until the session says which Guild the character is in", () => {
+    isSessionPending = true;
+
+    const { container } = render(<MemberAttendanceCard />);
+
+    expect(container.firstChild).toBeNull();
   });
 
   // This card now carries the week schedule too, so an account with no character must still see

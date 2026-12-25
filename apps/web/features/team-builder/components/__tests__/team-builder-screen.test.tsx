@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { hasUnsavedWork } from "@/hooks/use-unsaved-work";
 import { TeamBuilderScreen } from "../team-builder-screen";
 
 const { announceState, formationScreen } = vi.hoisted(() => ({
@@ -11,6 +12,9 @@ const { announceState, formationScreen } = vi.hoisted(() => ({
 
 // Some child hooks reach the attendance barrel, which carries `server-only`; no action runs here.
 vi.mock("server-only", () => ({}));
+vi.mock("@/features/bonds", () => ({
+  useBondPairs: () => ({ data: [], isError: false }),
+}));
 vi.mock("../../hooks/use-formation-screen", () => ({
   useFormationScreen: () => formationScreen.value,
 }));
@@ -138,7 +142,7 @@ function editableScreen() {
     },
     teamSettings: { dirty: false, saving: false, changeCount: 0, saveErrorMessage: null, names: {} },
     copy: { sourceLabel: "Thứ 6", canCopy: true, copy: vi.fn() },
-    pool: { absentIds: new Set<string>(), occupantsById: new Map(), pool: [], classCounts: [], otherMatchIds: new Set<string>(), prefill: null },
+    pool: { absentIds: new Set<string>(), occupantsById: new Map(), pool: [], classCounts: [], otherMatchIds: new Set<string>(), eligibleIds: new Set<string>(), prefill: null },
     dnd: { activeCharacter: null },
   };
 }
@@ -181,6 +185,22 @@ describe("TeamBuilderScreen - khu điều khiển", () => {
 
     expect(screen.queryByRole("region", { name: "Điều khiển đội hình" })).toBeNull();
     expect(screen.getByText("Tuần này chưa có trận đánh nào.")).toBeTruthy();
+  });
+});
+
+describe("TeamBuilderScreen - bản nháp", () => {
+  it("còn thay đổi chưa lưu thì báo trang có bản nháp", () => {
+    formationScreen.value = editableScreen();
+    render(<TeamBuilderScreen />);
+    expect(hasUnsavedWork()).toBe(false);
+    cleanup();
+
+    const dirty = editableScreen();
+    dirty.draft.dirtySessionIds = new Set(["s2"]);
+    formationScreen.value = dirty;
+    render(<TeamBuilderScreen />);
+
+    expect(hasUnsavedWork()).toBe(true);
   });
 });
 

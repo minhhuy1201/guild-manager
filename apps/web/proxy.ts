@@ -211,14 +211,15 @@ function withCookies(redirect: NextResponse, source: NextResponse): NextResponse
 }
 
 /**
- * The login page URL, carrying the path the user was heading to.
+ * The login page URL, carrying the path and query string the user was heading to.
  * @param request - The request being handled
  * @param isMisconfigured - Whether the session failed for a reason signing in again cannot fix
  * @returns The absolute login page URL
  */
 function loginUrl(request: NextRequest, isMisconfigured: boolean): URL {
   const url = new URL(ROUTES.login, request.url);
-  url.searchParams.set("redirect", request.nextUrl.pathname);
+  const { pathname, search } = request.nextUrl;
+  url.searchParams.set("redirect", `${pathname}${search}`);
   if (isMisconfigured) {
     url.searchParams.set("error", WEB_AUTH_ERROR.sessionInvalid);
   }

@@ -54,7 +54,7 @@ const SCRIM: DueSession = {
  * @returns The first message body
  */
 function firstMessage(due: DueSession[]): MessagePayload {
-  return buildReminder(due, WEB_ORIGIN)[0];
+  return buildReminder(due, WEB_ORIGIN, 'lon-ton')[0];
 }
 
 describe('buildReminder', () => {
@@ -88,13 +88,16 @@ describe('buildReminder', () => {
   });
 
   it('vừa một tin thì chỉ đăng một tin', () => {
-    expect(buildReminder([GUILD_WAR, SCRIM], WEB_ORIGIN)).toHaveLength(1);
+    expect(
+      buildReminder([GUILD_WAR, SCRIM], WEB_ORIGIN, 'lon-ton'),
+    ).toHaveLength(1);
   });
 
   it('chỉ có người chưa liên kết Discord thì vẫn đăng tin, không ping ai', () => {
     const messages = buildReminder(
       [{ session: session(), missing: [{ name: 'Chim Sẻ', discordId: null }] }],
       WEB_ORIGIN,
+      'lon-ton',
     );
 
     expect(messages).toHaveLength(1);
@@ -161,9 +164,9 @@ describe('buildReminder', () => {
   it('mang cùng hàng nút với thông báo tuần', () => {
     const row = firstMessage([GUILD_WAR]).components?.[0];
 
-    expect(row?.components).toHaveLength(4);
+    expect(row?.components).toHaveLength(5);
     expect(row?.components[3]).toMatchObject({
-      url: `${WEB_ORIGIN}/dang-nhap?redirect=%2F`,
+      url: `${WEB_ORIGIN}/dang-nhap?redirect=%2Fdiem-danh%3Fbang%3Dlon-ton`,
     });
   });
 
@@ -200,14 +203,18 @@ describe('buildReminder', () => {
     }
 
     it('tách nhiều tin: mỗi người được ping đúng một lần, không ai bị cắt', () => {
-      const messages = buildReminder([crowded(500), crowded(500)], WEB_ORIGIN);
+      const messages = buildReminder(
+        [crowded(500), crowded(500)],
+        WEB_ORIGIN,
+        'lon-ton',
+      );
 
       expect(messages.length).toBeGreaterThan(2);
       expect(messages.flatMap(pingedIn)).toEqual(ids);
     });
 
     it('mọi tin nằm trong giới hạn và không ping nào bị cắt đôi', () => {
-      const messages = buildReminder([crowded(500)], WEB_ORIGIN);
+      const messages = buildReminder([crowded(500)], WEB_ORIGIN, 'lon-ton');
 
       for (const message of messages) {
         expect(message.content.length).toBeLessThanOrEqual(MAX_CONTENT_LENGTH);
@@ -216,7 +223,7 @@ describe('buildReminder', () => {
     });
 
     it('tin kế tiếp chỉ gồm ping', () => {
-      const [, ...rest] = buildReminder([crowded(500)], WEB_ORIGIN);
+      const [, ...rest] = buildReminder([crowded(500)], WEB_ORIGIN, 'lon-ton');
 
       for (const message of rest) {
         expect(message.content).toMatch(/^<@\d+>( <@\d+>)*$/);
@@ -226,7 +233,11 @@ describe('buildReminder', () => {
     });
 
     it('allowed_mentions của mỗi tin đúng bằng những người có trong tin đó', () => {
-      for (const message of buildReminder([crowded(500)], WEB_ORIGIN)) {
+      for (const message of buildReminder(
+        [crowded(500)],
+        WEB_ORIGIN,
+        'lon-ton',
+      )) {
         expect(message.allowed_mentions).toEqual({ users: pingedIn(message) });
       }
     });

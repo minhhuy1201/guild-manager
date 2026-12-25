@@ -6,6 +6,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Capability, GuildRole } from "@guild/shared/enums";
 
@@ -86,7 +87,12 @@ const MEMBER_ME = {
  * all these tests need - nothing here is interactive.
  */
 async function renderHeader() {
-  render(await SiteHeader());
+  // The Admin's picker watches the Guild cookie through TanStack Query, as under `Providers`.
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      {await SiteHeader()}
+    </QueryClientProvider>
+  );
 }
 
 describe("SiteHeader - khách chưa đăng nhập", () => {
@@ -179,6 +185,21 @@ describe("SiteHeader - chọn bang", () => {
       screen.getByRole("link", { name: /Mèo Mập Lon Ton/ }).getAttribute("href")
     ).toBe(ROUTES.landing);
     expect(screen.queryByRole("button", { name: /Chọn bang/ })).toBeNull();
+  });
+
+  it("Member không nghe tin chuyển bang của tab khác, nên không thấy hộp thoại", async () => {
+    getSession.mockResolvedValue({ discordId: "1", role: GuildRole.MEMBER });
+    fetchMe.mockResolvedValue(MEMBER_ME);
+    await renderHeader();
+    const otherTab = new BroadcastChannel("active-guild");
+
+    await act(async () => {
+      otherTab.postMessage(LON_TON.id);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    otherTab.close();
+
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("Admin thấy dropdown mang tên bang đang chọn, liệt kê hai bang và Trang chủ", async () => {

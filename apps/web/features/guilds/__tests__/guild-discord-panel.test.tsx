@@ -67,6 +67,9 @@ function config(roleId: string | null): GuildDiscordConfig {
     channels: Object.fromEntries(
       Object.values(BotChannelPurpose).map((purpose) => [purpose, null])
     ) as GuildDiscordConfig["channels"],
+    classChannels: Object.fromEntries(
+      Object.values(GuildClass).map((guildClass) => [guildClass, null])
+    ) as GuildDiscordConfig["classChannels"],
   };
 }
 
@@ -108,13 +111,28 @@ describe("GuildDiscordPanel", () => {
     ).not.toBeNull();
   });
 
-  it("Đương Gia: thấy role và kênh của bang mình, không thấy khối Role phái", () => {
+  it("Admin: thấy cả khối Kênh phái lẫn khối Role phái, mỗi khối tám ô", () => {
+    q.config.current = config("1");
+
+    render(<GuildDiscordPanel isAdmin />);
+
+    expect(screen.getByText("Kênh phái")).not.toBeNull();
+    expect(screen.getByText("Role phái")).not.toBeNull();
+    for (const guildClass of Object.values(GuildClass)) {
+      expect(screen.getByLabelText(`Kênh ${GUILD_CLASS_LABEL[guildClass]}`)).not.toBeNull();
+      expect(screen.getByLabelText(GUILD_CLASS_LABEL[guildClass])).not.toBeNull();
+    }
+  });
+
+  it("Đương Gia: thấy role, kênh và Kênh phái của bang mình, không thấy khối Role phái", () => {
     q.config.current = config("1");
 
     render(<GuildDiscordPanel isAdmin={false} />);
 
     expect(screen.getByLabelText("Role bang")).not.toBeNull();
     expect(screen.getByLabelText("Kênh POV")).not.toBeNull();
+    expect(screen.getByText("Kênh phái")).not.toBeNull();
+    expect(screen.getByLabelText(`Kênh ${GUILD_CLASS_LABEL.TO_VAN}`)).not.toBeNull();
     expect(screen.queryByText("Role phái")).toBeNull();
   });
 

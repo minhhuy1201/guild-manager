@@ -9,6 +9,7 @@ const { toastSuccess, toastError } = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 const cancel = vi.fn();
+let activeGuildId = "giang-ho";
 
 const CHARACTERS: Character[] = [
   { id: "char-1", name: "Mèo Mập", guildClass: GuildClass.CUU_LINH },
@@ -45,13 +46,32 @@ vi.mock("../hooks/use-attendance", () => ({
 vi.mock("@/hooks/use-session-recovery", () => ({
   useSessionRecovery: () => () => false,
 }));
-vi.mock("@/features/auth", () => ({
-  useSession: () => ({ data: { character: { id: "char-1" } } }),
+vi.mock("@/features/auth", async () => ({
+  ...(await vi.importActual<typeof import("@/features/auth/lib/is-in-active-guild")>(
+    "@/features/auth/lib/is-in-active-guild"
+  )),
+  useSession: () => ({
+    data: {
+      character: { id: "char-1" },
+      homeGuild: { id: "giang-ho" },
+      activeGuild: { id: activeGuildId },
+    },
+  }),
 }));
 vi.mock("@/components/shared/toast", () => ({ toastSuccess, toastError }));
 vi.mock("../components/leave-dialog", () => ({
-  LeaveDialog: ({ open, canManageOthers }: { open: boolean; canManageOthers: boolean }) =>
-    open ? <div data-testid="leave-dialog" data-admin={String(canManageOthers)} /> : null,
+  LeaveDialog: (props: {
+    open: boolean;
+    canManageOthers: boolean;
+    ownCharacterId: string | null;
+  }) =>
+    props.open ? (
+      <div
+        data-testid="leave-dialog"
+        data-admin={String(props.canManageOthers)}
+        data-own={props.ownCharacterId ?? ""}
+      />
+    ) : null,
 }));
 
 import { LeavePanel } from "../components/leave-panel";
@@ -59,6 +79,7 @@ import { LeavePanel } from "../components/leave-panel";
 beforeEach(() => {
   cancel.mockReset().mockResolvedValue({});
   toastSuccess.mockReset();
+  activeGuildId = "giang-ho";
 });
 afterEach(cleanup);
 
@@ -146,5 +167,15 @@ describe("LeavePanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Khai hộ/ }));
 
     expect(screen.getByTestId("leave-dialog").dataset.admin).toBe("true");
+    expect(screen.getByTestId("leave-dialog").dataset.own).toBe("char-1");
+  });
+
+  it("does not preselect the viewer in a Guild their character is not in", () => {
+    activeGuildId = "lon-ton";
+    render(<LeavePanel />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Khai hộ/ }));
+
+    expect(screen.getByTestId("leave-dialog").dataset.own).toBe("");
   });
 });

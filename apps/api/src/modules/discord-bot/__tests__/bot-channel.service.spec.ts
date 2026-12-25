@@ -12,10 +12,9 @@ import { guildDiscordConfig } from './guild-discord.fixture';
  */
 function setup(config: GuildDiscordConfig) {
   const discordConfig = jest.fn().mockResolvedValue(config);
-  const setChannel = jest.fn().mockResolvedValue(undefined);
-  const guilds = { discordConfig, setChannel } as unknown as GuildsService;
+  const guilds = { discordConfig } as unknown as GuildsService;
 
-  return { service: new BotChannelService(guilds), discordConfig, setChannel };
+  return { service: new BotChannelService(guilds), discordConfig };
 }
 
 describe('BotChannelService', () => {
@@ -49,18 +48,6 @@ describe('BotChannelService', () => {
       service.channelFor('giang-ho', BotChannelPurpose.GENERAL_NOTI),
     ).rejects.toThrow(
       'Mèo Mập Giang Hồ chưa chọn kênh "Thông báo chung". ADMIN chọn trong /thiet-lap, tab "Bang hội".',
-    );
-  });
-
-  it('set: ghi kênh cho đúng bang qua GuildsService', async () => {
-    const { service, setChannel } = setup(guildDiscordConfig({}));
-
-    await service.set('lon-ton', BotChannelPurpose.KHAM_ACC, '999');
-
-    expect(setChannel).toHaveBeenCalledWith(
-      'lon-ton',
-      BotChannelPurpose.KHAM_ACC,
-      '999',
     );
   });
 });

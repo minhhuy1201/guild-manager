@@ -77,11 +77,7 @@ export function resolveMembership(input: MembershipInput): Membership {
 
   if (existing?.role === GuildRole.ADMIN) return { kind: 'admin', syncClass };
 
-  const held = input.guilds.filter(
-    (guild) =>
-      guild.discordRoleId !== null &&
-      member.roleIds.includes(guild.discordRoleId),
-  );
+  const held = guildsMarkedBy(member.roleIds, input.guilds);
   if (held.length > 1) return refused(AUTH_ERROR.duplicateGuildRole);
 
   const [target] = held;
@@ -102,6 +98,22 @@ export function resolveMembership(input: MembershipInput): Membership {
     suggestedName: member.nick ?? input.discordName,
     suggestedClass: syncClass,
   };
+}
+
+/**
+ * The Guilds whose member role is among the held ones.
+ * @param roleIds - Roles the user holds
+ * @param guilds - The Guilds with their role; an unlinked one never matches
+ * @returns The matching Guilds
+ */
+export function guildsMarkedBy(
+  roleIds: readonly string[],
+  guilds: readonly LinkableGuild[],
+): LinkableGuild[] {
+  return guilds.filter(
+    (guild) =>
+      guild.discordRoleId !== null && roleIds.includes(guild.discordRoleId),
+  );
 }
 
 /**
@@ -131,13 +143,13 @@ function resolveWithoutGuildRole(
 }
 
 /**
- * The class the held roles stand for.
+ * The class the held roles stand for. Shared by sign-in and the bot's welcome.
  * @param roleIds - Roles the user holds
  * @param classRoles - Discord role id -> class
- * @returns The class when exactly one class role is held; null for none or several, which keeps the
- * stored class
+ * @returns The class when exactly one class role is held; null for none or several, which leaves the
+ * stored class to decide
  */
-function classHeldBy(
+export function classHeldBy(
   roleIds: readonly string[],
   classRoles: ReadonlyMap<string, GuildClass>,
 ): GuildClass | null {

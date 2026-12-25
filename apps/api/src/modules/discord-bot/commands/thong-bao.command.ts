@@ -1,7 +1,6 @@
 import { GrantableCommand } from '@guild/shared/enums';
 import { buildAnnouncement } from '../announcement';
 import { requireRole } from '../discord-config';
-import { guildOptionDefinition } from '../guild-option';
 import { publicMessage } from '../reply';
 import { requireCommand } from '../require-command';
 import type { CommandReply, SlashCommand } from './command.types';
@@ -21,7 +20,6 @@ export const thongBaoCommand: SlashCommand = {
   definition: {
     name: 'thong-bao',
     description: 'Đăng lịch đánh tuần này cho cả bang (cần được cấp quyền)',
-    options: [guildOptionDefinition],
   },
 
   execute: async (interaction, deps): Promise<CommandReply> => {
@@ -43,6 +41,7 @@ export const thongBaoCommand: SlashCommand = {
       buildAnnouncement(sessions, {
         ...deps.links,
         guildRoleId: requireRole(discord),
+        guildId,
       }),
     );
   },

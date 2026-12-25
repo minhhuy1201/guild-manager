@@ -1,4 +1,4 @@
-import { BotChannelPurpose, Capability } from '@guild/shared/enums';
+import { BotChannelPurpose, Capability, GuildClass } from '@guild/shared/enums';
 import type { GuildDiscordConfig } from '@guild/shared/schemas';
 
 import { CapabilityGuard, JwtAuthGuard } from '../../../common';
@@ -24,6 +24,9 @@ function config(
     guildName: 'Lon Ton',
     roleId,
     channels: { ...channels, [BotChannelPurpose.BAO_BAN]: baoBan },
+    classChannels: Object.fromEntries(
+      Object.values(GuildClass).map((guildClass) => [guildClass, null]),
+    ) as GuildDiscordConfig['classChannels'],
   };
 }
 

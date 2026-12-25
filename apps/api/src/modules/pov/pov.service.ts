@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Capability, PovRemovalReason } from '@guild/shared/enums';
+import { Capability, GuildRole, PovRemovalReason } from '@guild/shared/enums';
 import type { GuildClass } from '@guild/shared/enums';
 import { can, formatPovMatchLabel, youtubeEmbedUrl } from '@guild/shared/lib';
 import type {
@@ -26,6 +26,7 @@ import {
   povDaysPageSchema,
   povMatchChoiceSchema,
   povMinePageSchema,
+  povOpenResultSchema,
 } from '@guild/shared/schemas';
 
 import {
@@ -70,6 +71,8 @@ const WITH_DAY = {
 
 const NOT_A_MEMBER =
   'Chỉ thành viên hiện tại của guild mới dùng được chức năng này.';
+const OTHER_GUILD_CHARACTER =
+  'Nhân vật của bạn không thuộc bang này, không nộp được POV.';
 const SESSION_NOT_FOUND = 'Không tìm thấy ngày đánh.';
 const MATCH_OUT_OF_RANGE = 'Ngày đánh này không có trận đó.';
 const MATCH_NOT_STARTED = 'Trận chưa bắt đầu, chưa nộp được POV.';
@@ -101,7 +104,8 @@ export class PovService {
    * @param member - The submitter
    * @param input - Match and link, already validated by `povSubmitSchema`
    * @returns The new POV
-   * @throws ForbiddenException when the submitter no longer has a member row
+   * @throws ForbiddenException when the submitter no longer has a member row, or their character is
+   * not in the active Guild
    * @throws NotFoundException when the battle day does not exist in the active Guild
    * @throws BadRequestException when the match is outside the day or has not started
    * @throws ConflictException when a second submission for the same match commits first
@@ -118,6 +122,10 @@ export class PovService {
     ]);
 
     if (!character) throw new ForbiddenException(NOT_A_MEMBER);
+    // An Admin may act in any Guild; their character and the day it writes to must still share one.
+    if (character.guildId !== guildId) {
+      throw new ForbiddenException(OTHER_GUILD_CHARACTER);
+    }
     if (!session) throw new NotFoundException(SESSION_NOT_FOUND);
     if (input.matchIndex < 1 || input.matchIndex > session.matchCount) {
       throw new BadRequestException(MATCH_OUT_OF_RANGE);
@@ -274,11 +282,13 @@ export class PovService {
    * Open a POV. Someone with the POV Capability gets the link whatever its state; the submitter
    * gets it for their own visible POV; anyone else is told they have no access, and nothing about the
    * POV. Every opening that returns the link logs one POV view, so the log has no gaps.
-   * @param guildId - The active Guild; a POV of another Guild's battle day reads as missing
+   * @param guildId - The active Guild
    * @param member - The caller
    * @param povId - The POV
-   * @returns The link and player URL, or why there is none
-   * @throws NotFoundException when the POV does not exist in the active Guild
+   * @returns The link and player URL, or why there is none; for an Admin, the POV's Guild when it
+   * is not the active one
+   * @throws NotFoundException when the POV does not exist in the active Guild, unless an Admin asks
+   * for a POV of another Guild
    * @throws ForbiddenException when the caller no longer has a member row
    */
   async open(
@@ -291,7 +301,7 @@ export class PovService {
       include: WITH_DAY,
     });
 
-    if (!pov) throw new NotFoundException(POV_NOT_FOUND);
+    if (!pov) return this.otherGuildResult(member, povId);
 
     const canViewAny = can(member, Capability.POV);
     if (!canViewAny && pov.submitterId !== member.memberId) {
@@ -459,6 +469,34 @@ export class PovService {
     });
 
     return days.map((day) => day.battleSessionId);
+  }
+
+  /**
+   * Point an Admin, who manages every Guild, to the Guild of a POV the active one does not hold.
+   * @param member - The caller
+   * @param povId - The POV
+   * @returns The Guild to switch to
+   * @throws NotFoundException for anyone else, so the POV's existence stays hidden, and for an id
+   * no Guild holds
+   */
+  private async otherGuildResult(
+    member: CurrentMember,
+    povId: string,
+  ): Promise<PovOpenResult> {
+    if (member.role !== GuildRole.ADMIN) {
+      throw new NotFoundException(POV_NOT_FOUND);
+    }
+
+    const elsewhere = await this.prisma.pov.findUnique({
+      where: { id: povId },
+      select: { battleSession: { select: { guildId: true } } },
+    });
+    if (!elsewhere) throw new NotFoundException(POV_NOT_FOUND);
+
+    return verifyResponse(povOpenResultSchema, {
+      status: 'OTHER_GUILD',
+      guildId: elsewhere.battleSession.guildId,
+    } satisfies PovOpenResult);
   }
 
   /**

@@ -145,18 +145,22 @@ describe('/nhac-diem-danh', () => {
       status: 'nothing-due',
     });
 
-    await expect(
-      nhacDiemDanhCommand.execute(
-        {
-          ...INTERACTION,
-          data: {
-            name: 'nhac-diem-danh',
-            options: [{ name: 'pham-vi', value: 'month' }],
-          },
+    const reply = await nhacDiemDanhCommand.execute(
+      {
+        ...INTERACTION,
+        data: {
+          name: 'nhac-diem-danh',
+          options: [{ name: 'pham-vi', value: 'month' }],
         },
-        deps,
-      ),
-    ).rejects.toThrow('pham-vi');
+      },
+      deps,
+    );
+
+    expect(reply.data).toEqual({
+      content:
+        'Thiếu hoặc sai mục "pham-vi" của /nhac-diem-danh. Tải lại Discord (Ctrl+R) rồi gõ lại lệnh; vẫn lỗi thì báo Admin.',
+      flags: MESSAGE_FLAG.ephemeral,
+    });
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -218,7 +222,8 @@ describe('/nhac-diem-danh', () => {
     const message = await finalMessage(deps);
 
     expect(message.content).toContain('Bang chiến');
-    expect(message.content).toContain('/cau-hinh-kenh');
+    expect(message.content).toContain('Thiết lập / Bang hội');
+    expect(message.content).not.toContain('/cau-hinh-kenh');
   });
 
   it('Discord trả 403 thì nêu quyền cần bật', async () => {

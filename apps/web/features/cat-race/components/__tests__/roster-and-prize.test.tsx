@@ -324,6 +324,30 @@ describe("ParticipantsDialog", () => {
     });
   });
 
+  it("lists a participant who left the guild, ticked, so they can be taken off", async () => {
+    m.setParticipants.mockResolvedValue({});
+    render(
+      <ParticipantsDialog
+        event={makeEvent()}
+        characters={characters}
+        open
+        onOpenChange={vi.fn()}
+      />
+    );
+
+    const bob = screen.getByRole("checkbox", { name: /Bob/ }) as HTMLInputElement;
+    expect(bob.checked).toBe(true);
+    expect(screen.getByText("Đã chọn 2/3")).toBeTruthy();
+
+    fireEvent.click(bob);
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+
+    await waitFor(() => expect(m.setParticipants).toHaveBeenCalled());
+    expect(m.setParticipants.mock.calls[0][0].participants).toEqual([
+      { characterId: "a", tickets: 1 },
+    ]);
+  });
+
   it("keeps each person's tickets in TICKET mode", async () => {
     m.setParticipants.mockResolvedValue({});
     const event = makeEvent({ mode: CatRaceMode.TICKET });

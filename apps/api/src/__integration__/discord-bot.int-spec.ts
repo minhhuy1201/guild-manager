@@ -4,13 +4,10 @@ import { vn } from '../__tests__/vn-date';
 import { AttendanceModule } from '../modules/attendance/attendance.module';
 import { BattleSessionsModule } from '../modules/battle-sessions/battle-sessions.module';
 import {
-  ActorResolver,
   DiscordRestClient,
-  GUILD_CHOICES,
   ReminderService,
 } from '../modules/discord-bot/discord-bot.public';
 import { DiscordBotModule } from '../modules/discord-bot/discord-bot.module';
-import { GuildsService } from '../modules/guilds/guilds.public';
 import {
   GUILD_A,
   GUILD_B,
@@ -42,8 +39,7 @@ const SCRIM = {
 
 /**
  * The Discord bot's per-Guild behaviour against a real PostgreSQL with two Guilds: the cron reminds
- * each Guild's own members about its own battle days in its own channel, an Admin picks the
- * Guild they act in, and the `bang` choices are the Guild rows.
+ * each Guild's own members about its own battle days in its own channel.
  */
 describe('Discord bot across Guilds (real Postgres)', () => {
   let harness: IsolationApp;
@@ -162,34 +158,5 @@ describe('Discord bot across Guilds (real Postgres)', () => {
         '11:00',
       );
     });
-  });
-
-  describe('the acting Guild', () => {
-    it('lets an Admin act in the Guild they pick, and nobody else', async () => {
-      const resolver = harness.get(ActorResolver);
-
-      await expect(resolver.resolve(ADMIN_A)).resolves.toMatchObject({
-        guildId: GUILD_A,
-      });
-      await expect(resolver.resolve(ADMIN_A, GUILD_B)).resolves.toMatchObject({
-        guildId: GUILD_B,
-      });
-      await expect(resolver.resolve(MEMBER_A, GUILD_B)).resolves.toMatchObject({
-        guildId: GUILD_A,
-      });
-      await expect(resolver.resolve(ADMIN_A, 'khong-co')).rejects.toThrow(
-        'Bang được chọn không tồn tại.',
-      );
-    });
-  });
-
-  it('offers the `bang` choices of exactly the Guild rows', async () => {
-    const ids = await harness.get(GuildsService).ids();
-
-    expect(
-      GUILD_CHOICES.map((choice) => choice.value).sort((a, b) =>
-        a.localeCompare(b),
-      ),
-    ).toEqual([...ids].sort((a, b) => a.localeCompare(b)));
   });
 });

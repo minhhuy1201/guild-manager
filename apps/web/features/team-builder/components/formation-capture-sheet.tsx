@@ -10,6 +10,7 @@ import type {
 import { buildBannerTitle } from "../lib/banner-title";
 import type { PoolCandidate } from "../lib/pool";
 import type { MatchDraft } from "../types/formation";
+import { BondMarksContext } from "./bond-marks-context";
 import { FormationGrid } from "./formation-grid";
 
 /**
@@ -63,7 +64,8 @@ interface FormationCaptureSheetProps {
  * must stay mounted while the direct messages go out.
  *
  * Read-only: no drag handles, no note inputs to focus. The banner rides inside the grid already,
- * so screenshotting the grid is what puts the battle's name on the image.
+ * so screenshotting the grid is what puts the battle's name on the image. Bond marks are switched off
+ * here whatever the screen around it shows: they are not part of the image.
  *
  * @param session - The battle day being announced
  * @param matches - Matches of that day, in order
@@ -84,45 +86,47 @@ export function FormationCaptureSheet({
   icons,
 }: FormationCaptureSheetProps) {
   return (
-    <div
-      aria-hidden
-      className="pointer-events-none fixed top-0 left-[-10000px] z-[-1]"
-    >
-      {matches.map((match, index) => (
-        <div
-          key={index}
-          {...{ [CAPTURE_NODE_ATTRIBUTE]: String(index) }}
-          className="bg-background p-4"
-          style={{ width: CAPTURE_WIDTH }}
-        >
-          <FormationGrid
-            bannerTitle={buildBannerTitle({
-              isGuildWar: session.isGuildWar,
-              dateTime: session.dateTime,
-              opponent: session.opponent,
-              activeMatchIndex: index,
-              draftMatchCount: matches.length,
-              scheduledMatchCount: session.matchCount,
-            })}
-            isGuildWar={session.isGuildWar}
-            locked={false}
-            assignment={match.assignment}
-            occupantsById={occupantsById}
-            readOnly
-            absentIds={absentIds}
-            notes={match.notes}
-            onNoteChange={() => {}}
-            names={names}
-            onNameChange={() => {}}
-            colors={colors}
-            onColorChange={() => {}}
-            icons={icons}
-            onIconChange={() => {}}
-            layout="capture"
-            captureMatchIndex={index + 1}
-          />
-        </div>
-      ))}
-    </div>
+    <BondMarksContext value={null}>
+      <div
+        aria-hidden
+        className="pointer-events-none fixed top-0 left-[-10000px] z-[-1]"
+      >
+        {matches.map((match, index) => (
+          <div
+            key={index}
+            {...{ [CAPTURE_NODE_ATTRIBUTE]: String(index) }}
+            className="bg-background p-4"
+            style={{ width: CAPTURE_WIDTH }}
+          >
+            <FormationGrid
+              bannerTitle={buildBannerTitle({
+                isGuildWar: session.isGuildWar,
+                dateTime: session.dateTime,
+                opponent: session.opponent,
+                activeMatchIndex: index,
+                draftMatchCount: matches.length,
+                scheduledMatchCount: session.matchCount,
+              })}
+              isGuildWar={session.isGuildWar}
+              locked={false}
+              assignment={match.assignment}
+              occupantsById={occupantsById}
+              readOnly
+              absentIds={absentIds}
+              notes={match.notes}
+              onNoteChange={() => {}}
+              names={names}
+              onNameChange={() => {}}
+              colors={colors}
+              onColorChange={() => {}}
+              icons={icons}
+              onIconChange={() => {}}
+              layout="capture"
+              captureMatchIndex={index + 1}
+            />
+          </div>
+        ))}
+      </div>
+    </BondMarksContext>
   );
 }

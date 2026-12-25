@@ -196,7 +196,47 @@ describe('/pov execute', () => {
       deps,
     );
 
-    expect(reply.data.content).toContain('Link không hợp lệ');
+    expect(reply.data).toEqual({
+      content: 'Link không hợp lệ. Dán một link bắt đầu bằng http hoặc https.',
+      flags: MESSAGE_FLAG.ephemeral,
+    });
+    expect(submitAndPost).not.toHaveBeenCalled();
+  });
+
+  it('trận không hợp lệ: nói cách chọn lại, riêng tư, không đăng', async () => {
+    const { deps, submitAndPost } = makeDeps({ resolved: RESOLVED });
+
+    const reply = await povCommand.execute(invoke('gõ bừa'), deps);
+
+    expect(reply.data).toEqual({
+      content:
+        'Trận không hợp lệ. Gõ vài chữ ở mục "tran" rồi chọn một trận trong danh sách gợi ý.',
+      flags: MESSAGE_FLAG.ephemeral,
+    });
+    expect(submitAndPost).not.toHaveBeenCalled();
+  });
+
+  it.each(['tran', 'link'])('thiếu %s: nêu đúng mục', async (missing) => {
+    const { deps, submitAndPost } = makeDeps({ resolved: RESOLVED });
+    const full = invoke('gw-2026-12-13:2');
+
+    const reply = await povCommand.execute(
+      {
+        ...full,
+        data: {
+          ...full.data,
+          options: full.data.options?.filter(
+            (option) => option.name !== missing,
+          ),
+        },
+      },
+      deps,
+    );
+
+    expect(reply.data).toEqual({
+      content: `Thiếu hoặc sai mục "${missing}" của /pov. Tải lại Discord (Ctrl+R) rồi gõ lại lệnh; vẫn lỗi thì báo Admin.`,
+      flags: MESSAGE_FLAG.ephemeral,
+    });
     expect(submitAndPost).not.toHaveBeenCalled();
   });
 

@@ -164,7 +164,8 @@ describe('CatRaceService events and rosters', () => {
   it('takes the roster change from the rules: removed leave every prize, newcomers join open prizes', async () => {
     const prisma = createPrisma();
     prisma.catRaceEvent.findUnique.mockResolvedValue(openEvent());
-    prisma.character.count.mockResolvedValue(2);
+    // Only 'x' is new, so only 'x' is looked up in the Guild.
+    prisma.character.count.mockResolvedValue(1);
     prisma.catRaceParticipant.findMany.mockResolvedValue([
       { characterId: 'a', tickets: 1 },
       { characterId: 'z', tickets: 1 },

@@ -157,7 +157,12 @@ export function TacticEditorScreen({
 
   return (
     <div className="flex flex-col gap-4">
-      <TacticHeader title={editor.name || "Đang tải..."} />
+      <TacticHeader
+        title={
+          editor.name ||
+          (editor.state.isError ? "Không mở được chiến thuật" : "Đang tải...")
+        }
+      />
 
       <QueryBoundary
         state={editor.state}

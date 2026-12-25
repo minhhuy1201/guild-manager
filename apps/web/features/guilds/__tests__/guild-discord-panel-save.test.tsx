@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BotChannelPurpose, GuildClass } from "@guild/shared/enums";
 import type { GuildDiscordConfig } from "@guild/shared/schemas";
 
+import { hasUnsavedWork } from "@/hooks/use-unsaved-work";
 import { ApiError } from "@/lib/api-client";
 
 const m = vi.hoisted(() => ({
@@ -29,6 +30,9 @@ const CONFIG: GuildDiscordConfig = {
   channels: Object.fromEntries(
     Object.values(BotChannelPurpose).map((purpose) => [purpose, null])
   ) as GuildDiscordConfig["channels"],
+  classChannels: Object.fromEntries(
+    Object.values(GuildClass).map((guildClass) => [guildClass, null])
+  ) as GuildDiscordConfig["classChannels"],
 };
 const CLASS_ROLES = Object.fromEntries(Object.values(GuildClass).map((c) => [c, null]));
 
@@ -103,6 +107,18 @@ describe("GuildDiscordPanel save", () => {
     expect(screen.queryByText(/thay đổi chưa lưu/)).toBeNull();
   });
 
+  it("có thay đổi chưa lưu thì báo có bản nháp và trình duyệt cảnh báo khi rời", () => {
+    render(<GuildDiscordPanel isAdmin />);
+    expect(hasUnsavedWork()).toBe(false);
+
+    pick("guild-role", "2");
+
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(hasUnsavedWork()).toBe(true);
+  });
+
   it("kênh forum chỉ có trong ô Khám acc, Nghịch Thuỷ Hàn và Báo bận", () => {
     render(<GuildDiscordPanel isAdmin />);
 
@@ -129,7 +145,11 @@ describe("GuildDiscordPanel save", () => {
     fireEvent.click(screen.getByRole("button", { name: /Lưu/ }));
 
     await waitFor(() =>
-      expect(m.updateGuild).toHaveBeenCalledWith({ roleId: "2", channels: CONFIG.channels })
+      expect(m.updateGuild).toHaveBeenCalledWith({
+        roleId: "2",
+        channels: CONFIG.channels,
+        classChannels: CONFIG.classChannels,
+      })
     );
     expect(m.updateClasses).not.toHaveBeenCalled();
     expect(m.toastSuccess).toHaveBeenCalledWith("Đã lưu cấu hình Discord.");
@@ -200,8 +220,39 @@ describe("GuildDiscordPanel save", () => {
       expect(m.updateGuild).toHaveBeenCalledWith({
         roleId: "1",
         channels: { ...CONFIG.channels, [purpose]: "9" },
+        classChannels: CONFIG.classChannels,
       })
     );
     expect(m.updateClasses).not.toHaveBeenCalled();
+  });
+
+  it("Đương Gia chọn kênh phái: đếm một thay đổi, Lưu gửi kèm kênh phái vừa chọn", async () => {
+    m.updateGuild.mockResolvedValue(undefined);
+    render(<GuildDiscordPanel isAdmin={false} />);
+
+    pick(`class-channel-${GuildClass.TO_VAN}`, "20");
+
+    expect(screen.getByText("1 thay đổi chưa lưu")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Lưu/ }));
+
+    await waitFor(() =>
+      expect(m.updateGuild).toHaveBeenCalledWith({
+        roleId: "1",
+        channels: CONFIG.channels,
+        classChannels: { ...CONFIG.classChannels, [GuildClass.TO_VAN]: "20" },
+      })
+    );
+    expect(m.updateClasses).not.toHaveBeenCalled();
+  });
+
+  it("Huỷ trả kênh phái về giá trị đã lưu", () => {
+    render(<GuildDiscordPanel isAdmin={false} />);
+    const id = `class-channel-${GuildClass.TO_VAN}`;
+
+    pick(id, "20");
+    fireEvent.click(screen.getByRole("button", { name: "Huỷ" }));
+
+    expect(screen.queryByText(/thay đổi chưa lưu/)).toBeNull();
+    expect((screen.getByTestId(id) as HTMLSelectElement).value).toBe("");
   });
 });

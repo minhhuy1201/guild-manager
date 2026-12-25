@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { GuildClass } from "../enums/guild-class.enum";
 import { MATCH_COUNT_MAX, sessionKindFilterSchema } from "./battle-session.schema";
+import { guildIdSchema } from "./guild.schema";
 import { type Paged, pageQuerySchema, pagedSchema } from "./paged-list.schema";
 
 /**
@@ -137,12 +138,14 @@ export const povOpenResultSchema = z.discriminatedUnion("status", [
   }),
   /** Someone else's POV and the caller lacks the POV Capability; nothing about the POV is said. */
   z.object({ status: z.literal("NO_ACCESS") }),
+  /** Told to an Admin only: the POV belongs to another Guild than the active one. */
+  z.object({ status: z.literal("OTHER_GUILD"), guildId: guildIdSchema }),
 ]);
 
 export type PovOpenResult = z.infer<typeof povOpenResultSchema>;
 
-/** An open that returned no link: every status but OK. */
-export type PovClosedStatus = Exclude<PovOpenResult["status"], "OK">;
+/** An open that ends with no link: every status but OK and the one that leads to another Guild. */
+export type PovClosedStatus = Exclude<PovOpenResult["status"], "OK" | "OTHER_GUILD">;
 
 /** Body of the hide / unhide call. */
 export const povHiddenSchema = z.object({ hidden: z.boolean() });

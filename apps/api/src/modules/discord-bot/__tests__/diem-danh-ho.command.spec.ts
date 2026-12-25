@@ -83,6 +83,11 @@ function makeDeps(options: {
       }),
     },
     characters,
+    channels: {
+      config: jest.fn((guildId: string) =>
+        Promise.resolve({ guildName: `Bang ${guildId}` }),
+      ),
+    },
     battleSessions: { listByWeek: jest.fn().mockResolvedValue([session]) },
     attendance: { getRecordsForSessions: jest.fn().mockResolvedValue([]) },
   } as never;
@@ -96,11 +101,29 @@ describe('/diem-danh-ho', () => {
     // silently.
     expect(diemDanhHoCommand.definition.options).toEqual([
       expect.objectContaining({ name: 'nguoi', type: 6, required: true }),
-      expect.objectContaining({ name: 'bang', type: 3, required: false }),
     ]);
   });
 
-  it('người được mention thuộc bang khác thì từ chối ngay, không dựng bảng', async () => {
+  it.each([GuildRole.GUILD_LEADER, GuildRole.MANAGER])(
+    '%s điểm danh hộ người bang khác thì bị từ chối riêng, không dựng bảng',
+    async (callerRole) => {
+      const { deps } = makeDeps({
+        callerRole,
+        callerGrants: { grantedCommands: [GrantableCommand.DIEM_DANH_HO] },
+        target: { ...TARGET_ROW, guildId: 'lon-ton' },
+      });
+
+      const reply = await diemDanhHoCommand.execute(INTERACTION, deps);
+
+      expect(reply.data).toEqual({
+        content:
+          'Người này thuộc bang khác. Bạn chỉ điểm danh hộ được người trong bang mình.',
+        flags: MESSAGE_FLAG.ephemeral,
+      });
+    },
+  );
+
+  it('admin mở được bảng của người bang kia, ghi tên bang của họ', async () => {
     const { deps } = makeDeps({
       callerRole: GuildRole.ADMIN,
       target: { ...TARGET_ROW, guildId: 'lon-ton' },
@@ -108,9 +131,43 @@ describe('/diem-danh-ho', () => {
 
     const reply = await diemDanhHoCommand.execute(INTERACTION, deps);
 
-    expect(reply.data.content).toContain('thuộc bang khác');
-    expect(reply.data.components).toBeUndefined();
-    expect(reply.data.flags).toBe(MESSAGE_FLAG.ephemeral);
+    expect(reply.data.content).toContain('Bang lon-ton');
+    expect(reply.data.components?.length).toBeGreaterThan(0);
+  });
+
+  it('người được mention là bot: từ chối riêng, không dựng bảng', async () => {
+    const { deps } = makeDeps({ callerRole: GuildRole.ADMIN, target: null });
+
+    const reply = await diemDanhHoCommand.execute(
+      {
+        ...INTERACTION,
+        data: {
+          ...INTERACTION.data,
+          resolved: { users: { '999': { bot: true } } },
+        },
+      },
+      deps,
+    );
+
+    expect(reply.data).toEqual({
+      content: '<@999> là bot. Chọn một thành viên.',
+      flags: MESSAGE_FLAG.ephemeral,
+    });
+  });
+
+  it('thiếu nguoi: từ chối riêng nêu đúng mục', async () => {
+    const { deps } = makeDeps({ callerRole: GuildRole.ADMIN, target: null });
+
+    const reply = await diemDanhHoCommand.execute(
+      { ...INTERACTION, data: { name: 'diem-danh-ho' } },
+      deps,
+    );
+
+    expect(reply.data).toEqual({
+      content:
+        'Thiếu hoặc sai mục "nguoi" của /diem-danh-ho. Tải lại Discord (Ctrl+R) rồi gõ lại lệnh; vẫn lỗi thì báo Admin.',
+      flags: MESSAGE_FLAG.ephemeral,
+    });
   });
 
   it('admin thấy bảng của người được mention', async () => {
@@ -125,6 +182,17 @@ describe('/diem-danh-ho', () => {
     // One read of the target, not two: `findByDiscordId` already returned the whole row.
     expect(characters.findByDiscordId).toHaveBeenCalledTimes(1);
     expect(characters.findById).not.toHaveBeenCalled();
+  });
+
+  it('tiêu đề ghi tên bang của lịch đang hiện', async () => {
+    const { deps } = makeDeps({
+      callerRole: GuildRole.ADMIN,
+      target: TARGET_ROW,
+    });
+
+    const reply = await diemDanhHoCommand.execute(INTERACTION, deps);
+
+    expect(reply.data.content).toContain(`Bang ${GUILD}`);
   });
 
   it('bảng hiện công khai cho cả kênh, không phải riêng người gõ lệnh', async () => {
@@ -195,8 +263,11 @@ describe('/diem-danh-ho', () => {
 
     const reply = await diemDanhHoCommand.execute(INTERACTION, deps);
 
-    expect(reply.data.content).toContain('<@999>');
-    expect(reply.data.content).toContain('chưa được gán nhân vật');
+    expect(reply.data).toEqual({
+      content:
+        '<@999> chưa được gán nhân vật nào. Gán Discord cho nhân vật trên web: Thiết lập, tab "Thành viên".',
+      flags: MESSAGE_FLAG.ephemeral,
+    });
   });
 });
 

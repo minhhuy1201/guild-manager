@@ -71,6 +71,15 @@ describe("combineQueries", () => {
     expect(state.errorMessage).toBe(FALLBACK);
   });
 
+  it("chỉ lỗi 404 mới đánh dấu isNotFound", () => {
+    const failing = (error: unknown) => combineQueries([query({ isError: true, error })], FALLBACK);
+
+    expect(failing(new ApiError("Không tìm thấy.", 404)).isNotFound).toBe(true);
+    expect(failing(new ApiError("Lỗi máy chủ.", 500)).isNotFound).toBe(false);
+    expect(failing(new Error("Failed to fetch")).isNotFound).toBe(false);
+    expect(combineQueries([query()], FALLBACK).isNotFound).toBe(false);
+  });
+
   it("refetch chạm mọi query trong nhóm", () => {
     const queries = [query(), query(), query()];
 

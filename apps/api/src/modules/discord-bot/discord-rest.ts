@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 
 import type { Env } from '../../config';
 import type { MessagePayload } from './commands/command.types';
+import { readVoiceChannelNames } from './voice-gateway';
 
 /**
  * How long one call, JSON or upload, may take before it is abandoned. Without it a hung connection holds the
@@ -25,6 +26,22 @@ const refusalBodySchema = z.object({
 
 /** Discord's answer to "open a DM". Only the channel id is read. */
 const dmChannelSchema = z.object({ id: z.string() });
+
+/** Where to open the gateway, and how many more times today. */
+const gatewayBotSchema = z.object({
+  url: z.string(),
+  session_start_limit: z.object({ remaining: z.number() }),
+});
+
+/**
+ * Stop opening the gateway below this many starts left. Discord allows 1000 a day and resets the bot
+ * token of an application that goes over, which would take the whole bot down.
+ * https://docs.discord.com/developers/events/gateway
+ */
+const MIN_SESSION_STARTS = 50;
+
+const VOICE_LIMIT_REACHED =
+  'Hôm nay lệnh này đã được dùng quá nhiều lần. Thử lại vào ngày mai.';
 
 /**
  * A call Discord refused.
@@ -95,7 +112,7 @@ export const DISCORD_RATE_LIMITED = 429;
 /**
  * Whether this error is Discord refusing a post for lack of permission.
  *
- * Several callers translate that refusal - `/cau-hinh-kenh`, the roster announcement,
+ * Several callers translate that refusal - the roster announcement,
  * `/nhac-diem-danh` and the cron's admin alert - and each says something different about which
  * channel and which permission, so only the detection is shared. Copying the `instanceof` plus the status again is what
  * `CLAUDE.md` calls the sign of a missed extraction.
@@ -231,6 +248,39 @@ export class DiscordRestClient {
     );
 
     await this.ensureAccepted(`interaction:${applicationId}`, response);
+  }
+
+  /**
+   * The people in a voice channel right now who hold a role, bots left out.
+   * @param channelId - Discord voice channel id
+   * @param roleId - Discord role id
+   * @returns Their display names; empty when nobody matches or it is not a voice channel
+   * @throws DiscordApiError when Discord refuses the call
+   * @throws ServiceUnavailableException when today's connections are nearly used up, or the read
+   *   fails
+   */
+  async voiceChannelNames(
+    channelId: string,
+    roleId: string,
+  ): Promise<string[]> {
+    const response = await fetch(`${DISCORD_API_BASE}/gateway/bot`, {
+      headers: this.authHeader(),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    await this.ensureAccepted('gateway', response);
+
+    const gateway = gatewayBotSchema.parse(await response.json());
+    if (gateway.session_start_limit.remaining < MIN_SESSION_STARTS) {
+      throw new ServiceUnavailableException(VOICE_LIMIT_REACHED);
+    }
+
+    return readVoiceChannelNames({
+      url: gateway.url,
+      botToken: this.config.get('DISCORD_BOT_TOKEN', { infer: true }),
+      serverId: this.config.get('DISCORD_GUILD_ID', { infer: true }),
+      channelId,
+      roleId,
+    });
   }
 
   /**

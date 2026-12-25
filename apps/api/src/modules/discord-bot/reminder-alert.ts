@@ -72,8 +72,7 @@ export function undeliveredLines(
 }
 
 /** Where an admin picks the channel the reminder is posted in. */
-const HOW_TO_PICK_CHANNEL =
-  'ADMIN chọn trong Thiết lập / Bang hội, hoặc chạy /cau-hinh-kenh trong channel muốn dùng.';
+const HOW_TO_PICK_CHANNEL = 'ADMIN chọn trong Thiết lập / Bang hội.';
 
 /** What an admin grants the bot when Discord refuses the post. */
 const HOW_TO_GRANT =
