@@ -58,4 +58,54 @@ describe("RegistrationForm", () => {
     const submit = screen.getByRole("button", { name: "Hoàn tất" });
     expect(submit.hasAttribute("disabled")).toBe(true);
   });
+
+  it.each([
+    ["  ", null, "Nhập tên ingame và chọn lưu phái để hoàn tất."],
+    ["  ", GuildClass.THIET_Y, "Nhập tên ingame để hoàn tất."],
+    ["Nick", null, "Chọn lưu phái để hoàn tất."],
+  ])(
+    "nói còn thiếu gì khi tên là %j và phái là %s",
+    (suggestedName, suggestedClass, sentence) => {
+      render(
+        <RegistrationForm
+          token="tok"
+          redirect={undefined}
+          suggestedName={suggestedName}
+          suggestedClass={suggestedClass}
+        />
+      );
+
+      const submit = screen.getByRole("button", { name: "Hoàn tất" });
+      expect(submit.hasAttribute("disabled")).toBe(true);
+      const hintId = submit.getAttribute("aria-describedby") ?? "";
+      expect(document.getElementById(hintId)?.textContent).toBe(sentence);
+    }
+  );
+
+  it("bỏ câu và mở nút khi đã đủ, không nhắc lại lúc đang gửi", async () => {
+    api.completeRegistration.mockReturnValue(new Promise(() => {}));
+    render(
+      <RegistrationForm
+        token="tok"
+        redirect={undefined}
+        suggestedName=""
+        suggestedClass={GuildClass.THIET_Y}
+      />
+    );
+    const name = screen.getByLabelText("Tên ingame");
+    const submit = screen.getByRole("button", { name: "Hoàn tất" });
+
+    fireEvent.change(name, { target: { value: "Nick" } });
+
+    expect(screen.queryByText(/để hoàn tất/)).toBeNull();
+    expect(submit.hasAttribute("disabled")).toBe(false);
+    expect(submit.hasAttribute("aria-describedby")).toBe(false);
+
+    fireEvent.click(submit);
+    await waitFor(() => expect(submit.textContent).toContain("Đang tạo hồ sơ"));
+    fireEvent.change(name, { target: { value: "" } });
+
+    expect(screen.queryByText(/để hoàn tất/)).toBeNull();
+    expect(submit.hasAttribute("aria-describedby")).toBe(false);
+  });
 });

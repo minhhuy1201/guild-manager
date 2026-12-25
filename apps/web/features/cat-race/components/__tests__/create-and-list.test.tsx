@@ -117,6 +117,26 @@ describe("CreateCatRaceDialog", () => {
     });
   });
 
+  it.each(["", "0", "1000"])("stays on the prizes step with the quantity at %j", (typed) => {
+    renderDialog();
+    const quantity = screen.getByLabelText("Số lượng hạng mục 1") as HTMLInputElement;
+
+    fireEvent.change(quantity, { target: { value: typed } });
+    next();
+
+    expect(quantity.value).toBe(typed);
+    expect(screen.queryByRole("button", { name: "Tạo đợt" })).toBeNull();
+  });
+
+  it("keeps each row's cleared quantity with its row when a row above is removed", () => {
+    renderDialog([...prefill, { name: "Vé", quantity: 2, tier: PrizeTier.LOW }]);
+
+    fireEvent.change(screen.getByLabelText("Số lượng hạng mục 1"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xoá hạng mục 1" }));
+
+    expect((screen.getByLabelText("Số lượng hạng mục 1") as HTMLInputElement).value).toBe("2");
+  });
+
   it("starts with one blank prize and keeps at least one", () => {
     renderDialog([]);
 

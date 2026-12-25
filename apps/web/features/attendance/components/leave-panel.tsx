@@ -5,8 +5,8 @@ import { Plane } from "lucide-react";
 import type { Leave } from "@guild/shared/schemas";
 
 import { DataTableFrame } from "@/components/shared/data-table-frame";
+import { TableBodyState } from "@/components/shared/table-body-state";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   TableBody,
   TableCell,
@@ -15,11 +15,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { isVisitingGuild, useSession } from "@/features/auth";
+import { combineQueries } from "@/lib/query-group";
 import { useCharacters } from "../hooks/use-attendance";
 import { useLeaves } from "../hooks/use-leaves";
 import { formatLeaveRange } from "../lib/leave-label";
 import { CancelLeaveDialog } from "./cancel-leave-dialog";
 import { LeaveDialog } from "./leave-dialog";
+
+/** Header column count: member, dates, reason, filer, actions. */
+const COLUMN_COUNT = 5;
 
 /**
  * The admin's view of every active or upcoming leave, with the means to file one on a member's
@@ -29,8 +33,9 @@ import { LeaveDialog } from "./leave-dialog";
 export function LeavePanel() {
   const [isOpen, setIsOpen] = useState(false);
   const { data: session } = useSession();
-  const { data: leaves } = useLeaves();
-  const { data: characters } = useCharacters();
+  const leavesQuery = useLeaves();
+  const charactersQuery = useCharacters();
+  const { data: characters } = charactersQuery;
   const [cancelling, setCancelling] = useState<Leave | null>(null);
 
   // A character of another Guild is not one the picker lists, so it must not arrive preselected.
@@ -38,6 +43,11 @@ export function LeavePanel() {
     session && !isVisitingGuild(session) ? (session.character?.id ?? null) : null;
 
   const nameOf = new Map((characters ?? []).map((c) => [c.id, c.name]));
+  // Characters count too: without them the name columns are only dashes.
+  const state = combineQueries(
+    [leavesQuery, charactersQuery],
+    "Không tải được danh sách nghỉ phép."
+  );
 
   /**
    * Who filed a leave, as the table shows it.
@@ -62,23 +72,23 @@ export function LeavePanel() {
         </Button>
       </div>
 
-      {leaves === undefined ? (
-        <Skeleton className="h-24 w-full" />
-      ) : leaves.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Chưa có ai khai nghỉ.</p>
-      ) : (
-        <DataTableFrame>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Thành viên</TableHead>
-              <TableHead>Khoảng ngày</TableHead>
-              <TableHead>Lý do</TableHead>
-              <TableHead>Người khai</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {leaves.map((leave) => (
+      <DataTableFrame>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Thành viên</TableHead>
+            <TableHead>Khoảng ngày</TableHead>
+            <TableHead>Lý do</TableHead>
+            <TableHead>Người khai</TableHead>
+            <TableHead />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableBodyState
+            state={state}
+            columns={COLUMN_COUNT}
+            rows={leavesQuery.data ?? []}
+            emptyMessage="Chưa có ai khai nghỉ."
+            renderRow={(leave) => (
               <TableRow key={leave.id}>
                 <TableCell className="font-medium">
                   {nameOf.get(leave.characterId) ?? "—"}
@@ -101,10 +111,10 @@ export function LeavePanel() {
                   </Button>
                 </TableCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </DataTableFrame>
-      )}
+            )}
+          />
+        </TableBody>
+      </DataTableFrame>
 
       <CancelLeaveDialog
         leave={cancelling}

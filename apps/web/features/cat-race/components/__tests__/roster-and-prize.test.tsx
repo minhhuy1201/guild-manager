@@ -265,6 +265,18 @@ describe("PrizeFormDialog", () => {
     });
   });
 
+  it("keeps a cleared quantity empty and saves nothing", () => {
+    render(<PrizeFormDialog eventId="e1" open prize={null} onOpenChange={vi.fn()} />);
+    const quantity = screen.getByLabelText("Số lượng") as HTMLInputElement;
+
+    fireEvent.change(screen.getByLabelText("Tên hạng mục"), { target: { value: "Vé" } });
+    fireEvent.change(quantity, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+
+    expect(quantity.value).toBe("");
+    expect(m.addPrize).not.toHaveBeenCalled();
+  });
+
   it("edits a prize, prefilled, and tells how many were awarded", async () => {
     m.updatePrize.mockResolvedValue({});
     render(

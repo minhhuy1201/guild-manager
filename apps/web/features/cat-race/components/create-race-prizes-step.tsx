@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { ArrowRight, Plus, Trash2, Type, X } from "lucide-react";
 import {
   CAT_RACE_NAME_MAX,
@@ -10,6 +10,7 @@ import {
 } from "@guild/shared/schemas";
 
 import { FieldLabel } from "@/components/shared/field-label";
+import { QuantityField } from "@/components/shared/quantity-field";
 import { Button } from "@/components/ui/button";
 import {
   DialogFooter,
@@ -23,11 +24,11 @@ import { PrizeTierSelect } from "./prize-tier-select";
 
 /**
  * One grid for the caption row and every prize row, so each caption sits over its column. Below `sm`
- * four columns leave the name about 15px (360px floor, root font 115%), so the quantity drops under
- * the tier and name and the captions go: the quantity carries its own "Số lượng" there.
+ * four columns leave the name no room (360px floor, root font 115%), so the quantity takes a whole
+ * second line and the captions go: the quantity carries its own "Số lượng" there.
  */
 const PRIZE_ROW_GRID =
-  "grid items-center gap-2 max-sm:grid-cols-[5rem_minmax(0,1fr)_2.5rem] sm:grid-cols-[5rem_minmax(0,1fr)_5rem_2.5rem]";
+  "grid items-center gap-2 max-sm:grid-cols-[5rem_minmax(0,1fr)_2.5rem] sm:grid-cols-[5rem_minmax(0,1fr)_9rem_2.5rem]";
 
 interface CreateRacePrizesStepProps {
   name: string;
@@ -63,6 +64,8 @@ export function CreateRacePrizesStep({
   onCancel,
   onNext,
 }: CreateRacePrizesStepProps) {
+  // A key per row, not the index: a row's quantity box holds its own text, which must leave with it.
+  const [rowKeys, setRowKeys] = useState(() => prizes.map((_, index) => index));
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     onNext();
@@ -89,16 +92,17 @@ export function CreateRacePrizesStep({
       </div>
 
       <div className="grid gap-2">
-        {/* Same inset as the inputs' own padding, so a caption starts where its text does. */}
+        {/* Same inset as the inputs' own padding, so a caption starts where its text does. The
+            quantity is centred between its buttons, so its caption is too. */}
         <div aria-hidden className={`${PRIZE_ROW_GRID} text-sm font-medium max-sm:hidden [&>span]:px-3.5`}>
           <span>Độ quý</span>
           <span>Hạng mục</span>
-          <span>SL</span>
+          <span className="text-center">SL</span>
           <span />
         </div>
         {prizes.map((prize, index) => (
           <div
-            key={index}
+            key={rowKeys[index]}
             className={`${PRIZE_ROW_GRID} max-sm:border-b max-sm:border-border max-sm:pb-3`}
           >
             <PrizeTierSelect
@@ -113,19 +117,16 @@ export function CreateRacePrizesStep({
               onChange={(event) => onEditPrize(index, { name: event.target.value })}
               required
             />
-            <div className="flex items-center gap-2 max-sm:col-span-2 max-sm:col-start-1 max-sm:row-start-2">
+            <div className="flex items-center gap-2 max-sm:col-span-3 max-sm:row-start-2">
               <span aria-hidden className="shrink-0 text-sm font-medium whitespace-nowrap sm:hidden">
                 Số lượng
               </span>
-              <Input
-                aria-label={`Số lượng hạng mục ${index + 1}`}
-                type="number"
-                min={1}
+              <QuantityField
+                label={`Số lượng hạng mục ${index + 1}`}
                 max={CAT_RACE_PRIZE_QUANTITY_MAX}
-                className="max-sm:w-24"
+                className="max-sm:w-40 sm:w-full"
                 value={prize.quantity}
-                onChange={(event) => onEditPrize(index, { quantity: Number(event.target.value) })}
-                required
+                onValueChange={(quantity) => onEditPrize(index, { quantity })}
               />
             </div>
             <Button
@@ -135,13 +136,23 @@ export function CreateRacePrizesStep({
               className="max-sm:col-start-3 max-sm:row-start-1"
               aria-label={`Xoá hạng mục ${index + 1}`}
               disabled={prizes.length === 1}
-              onClick={() => onRemovePrize(index)}
+              onClick={() => {
+                setRowKeys(rowKeys.filter((_, i) => i !== index));
+                onRemovePrize(index);
+              }}
             >
               <Trash2 />
             </Button>
           </div>
         ))}
-        <Button type="button" variant="outline" onClick={onAddPrize}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setRowKeys([...rowKeys, Math.max(...rowKeys) + 1]);
+            onAddPrize();
+          }}
+        >
           <Plus />
           Thêm hạng mục
         </Button>

@@ -8,12 +8,14 @@ import {
   AuditResult,
   GUILD_ROLE_LABEL,
 } from "@guild/shared/enums";
-import type { AuditEntryView } from "@guild/shared/schemas";
+import type { AuditEntryView, GuildSummary } from "@guild/shared/schemas";
 
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { auditActionLabel } from "../lib/audit-action-label";
+import { formatAuditTime } from "../lib/audit-day";
 import { AuditEntryDetails } from "./audit-entry-details";
 
 /** Columns of the log table, one more than the header names for the expand control. */
@@ -21,22 +23,35 @@ export const AUDIT_COLUMN_COUNT = 6;
 
 interface AuditEntryRowProps {
   entry: AuditEntryView;
+  guilds: GuildSummary[];
+  /** The day this entry opens, shown as a row above it */
+  dayHeading?: string;
 }
 
 /**
- * One entry: when, who, which Guild, what, and how it ended, with a button opening what was sent and
- * the before and after of a member change in a second row.
+ * One entry: what time, who, which Guild, what, and how it ended, with a button opening what was sent
+ * and what changed in a second row.
  * @param entry - The entry
- * @returns The row, and its details row while open
+ * @param guilds - Guilds the details may name
+ * @param dayHeading - The day this entry opens, if it opens one
+ * @returns The row, with its heading row above and its details row while open
  */
-export function AuditEntryRow({ entry }: AuditEntryRowProps) {
+export function AuditEntryRow({ entry, guilds, dayHeading }: AuditEntryRowProps) {
   const [isOpen, setIsOpen] = useState(false);
   const Chevron = isOpen ? ChevronDown : ChevronRight;
+  const label = auditActionLabel(entry.action);
 
   return (
     <Fragment>
+      {dayHeading && (
+        <TableRow>
+          <TableCell colSpan={AUDIT_COLUMN_COUNT} className="bg-muted/60 font-semibold">
+            {dayHeading}
+          </TableCell>
+        </TableRow>
+      )}
       <TableRow>
-        <TableCell className="whitespace-nowrap">{formatDateTime(entry.at)}</TableCell>
+        <TableCell className="whitespace-nowrap">{formatAuditTime(entry.at)}</TableCell>
         <TableCell>
           <div className="font-medium">{entry.actorName}</div>
           <div className="text-xs text-muted-foreground">
@@ -45,10 +60,12 @@ export function AuditEntryRow({ entry }: AuditEntryRowProps) {
         </TableCell>
         <TableCell>{entry.guildName ?? "Cả liên đoàn"}</TableCell>
         <TableCell>
-          <div className="font-mono text-xs break-all">{entry.action}</div>
-          {entry.targetId && (
-            <div className="text-xs break-all text-muted-foreground">{entry.targetId}</div>
-          )}
+          {label && <div className="font-medium">{label}</div>}
+          <div
+            className={cn("font-mono text-xs break-all", label && "text-muted-foreground")}
+          >
+            {entry.action}
+          </div>
         </TableCell>
         <TableCell>
           <StatusBadge tone={entry.result === AuditResult.DENIED ? "danger" : "success"}>
@@ -71,7 +88,7 @@ export function AuditEntryRow({ entry }: AuditEntryRowProps) {
       {isOpen && (
         <TableRow>
           <TableCell colSpan={AUDIT_COLUMN_COUNT}>
-            <AuditEntryDetails entry={entry} />
+            <AuditEntryDetails entry={entry} guilds={guilds} />
           </TableCell>
         </TableRow>
       )}

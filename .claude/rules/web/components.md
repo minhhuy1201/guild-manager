@@ -13,6 +13,7 @@ paths:
 - **Edit `components/ui/` only for an app-wide change** (contrast, size, surface). Wrap a one-feature variant in `components/shared/` (`status-badge.tsx` wraps `Badge`).
 - **Keep `features/*/components/` feature-owned.** Nothing outside the feature imports from it.
 - **Server Component by default.** `"use client"` only where interactivity requires it.
+- Enter a quantity with `QuantityField` (`components/shared/quantity-field.tsx`), never a `type="number"` input.
 
 ## The query group of a screen
 

@@ -58,11 +58,11 @@ export function ManualAnnouncementPanel({
     } catch {
       // The browser refused the clipboard (no permission, or not a secure page). Nothing else can
       // reach that refusal, and the admin can still read the text off the preview.
-      toastError("Trình duyệt không cho copy. Hãy chép tay từ phần xem trước.");
+      toastError("Trình duyệt không cho sao chép. Hãy chép tay từ phần xem trước.");
       return;
     }
 
-    toastSuccess("Đã copy nội dung thông báo.");
+    toastSuccess("Đã sao chép nội dung thông báo.");
   }
 
   /**
@@ -83,13 +83,13 @@ export function ManualAnnouncementPanel({
     <div className="grid gap-2 rounded-inner border border-destructive/40 p-3 text-sm">
       <p className="text-destructive">{failed.error}</p>
       <p className="text-muted-foreground">
-        Bot chưa đăng được. Bạn có thể copy nội dung và tải ảnh để tự đăng vào
+        Bot chưa đăng được. Bạn có thể sao chép nội dung và tải ảnh để tự đăng vào
         channel bang chiến. Đăng tay thì ngày này chưa khoá điểm danh và không
         nhắn riêng ai.
       </p>
       {resolved?.kind === "missing" ? (
         <p className="text-destructive">
-          {`Bang chưa chọn ${resolved.missing.join(" và ")} nên chưa tạo được nội dung để copy. Đương Gia hoặc ADMIN chọn trong Thiết lập, tab "Bang hội".`}
+          {`Bang chưa chọn ${resolved.missing.join(" và ")} nên chưa tạo được nội dung để sao chép. Đương Gia hoặc ADMIN chọn trong Thiết lập, tab "Bang hội".`}
         </p>
       ) : null}
       {linksQuery.isError ? (

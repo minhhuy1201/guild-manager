@@ -93,9 +93,28 @@ describe("AuditScreen", () => {
     ]);
 
     expect(await screen.findByText("Đương Gia A")).toBeTruthy();
+    expect(screen.getAllByText("Sửa thành viên")).toHaveLength(2);
     expect(screen.getAllByText("PATCH /api/characters/:id")).toHaveLength(2);
     expect(screen.getByText("Thành công")).toBeTruthy();
     expect(screen.getByText("Bị từ chối")).toBeTruthy();
+    expect(screen.queryByText("meo-1")).toBeNull();
+  });
+
+  it("route lạ chỉ hiện chuỗi gốc, một lần", async () => {
+    renderScreen([entry({ action: "GET /api/audit" })]);
+
+    expect(await screen.findAllByText("GET /api/audit")).toHaveLength(1);
+  });
+
+  it("các dòng cùng ngày chung một hàng tiêu đề trải hết bảng, cột Lúc chỉ còn giờ", async () => {
+    renderScreen([entry({}), entry({ id: "e2", at: "2026-12-19T18:00:00.000Z" })]);
+
+    const headings = await screen.findAllByText("20/12/2026");
+
+    expect(headings).toHaveLength(1);
+    expect(headings[0].getAttribute("colspan")).toBe("6");
+    expect(screen.getByText("12:00")).toBeTruthy();
+    expect(screen.getByText("01:00")).toBeTruthy();
   });
 
   it("mở chi tiết thấy dữ liệu gửi lên, trước và sau", async () => {
@@ -108,15 +127,36 @@ describe("AuditScreen", () => {
     expect(screen.getByText("Sau")).toBeTruthy();
   });
 
-  it("dòng khai hộ hiện tên người có Bond ở khối Trước và Sau", async () => {
+  it("dòng khai hộ hiện tên Bond được thêm và bị gỡ", async () => {
     renderScreen([
-      entry({ action: "PATCH /api/bonds/members/:id", before: [], after: ["Bình", "Cường"] }),
+      entry({ action: "PATCH /api/bonds/members/:id", before: ["An"], after: ["Bình"] }),
     ]);
 
     fireEvent.click(await screen.findByRole("button", { name: "Chi tiết" }));
 
-    expect(screen.getByText("Trước").nextElementSibling?.textContent).toBe("[]");
-    expect(screen.getByText("Sau").nextElementSibling?.textContent).toContain("Cường");
+    expect(screen.getByText("Thêm: Bình")).toBeTruthy();
+    expect(screen.getByText("Gỡ: An")).toBeTruthy();
+    expect(screen.queryByText("Trước")).toBeNull();
+  });
+
+  it("chi tiết của một lần sửa thành viên liệt kê mục đã đổi và mã đối tượng", async () => {
+    const before = {
+      name: "Mèo Một",
+      guildClass: "TO_VAN",
+      role: "MEMBER",
+      capabilities: [],
+      grantedCommands: [],
+      discordId: null,
+      guildId: "giang-ho",
+    };
+    renderScreen([entry({ before, after: { ...before, role: "MANAGER" } })]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Chi tiết" }));
+
+    expect(screen.getByText("Vai trò: Bang chúng, thành Quản lý")).toBeTruthy();
+    expect(screen.getByText("Mã đối tượng: meo-1")).toBeTruthy();
+    expect(screen.getByText("Dữ liệu gửi lên")).toBeTruthy();
+    expect(screen.queryByText("Trước")).toBeNull();
   });
 
   it("dòng cấp liên đoàn ghi 'Cả liên đoàn'", async () => {

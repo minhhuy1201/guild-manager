@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { toastSuccess } from "@/components/shared/toast";
 import { ManualAnnouncementPanel } from "../manual-announcement-panel";
 
 const links = vi.hoisted(() => ({ current: { data: undefined } as unknown }));
@@ -52,6 +53,16 @@ describe("ManualAnnouncementPanel - cấu hình bang", () => {
     const text = writeText.mock.calls[0][0] as string;
     expect(text).toContain("<@&111>");
     expect(text).toContain("<#222>");
+  });
+
+  it("chép xong thì toast ghi Đã sao chép nội dung thông báo.", async () => {
+    renderPanel({ guildRoleId: "111", baoBanChannelId: "222" });
+
+    fireEvent.click(screen.getByRole("button", { name: /Sao chép nội dung/ }));
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith("Đã sao chép nội dung thông báo.")
+    );
   });
 
   it("thiếu role thì nói thiếu role bang, chỉ chỗ chọn, không cho copy", () => {

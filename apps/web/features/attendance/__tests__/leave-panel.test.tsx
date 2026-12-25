@@ -9,6 +9,10 @@ const { toastSuccess, toastError } = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 const cancel = vi.fn();
+const refetchLeaves = vi.fn();
+const refetchCharacters = vi.fn();
+let leavesResult: ReturnType<typeof loaded<Leave>>;
+let charactersResult: ReturnType<typeof loaded<Character>>;
 let activeGuildId = "giang-ho";
 
 const CHARACTERS: Character[] = [
@@ -36,12 +40,22 @@ const LEAVES: Leave[] = [
   },
 ];
 
+/** A resolved query, with the fields `combineQueries` reads. */
+function loaded<TItem>(data: TItem[] | undefined, refetch: () => Promise<unknown> = vi.fn()) {
+  return { data, isPending: false, isError: false, error: null as unknown, refetch };
+}
+
+/** A query whose first load failed for a reason carrying no message for a user. */
+function failed(refetch: () => Promise<unknown>) {
+  return { data: undefined, isPending: false, isError: true, error: new Error("offline"), refetch };
+}
+
 vi.mock("../hooks/use-leaves", () => ({
-  useLeaves: () => ({ data: LEAVES }),
+  useLeaves: () => leavesResult,
   useCancelLeave: () => ({ mutateAsync: cancel }),
 }));
 vi.mock("../hooks/use-attendance", () => ({
-  useCharacters: () => ({ data: CHARACTERS }),
+  useCharacters: () => charactersResult,
 }));
 vi.mock("@/hooks/use-session-recovery", () => ({
   useSessionRecovery: () => () => false,
@@ -79,6 +93,10 @@ import { LeavePanel } from "../components/leave-panel";
 beforeEach(() => {
   cancel.mockReset().mockResolvedValue({});
   toastSuccess.mockReset();
+  refetchLeaves.mockReset().mockResolvedValue({});
+  refetchCharacters.mockReset().mockResolvedValue({});
+  leavesResult = loaded(LEAVES, refetchLeaves);
+  charactersResult = loaded(CHARACTERS, refetchCharacters);
   activeGuildId = "giang-ho";
 });
 afterEach(cleanup);
@@ -177,5 +195,29 @@ describe("LeavePanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Khai hộ/ }));
 
     expect(screen.getByTestId("leave-dialog").dataset.own).toBe("");
+  });
+
+  it.each([
+    ["danh sách nghỉ", () => (leavesResult = failed(refetchLeaves))],
+    ["danh sách thành viên", () => (charactersResult = failed(refetchCharacters))],
+  ])("tải %s lỗi thì báo lỗi và cho thử lại", (_name, breakQuery) => {
+    breakQuery();
+    render(<LeavePanel />);
+
+    expect(screen.getByText("Không tải được danh sách nghỉ phép.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Khai hộ/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+
+    expect(refetchLeaves).toHaveBeenCalledOnce();
+    expect(refetchCharacters).toHaveBeenCalledOnce();
+  });
+
+  it("chưa có ai nghỉ thì bảng hiện EmptyState", () => {
+    leavesResult = loaded<Leave>([], refetchLeaves);
+    render(<LeavePanel />);
+
+    expect(screen.getByText("Chưa có ai khai nghỉ.").closest("td")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Khai hộ/ })).toBeTruthy();
   });
 });
