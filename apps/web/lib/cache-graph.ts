@@ -1,6 +1,7 @@
 import type { QueryKey } from "@tanstack/react-query";
 
 import { attendanceKeys } from "@/features/attendance/api/attendance-keys";
+import { bondKeys } from "@/features/bonds/api/bonds-keys";
 import { classSurveyKeys } from "@/features/class-survey/api/class-survey-keys";
 import { catRaceKeys } from "@/features/cat-race/api/cat-race-keys";
 import { guildKeys } from "@/features/guilds/api/guilds-keys";
@@ -21,6 +22,7 @@ export const CACHE_TOPICS = [
   "attendance",
   "leave",
   "auto-attend",
+  "bond",
   "attendance-window",
   "formation",
   "tactic",
@@ -57,6 +59,8 @@ export const CACHE_DEPENDENTS: Record<CacheTopic, () => QueryKey[]> = {
     catRaceKeys.all,
     // The Class outlook lists every member with their current class.
     classSurveyKeys.all,
+    // A Bond shows the other member's name and class, and hides once they leave the Guild.
+    bondKeys.all,
   ],
   /**
    * The attendance table changes column count and the team builder changes tab count, so missing one
@@ -88,6 +92,8 @@ export const CACHE_DEPENDENTS: Record<CacheTopic, () => QueryKey[]> = {
     attendanceKeys.records(),
     teamBuilderKeys.all,
   ],
+  /** Declaring or removing a Bond changes the pairs only. */
+  bond: () => [bondKeys.all],
   /**
    * A day closing must lock the column — its deadline passing, or an admin announcing its line-up in
    * Discord. `isAttendanceClosed` is computed by the server and travels with the session, so both the

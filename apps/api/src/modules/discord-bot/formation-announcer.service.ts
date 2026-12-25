@@ -28,7 +28,7 @@ const TOO_MANY_IMAGES =
  * Shown when Discord refuses the post for lack of permission.
  *
  * Names the two permissions and where to set them, because the person reading it is the admin who
- * can grant them — the same reasoning as `/cau-hinh-kenh`'s refusal.
+ * can grant them.
  */
 const MISSING_PERMISSIONS =
   'Bot chưa có quyền đăng bài trong channel bang chiến. Vào Discord → Edit Channel → ' +

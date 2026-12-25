@@ -1,5 +1,7 @@
 import { commandDefinitions, commands } from '../commands';
 import { chaoMungCommand } from '../commands/chao-mung.command';
+import type { SlashCommandOption } from '../commands/command.types';
+import { khaoSatLuuPhaiCommand } from '../commands/khao-sat-luu-phai.command';
 import { pingCommand } from '../commands/ping.command';
 import { INTERACTION_RESPONSE_TYPE } from '../discord.constants';
 
@@ -36,6 +38,18 @@ describe('registry lệnh', () => {
     const names = commandDefinitions.map((definition) => definition.name);
 
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  it('không lệnh nào còn option `bang`, kể cả trong subcommand hay lệnh đang tắt', () => {
+    const names = (options: readonly SlashCommandOption[] = []): string[] =>
+      options.flatMap((option) => [option.name, ...names(option.options)]);
+
+    for (const definition of [
+      ...commandDefinitions,
+      khaoSatLuuPhaiCommand.definition,
+    ]) {
+      expect(names(definition.options)).not.toContain('bang');
+    }
   });
 
   it('mọi lệnh đều có mô tả để Discord hiện trong ô chat', () => {

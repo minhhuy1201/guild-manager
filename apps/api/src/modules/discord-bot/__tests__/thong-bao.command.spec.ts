@@ -75,6 +75,17 @@ describe('/thong-bao', () => {
     expect(reply.data.content).toBe(`<@&${GUILD_ROLE_ID}>`);
   });
 
+  it('nút mở website mang bang người gõ', async () => {
+    const reply = await thongBaoCommand.execute(
+      INTERACTION,
+      makeDeps(actor(GuildRole.ADMIN)),
+    );
+
+    expect(reply.data.components![0].components[3]).toMatchObject({
+      url: 'https://mmgh-nth.vercel.app/dang-nhap?redirect=%2Fdiem-danh%3Fbang%3Dgiang-ho',
+    });
+  });
+
   it('đọc lịch của bang người gõ', async () => {
     const listByWeek = jest.fn().mockResolvedValue([]);
     const deps = {

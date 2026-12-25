@@ -264,11 +264,16 @@ export class CatRaceService {
   ): Promise<CatRaceEventDetail> {
     return this.prisma.$transaction(async (tx) => {
       const event = await this.lockOpenEvent(tx, guildId, id);
-      await this.assertRoster(tx, guildId, event.mode, input.participants);
-
       const current = await tx.catRaceParticipant.findMany({
         where: { eventId: id },
       });
+      await this.assertRoster(
+        tx,
+        guildId,
+        event.mode,
+        input.participants,
+        new Set(current.map((p) => p.characterId)),
+      );
       const prizes = await tx.catRacePrize.findMany({
         where: { eventId: id },
         include: { rounds: { where: { voidedAt: null } } },
@@ -706,14 +711,15 @@ export class CatRaceService {
   }
 
   /**
-   * Reject a roster with repeats, anyone who is not a member of the Guild, or tickets other than 1
-   * in STANDARD mode.
+   * Reject a roster with repeats, a newcomer who is not a member of the Guild, or tickets other
+   * than 1 in STANDARD mode. People already on the event stay even after moving Guild.
    */
   private async assertRoster(
     tx: PrismaTransactionClient,
     guildId: GuildId,
     mode: string,
     roster: readonly RosterEntry[],
+    alreadyIn: ReadonlySet<string> = new Set(),
   ): Promise<void> {
     const ids = roster.map((p) => p.characterId);
     if (new Set(ids).size !== ids.length) {
@@ -722,10 +728,13 @@ export class CatRaceService {
     if (mode === STANDARD_MODE && roster.some((p) => p.tickets !== 1)) {
       throw new BadRequestException(STANDARD_TICKETS);
     }
+    const newcomers = ids.filter((id) => !alreadyIn.has(id));
     const known = await tx.character.count({
-      where: { id: { in: ids }, guildId },
+      where: { id: { in: newcomers }, guildId },
     });
-    if (known !== ids.length) throw new BadRequestException(UNKNOWN_MEMBER);
+    if (known !== newcomers.length) {
+      throw new BadRequestException(UNKNOWN_MEMBER);
+    }
   }
 
   private async detailOf(

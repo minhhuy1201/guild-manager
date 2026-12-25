@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type {
   AttendanceRecord,
   BattleSession,
@@ -16,6 +16,7 @@ import { SectionTitle } from "@/components/shared/section-title";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { useSessionRecovery } from "@/hooks/use-session-recovery";
+import { useUnsavedWork } from "@/hooks/use-unsaved-work";
 import { useTablePagination } from "@/hooks/use-table-pagination";
 import { toastSuccess } from "@/components/shared/toast";
 import { errorMessageOf } from "@/lib/error-message";
@@ -172,20 +173,7 @@ export function AttendanceGrid({ canManageOthers }: AttendanceGridProps) {
   useDeadlineRefresh(battleSessions);
 
   // The draft lives in memory, so leaving the page would silently drop it.
-  useEffect(() => {
-    if (changeCount === 0) return;
-
-    /**
-     * Ask the browser to confirm before discarding the unsaved answers.
-     * @param event - The beforeunload event
-     */
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-    }
-
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [changeCount]);
+  useUnsavedWork(changeCount > 0);
 
   /**
    * Move one cell's answer on, into the draft.

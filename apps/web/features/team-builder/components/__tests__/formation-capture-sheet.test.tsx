@@ -14,6 +14,9 @@ import type { MatchDraft } from "../../types/formation";
 // Same stub as `banner-title.test.ts`.
 vi.mock("server-only", () => ({}));
 
+const { BondMarksContext } = await import("../bond-marks-context");
+const { buildBondIndex } = await import("../../lib/bond-index");
+
 const { CAPTURE_NODE_ATTRIBUTE, FormationCaptureSheet } = await import(
   "../formation-capture-sheet"
 );
@@ -153,5 +156,44 @@ describe("FormationCaptureSheet - card từng team", () => {
     const { container } = renderSheet([EMPTY_MATCH, EMPTY_MATCH]);
 
     expect(markedPairs(container)).toEqual([]);
+  });
+});
+
+describe("FormationCaptureSheet - Nhất Tuyến Khiên", () => {
+  it("ảnh gửi Discord không có dấu hiệu nào dù màn hình đang hiện", () => {
+    const assignment = { "team-1-pos-1": "a", "team-1-pos-2": "b" };
+    const occupants = new Map<string, PoolCandidate>(
+      ["a", "b"].map((id) => [
+        id,
+        { id, name: id, guildClass: GuildClass.CUU_LINH, isGuest: false },
+      ])
+    );
+    const marks = {
+      index: buildBondIndex([{ characterIds: ["a", "b"] }], assignment),
+      nameOf: (id: string) => id,
+      placeOf: () => "Đội 1",
+      draggingId: null,
+    };
+
+    const { container } = render(
+      <DndContext>
+        <BondMarksContext value={marks}>
+          <FormationCaptureSheet
+            session={SESSION}
+            matches={[{ assignment, notes: {} }]}
+            occupantsById={occupants}
+            absentIds={new Set()}
+            names={{}}
+            colors={{}}
+            icons={{}}
+          />
+        </BondMarksContext>
+      </DndContext>
+    );
+
+    expect(container.textContent).toContain("a");
+    expect(container.querySelector('[role="img"][aria-label*="Khiên"]')).toBeNull();
+    expect(container.querySelector("[data-bond-lane]")).toBeNull();
+    expect(container.querySelector("[data-bond-active]")).toBeNull();
   });
 });

@@ -37,8 +37,8 @@ interface MainNavProps {
  *
  * From `sm` up only: on a phone the entries move to `MobileTabBar` at the bottom of the screen,
  * each with its name. The header shows Điểm danh, Xếp team and Thiết lập as links and every other
- * page behind one "Quản lý" menu, so the row is three links and a menu, which is what fits the
- * header from 640px.
+ * page behind one "Quản lý" menu. Below `lg` each entry stacks its icon over a small name, as the
+ * tab bar does: side by side the row needs about 850px, and it pushed the avatar off a tablet.
  * @param props.actor - Whose entries to show
  * @returns The navigation bar
  */
@@ -125,7 +125,7 @@ export function MainNav({ actor }: MainNavProps) {
             // shifts.
             className={cn(
               buttonVariants({ variant: "ghost", size: "lg" }),
-              "relative px-3 lg:px-5",
+              "relative px-3 max-lg:flex-col max-lg:gap-0.5 max-lg:text-xs lg:px-5",
               // Until the shared bar is measured (server render, first paint) the active link
               // carries its own underline, so the page never loads with no marker.
               "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-jade after:opacity-0 group-data-[measured]/nav:after:hidden",

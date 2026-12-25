@@ -13,7 +13,7 @@ Screens must look like one app. A new display convention goes here; its reason g
 - Take colours from the tokens in `app/globals.css` (`:root` light, `.dark`). Brief: `docs/design-direction.md`.
 - Neutrals are surfaces and text. Keep one hue per theme (warm 80-85 light, navy 262 dark). Keep `--background` clearly darker than `--card`.
 - `primary` (navy): primary actions, selected tabs, a battle's name (`SessionLabel`).
-- `jade`: the accent - current nav page, focus ring, guild seal, divider diamond, session card hover edge, the header login button fill.
+- `jade`: the accent - current nav page, focus ring, guild seal, divider diamond, session card hover edge, the header login button fill, the Bond marks on the team builder (active disc, lit card, threads and lines).
 - `gold`: important highlights only - formation headline, login ornament, login button sheen. Never a state, and not on a raised card (that takes the jade glow).
 - A raised `Card` carries the jade glow (`--glow-jade`) and a lit inner edge (`--card-highlight`). Take glow and edge tokens from `globals.css` (`--glow-jade`, `--glow-gold`, `--card-highlight`), never a literal shadow colour. Round a block that holds blocks with `rounded-container`, what sits inside with `rounded-inner`.
 - `success` / `destructive` / `pending`: attendance state only ("Có" / "Không" / not answered). Never decoration. Take them as tokens (`bg-success`, `border-pending`), never a raw `emerald-*` or `amber-*`.
@@ -100,6 +100,7 @@ Screens must look like one app. A new display convention goes here; its reason g
 
 - Design phone first. Reference 420x930, floor 360 wide. Every page works well in portrait 360-430; nothing overflows in landscape (640-932) and tablet (768); the layout does not break at 320.
 - Keep the root font at 115% below `sm`, 120% from `sm` (`globals.css`). Do not change it without re-checking `h-10` stays 44px and a `text-sm` field stays 16px (iOS zooms below it).
+- Write `grid-cols-1` on a grid that only gets columns from `sm` up. An implicit column grows to its longest unbroken text (a Discord channel name) and widens the page.
 - Keep 44px as the touch target floor below `sm`. A hand-made control takes `size-10`.
 - Never let the page scroll sideways. A wide table scrolls inside its own container; a row of controls stacks or shortens labels below `sm` (keep the full name as `aria-label`).
 - Do not pin the header on a short screen (`max-height: 500px`). Save bars stay pinned.

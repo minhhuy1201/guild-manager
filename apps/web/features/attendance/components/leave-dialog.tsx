@@ -9,13 +9,13 @@ import {
 } from "@guild/shared/schemas";
 
 import { FieldLabel } from "@/components/shared/field-label";
+import { MemberPicker } from "@/components/shared/member-picker";
 import { MutationDialogShell } from "@/components/shared/mutation-dialog";
 import { MutationForm } from "@/components/shared/mutation-form";
 import { Textarea } from "@/components/ui/textarea";
 import { useCreateLeave } from "../hooks/use-leaves";
 import { formatLeaveRange } from "../lib/leave-label";
 import { LeaveRangeField } from "./leave-range-field";
-import { MemberPicker } from "./member-picker";
 
 const PICK_DAYS_ERROR = "Vui lòng chọn ngày nghỉ.";
 const PICK_MEMBER_ERROR = "Vui lòng chọn thành viên.";

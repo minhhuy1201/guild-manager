@@ -67,7 +67,7 @@ export function TacticListScreen({ canEdit }: TacticListScreenProps) {
       <QueryBoundary
         state={state}
         skeleton={
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Skeleton className="h-28 w-full" />
             <Skeleton className="h-28 w-full" />
             <Skeleton className="h-28 w-full" />
@@ -80,7 +80,7 @@ export function TacticListScreen({ canEdit }: TacticListScreenProps) {
             icon={<Swords className="size-6" />}
           />
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {tactics.map((tactic) => (
               <li key={tactic.id}>
                 <TacticCard

@@ -5,6 +5,7 @@ import { QueryBoundary } from "@/components/shared/query-boundary";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ROUTES } from "@/config/routes";
 import { combineQueries } from "@/lib/query-group";
 import { usePovDay } from "../hooks/use-pov";
 import { PovRowItem } from "./pov-row-item";
@@ -51,7 +52,11 @@ export function PovDayScreen({ sessionId }: PovDayScreenProps) {
         description="Xem POV của từng trận."
       />
 
-      <QueryBoundary state={state} skeleton={<DaySkeleton />}>
+      <QueryBoundary
+        state={state}
+        skeleton={<DaySkeleton />}
+        notFoundBack={{ href: ROUTES.pov, label: "Về danh sách POV" }}
+      >
         {detail && (
           <>
             {detail.matches.map((match) =>

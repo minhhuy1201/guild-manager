@@ -8,8 +8,6 @@ export enum GrantableCommand {
   DIEM_DANH_HO = "DIEM_DANH_HO",
   /** `/chao-mung` */
   CHAO_MUNG = "CHAO_MUNG",
-  /** `/cau-hinh-kenh` */
-  CAU_HINH_KENH = "CAU_HINH_KENH",
   /** `/thong-bao` */
   THONG_BAO = "THONG_BAO",
   /** `/nhac-diem-danh` */
@@ -22,7 +20,6 @@ export enum GrantableCommand {
 export const GRANTABLE_COMMAND_LABEL: Record<GrantableCommand, string> = {
   [GrantableCommand.DIEM_DANH_HO]: "/diem-danh-ho",
   [GrantableCommand.CHAO_MUNG]: "/chao-mung",
-  [GrantableCommand.CAU_HINH_KENH]: "/cau-hinh-kenh",
   [GrantableCommand.THONG_BAO]: "/thong-bao",
   [GrantableCommand.NHAC_DIEM_DANH]: "/nhac-diem-danh",
   [GrantableCommand.KHAO_SAT_LUU_PHAI]: "/khao-sat-luu-phai",

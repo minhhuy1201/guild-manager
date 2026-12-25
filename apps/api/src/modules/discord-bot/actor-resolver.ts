@@ -9,7 +9,6 @@ import {
 } from '../../common';
 import { ActorLookupService } from '../auth/auth.public';
 import type { GuildMemberRow } from '../characters/characters.public';
-import { GuildsService } from '../guilds/guilds.public';
 
 /** An identity the bot may act as, plus the character it belongs to. */
 export interface ResolvedActor {
@@ -25,8 +24,8 @@ export interface ResolvedActor {
    */
   character: GuildMemberRow | null;
   /**
-   * The Guild this interaction acts in: the caller's own, or for an Admin the one they asked for
-   * with the `bang` option. Decided by `resolveActiveGuild`, the same function the web uses.
+   * The caller's own Guild, or the default one for a rescue admin with no character. Decided by
+   * `resolveActiveGuild`, the same function the web uses.
    */
   guildId: GuildId;
 }
@@ -39,34 +38,26 @@ export interface ResolvedActor {
  */
 @Injectable()
 export class ActorResolver {
-  constructor(
-    private readonly identities: ActorLookupService,
-    private readonly guilds: GuildsService,
-  ) {}
+  constructor(private readonly identities: ActorLookupService) {}
 
   /**
    * Resolve who is acting, and in which Guild.
    * @param discordId - Discord ID read out of the signed interaction
-   * @param requestedGuild - The `bang` option as typed; only an Admin's is honoured
    * @returns The actor and their character, or null when this Discord ID has no access at all
-   * @throws BadRequestException when an Admin names a Guild that does not exist
    * @throws ForbiddenException when a caller who is not an Admin has no Guild
    */
-  async resolve(
-    discordId: string,
-    requestedGuild?: string | null,
-  ): Promise<ResolvedActor | null> {
+  async resolve(discordId: string): Promise<ResolvedActor | null> {
     const identity = await this.identities.resolve(discordId);
     if (!identity) return null;
 
-    // The Guild list is read only when someone asks for a Guild: the common path costs nothing.
+    // No Discord command asks for a Guild, so there is no request to check against the Guild list.
     const guildId = resolveActiveGuild(
       {
         role: identity.role,
         homeGuildId: identity.member?.guildId ?? null,
       },
-      requestedGuild ?? undefined,
-      requestedGuild ? await this.guilds.ids() : [],
+      undefined,
+      [],
     );
 
     return {

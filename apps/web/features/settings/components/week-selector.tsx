@@ -37,7 +37,7 @@ export function WeekSelector({ weeks, value, onChange }: WeekSelectorProps) {
           size="sm"
           aria-current={week.weekStart === value ? "true" : undefined}
           className={cn(
-            "max-sm:justify-start",
+            "max-sm:justify-start max-sm:px-2",
             week.weekStart === value
               ? "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
               : "text-muted-foreground hover:bg-foreground/5"

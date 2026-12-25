@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { BotChannelPurpose } from '@guild/shared/enums';
+import type { BotChannelPurpose, GuildClass } from '@guild/shared/enums';
 import type { GuildDiscordConfig, GuildId } from '@guild/shared/schemas';
 
 import { GuildsService } from '../guilds/guilds.public';
@@ -54,17 +54,18 @@ export class BotChannelService {
   }
 
   /**
-   * Point a purpose of a Guild at a channel, replacing whatever was there.
-   * @param guildId - The Guild
-   * @param purpose - What the channel is for
-   * @param channelId - Discord channel id
-   * @returns A promise resolving once the row is written
+   * The role that marks each Guild's members, for telling which Guild a newcomer's roles put them in.
+   * @returns Every Guild; `discordRoleId` is null while a Guild is not linked to Discord
    */
-  set(
-    guildId: GuildId,
-    purpose: BotChannelPurpose,
-    channelId: string,
-  ): Promise<void> {
-    return this.guilds.setChannel(guildId, purpose, channelId);
+  roleMarks(): Promise<{ id: GuildId; discordRoleId: string | null }[]> {
+    return this.guilds.roleMarks();
+  }
+
+  /**
+   * The class each configured class role stands for, the same for every Guild.
+   * @returns Discord role id -> class
+   */
+  classOfRole(): Promise<Map<string, GuildClass>> {
+    return this.guilds.classOfRole();
   }
 }

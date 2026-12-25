@@ -101,3 +101,10 @@ Spec: [`docs/specs/federation.md`](../specs/federation.md) (approved 2026-12-20)
 - **Decision:** (a) Only the three mention-only purposes (Khám acc, Nghịch Thuỷ Hàn, Báo bận) list forum (type 15) and media (type 16) channels; the four purposes where the bot posts keep the old text and announcement filter. (b) Media channels follow the same rule as forum channels. (c) The API adds no channel-type check on save. (d) Code first: the four Discord verifications in ticket 20 are NOT yet done (channels endpoint returns types 15 and 16, `<#id>` links to the forum, `/cau-hinh-kenh` behaviour in a forum and its posts, forums and media refuse plain bot messages). The channel type numbers and these behaviours are unverified knowledge of the Discord API.
 - **Reason:** the three purposes only mention the channel; posting into a forum would fail at runtime where nobody watches. A second check on save is one more place to keep in step with the type list.
 - **Changes:** ticket 20 "Quyết định cần chủ app chốt"; defers its "Việc cần kiểm chứng trước khi code" until after the code.
+
+## 2026-12-24 - Drop the `bang` option and `/cau-hinh-kenh`
+
+- **Decided by:** user (chủ app)
+- **Decision:** No Discord command takes a `bang` option. A command runs in the caller's Guild; for an Admin, `/diem-danh-ho` and `/chao-mung` follow the Guild of the person named. `/cau-hinh-kenh` is removed, and channels are picked only in the "Bang hội" settings tab. An Admin can no longer run `/thong-bao` or `/nhac-diem-danh` for the other Guild. Details: `docs/specs/discord-command-options.md`.
+- **Reason:** Everyone saw `bang` although only an Admin's choice counted, and `/cau-hinh-kenh` repeated what the web already does. Both confused users.
+- **Changes:** `docs/specs/federation.md` user story 44 and the "Discord bot" lines about `bang` and `/cau-hinh-kenh`; `docs/plans/federation/09-bot-discord-theo-bang.md`, the `bang` criterion.

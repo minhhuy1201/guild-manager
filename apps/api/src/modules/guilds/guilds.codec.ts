@@ -23,6 +23,12 @@ export type BotChannelRow = {
   channelId: string;
 };
 
+/** A class with a chat channel picked in one Guild; `guildClass` is matched like `ClassRoleRow`'s. */
+export type ClassChannelRow = {
+  guildClass: string;
+  channelId: string;
+};
+
 /** A class with a role picked; `guildClass` is matched against the shared enum's values. */
 export type ClassRoleRow = {
   guildClass: string;
@@ -44,17 +50,22 @@ export function toGuildSummary(row: GuildRow): GuildSummary {
 
 /**
  * Turn a Guild row and its channel rows into the configuration the "Bang hội" tab shows. A purpose
- * with no row is null.
+ * or a class with no row is null.
  * @param row - The Guild row
  * @param channels - Its configured channels
- * @returns Every purpose, configured or not
+ * @param classChannels - Its configured class channels
+ * @returns Every purpose and every class, configured or not
  */
 export function toGuildDiscordConfig(
   row: GuildRow,
   channels: readonly BotChannelRow[],
+  classChannels: readonly ClassChannelRow[],
 ): GuildDiscordConfig {
   const byPurpose = new Map(
     channels.map((channel) => [channel.purpose, channel.channelId]),
+  );
+  const byClass = new Map(
+    classChannels.map((channel) => [channel.guildClass, channel.channelId]),
   );
 
   return verifyResponse(guildDiscordConfigSchema, {
@@ -67,6 +78,12 @@ export function toGuildDiscordConfig(
         byPurpose.get(purpose) ?? null,
       ]),
     ) as GuildDiscordConfig['channels'],
+    classChannels: Object.fromEntries(
+      Object.values(GuildClass).map((guildClass) => [
+        guildClass,
+        byClass.get(guildClass) ?? null,
+      ]),
+    ) as GuildDiscordConfig['classChannels'],
   } satisfies GuildDiscordConfig);
 }
 

@@ -1,12 +1,14 @@
 import { GrantableCommand } from '@guild/shared/enums';
+import { actingGuildOf } from '../acting-guild';
 import {
   buildAttendanceBoard,
   withOnBehalfAttendance,
   withPressNote,
 } from '../attendance-board';
 import { COMMAND_OPTION_TYPE } from '../discord.constants';
-import { guildOptionDefinition } from '../guild-option';
 import { commandOptionValue } from '../interaction.schema';
+import { invalidOptionReply } from '../invalid-option-reply';
+import { botTargetReply } from '../bot-target-reply';
 import { ephemeralText, publicMessage } from '../reply';
 import { requireCommand } from '../require-command';
 import type { CommandReply, SlashCommand } from './command.types';
@@ -16,7 +18,7 @@ const TARGET_OPTION = 'nguoi';
 
 /** Shown when the person belongs to a different Guild than the one acting. */
 const OTHER_GUILD =
-  'Người này thuộc bang khác. Admin chọn bang của họ ở option "bang".';
+  'Người này thuộc bang khác. Bạn chỉ điểm danh hộ được người trong bang mình.';
 
 /**
  * Attendance on behalf of somebody else — an Admin, or a Manager granted this command.
@@ -37,7 +39,6 @@ export const diemDanhHoCommand: SlashCommand = {
         type: COMMAND_OPTION_TYPE.user,
         required: true,
       },
-      guildOptionDefinition,
     ],
   },
 
@@ -53,19 +54,26 @@ export const diemDanhHoCommand: SlashCommand = {
     const targetDiscordId = commandOptionValue(interaction, TARGET_OPTION);
 
     if (!targetDiscordId) {
-      // Discord enforces `required: true`, so an empty value means the registered definition and
-      // this build disagree — say which option, the fix is `pnpm --filter api discord:register`.
-      throw new Error(`Thiếu option ${TARGET_OPTION} của /diem-danh-ho.`);
+      return invalidOptionReply(interaction, TARGET_OPTION);
     }
+
+    const botReply = botTargetReply(interaction, targetDiscordId);
+    if (botReply) return botReply;
 
     const row = await deps.characters.findByDiscordId(targetDiscordId);
 
     if (!row) {
-      return ephemeralText(`<@${targetDiscordId}> chưa được gán nhân vật nào.`);
+      return ephemeralText(
+        `<@${targetDiscordId}> chưa được gán nhân vật nào. Gán Discord cho nhân vật trên web: Thiết lập, tab "Thành viên".`,
+      );
     }
 
+    const guildId = await actingGuildOf(check.caller, () =>
+      Promise.resolve(row),
+    );
+
     // Refuse now rather than show a board whose every button the service would answer as missing.
-    if (row.guildId !== check.caller.guildId) {
+    if (row.guildId !== guildId) {
       return ephemeralText(OTHER_GUILD);
     }
 
@@ -80,7 +88,7 @@ export const diemDanhHoCommand: SlashCommand = {
         check.caller.character?.id,
         row.id,
       ),
-      check.caller.guildId,
+      guildId,
       deps,
     );
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { attendanceKeys } from "@/features/attendance/api/attendance-keys";
+import { bondKeys } from "@/features/bonds/api/bonds-keys";
 import { catRaceKeys } from "@/features/cat-race/api/cat-race-keys";
 import { classSurveyKeys } from "@/features/class-survey/api/class-survey-keys";
 import { memberKeys } from "@/features/members/api/members-keys";
@@ -16,7 +17,7 @@ describe("CACHE_DEPENDENTS", () => {
     }
   });
 
-  it("sửa danh sách thành viên làm cũ điểm danh, xếp team, đua mèo lẫn khảo sát lưu phái", () => {
+  it("sửa danh sách thành viên làm cũ điểm danh, xếp team, đua mèo, khảo sát lưu phái lẫn Bond", () => {
     expect(CACHE_DEPENDENTS.roster()).toEqual([
       memberKeys.all,
       attendanceKeys.characters(),
@@ -24,6 +25,7 @@ describe("CACHE_DEPENDENTS", () => {
       teamBuilderKeys.all,
       catRaceKeys.all,
       classSurveyKeys.all,
+      bondKeys.all,
     ]);
   });
 

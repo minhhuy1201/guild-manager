@@ -29,7 +29,7 @@ export function WinnersPanel({ event, canVoid, onVoid }: WinnersPanelProps) {
   return (
     <section className="flex flex-col gap-3 rounded-container border border-border bg-card p-4">
       <h2 className="text-lg font-semibold">Người thắng đợt này</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {event.prizes.map((prize) => {
           const rounds = event.rounds.filter((round) => round.prizeId === prize.id);
 

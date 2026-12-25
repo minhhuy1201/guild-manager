@@ -31,7 +31,7 @@ export function CatRaceResults({ event }: CatRaceResultsProps) {
         </li>
         {voided > 0 ? <li>{voided} vòng huỷ</li> : null}
       </ul>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {prizes.map((prize, index) => (
           <PrizeResult key={prize.id} event={event} prize={prize} index={index} />
         ))}

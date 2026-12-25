@@ -117,6 +117,12 @@ function MemberForm({ member, onDone }: MemberFormProps) {
   const isMovingGuild = member !== null && guildId !== member.guildId;
   const guildName = (id: string) =>
     guilds.find((guild) => guild.id === id)?.name ?? id;
+  // An office belongs to the Guild that gave it: moving without picking another role drops it.
+  const losesOffice =
+    isMovingGuild &&
+    effectiveRole === member.role &&
+    (member.role === GuildRole.GUILD_LEADER ||
+      member.role === GuildRole.MANAGER);
 
   return (
     <MutationForm
@@ -236,6 +242,13 @@ function MemberForm({ member, onDone }: MemberFormProps) {
             <p className="text-xs text-muted-foreground">
               Chuyển bang sẽ gỡ thành viên khỏi các ô đội hình chưa đánh của bang
               này. Điểm danh và POV đã có ở lại bang cũ.
+            </p>
+          )}
+          {losesOffice && (
+            <p className="text-xs text-muted-foreground">
+              Giữ nguyên quyền {GUILD_ROLE_LABEL[member.role]} thì thành viên về{" "}
+              {GUILD_ROLE_LABEL[GuildRole.MEMBER]} ở bang mới và mất các quyền
+              được cấp.
             </p>
           )}
         </div>
