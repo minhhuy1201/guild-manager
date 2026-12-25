@@ -127,16 +127,16 @@ export function AttendanceGrid({ canManageOthers }: AttendanceGridProps) {
     (change) => !shownIds.has(change.sessionId)
   ).length;
 
-  const visibleCharacters = useMemo(
+  // One list for both the chip's number and the rows it leaves, so the two cannot disagree.
+  const unanswered = useMemo(
     () =>
-      unansweredOnly
-        ? characters.filter(
-            (character) =>
-              countUnanswered(battleSessions, recordMap, character.id) > 0
-          )
-        : characters,
-    [characters, unansweredOnly, battleSessions, recordMap]
+      characters.filter(
+        (character) =>
+          countUnanswered(battleSessions, recordMap, character.id) > 0
+      ),
+    [characters, battleSessions, recordMap]
   );
+  const visibleCharacters = unansweredOnly ? unanswered : characters;
 
   // The whole guild, not the filtered rows: "how many are coming" is asked of the guild.
   const totals = useMemo(
@@ -242,7 +242,13 @@ export function AttendanceGrid({ canManageOthers }: AttendanceGridProps) {
     <Card>
       <CardHeader className="gap-4">
         <SectionTitle>Điểm danh theo ngày đánh</SectionTitle>
-        <AttendanceFilters scope="attendance" foughtCount={fought.length} />
+        <AttendanceFilters
+          scope="attendance"
+          foughtCount={fought.length}
+          unansweredCount={
+            state.isPending || state.isError ? undefined : unanswered.length
+          }
+        />
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {!state.isError && !state.isPending && battleSessions.length > 0 && (

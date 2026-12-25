@@ -281,7 +281,10 @@ Current shared building blocks: `action-buttons`, `confirm-delete-dialog`, `date
 `mutation-form`, `mutation-pending`, `page-size-select`, `password-input`, `query-boundary`,
 `roster-filter-bar`, `session-label`, `site-header`, `status-badge`, `status-icon`, `toast`,
 `table-pagination`, `table-pagination-bar`, `table-skeleton`, `unsaved-changes-bar`,
-`mobile-tab-bar`, `nav-items`.
+`mobile-tab-bar`, `nav-items`, `quantity-field`.
+
+`quantity-field` exists because a `type="number"` input turned a cleared box into 0. It keeps the
+text as typed and lets native validation block the submit.
 
 ### The query group of a screen
 

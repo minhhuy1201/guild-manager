@@ -12,6 +12,7 @@ import {
 import { FieldLabel } from "@/components/shared/field-label";
 import { MutationDialogShell } from "@/components/shared/mutation-dialog";
 import { MutationForm } from "@/components/shared/mutation-form";
+import { QuantityField } from "@/components/shared/quantity-field";
 import { Input } from "@/components/ui/input";
 import {
   useAddCatRacePrize,
@@ -115,13 +116,12 @@ function PrizeFormBody({ eventId, prize, onDone }: PrizeFormBodyProps) {
         <FieldLabel htmlFor="cat-race-prize-quantity" icon={<Save />}>
           Số lượng
         </FieldLabel>
-        <Input
+        <QuantityField
           id="cat-race-prize-quantity"
-          type="number"
-          min={1}
+          label="Số lượng"
           max={CAT_RACE_PRIZE_QUANTITY_MAX}
           value={quantity}
-          onChange={(event) => setQuantity(Number(event.target.value))}
+          onValueChange={setQuantity}
         />
       </div>
       <div className="grid gap-2">

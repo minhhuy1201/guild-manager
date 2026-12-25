@@ -11,6 +11,7 @@ import { TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/tab
 import { useSession } from "@/features/auth";
 import { combineQueries } from "@/lib/query-group";
 import { useAuditLog } from "../hooks/use-audit";
+import { dayHeadings } from "../lib/audit-day";
 import { AUDIT_COLUMN_COUNT, AuditEntryRow } from "./audit-entry-row";
 import { AuditFilters } from "./audit-filters";
 
@@ -26,6 +27,7 @@ export function AuditScreen() {
   const state = combineQueries([log.result], "Không tải được nhật ký.");
   const entries = log.result.data?.items ?? [];
   const guilds = session?.role === GuildRole.ADMIN ? session.guilds : [];
+  const headings = dayHeadings(entries, new Date());
 
   const emptyMessage = log.isFiltered
     ? "Không dòng nhật ký nào khớp bộ lọc."
@@ -67,7 +69,14 @@ export function AuditScreen() {
                 state={state}
                 columns={AUDIT_COLUMN_COUNT}
                 rows={entries}
-                renderRow={(entry) => <AuditEntryRow key={entry.id} entry={entry} />}
+                renderRow={(entry) => (
+                  <AuditEntryRow
+                    key={entry.id}
+                    entry={entry}
+                    guilds={session?.guilds ?? []}
+                    dayHeading={headings.get(entry.id)}
+                  />
+                )}
                 emptyMessage={emptyMessage}
               />
             </TableBody>

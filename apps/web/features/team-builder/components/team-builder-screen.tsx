@@ -32,6 +32,7 @@ import { BondMarksContext } from "./bond-marks-context";
 import { BondThreads } from "./bond-threads";
 import { BondToggle } from "./bond-toggle";
 import { CopyFormationDialog } from "./copy-formation-dialog";
+import { CreateScheduleLink } from "./create-schedule-link";
 import { FocusModeOverlay } from "./focus-mode-overlay";
 import { FormationCaptureSheet } from "./formation-capture-sheet";
 import { FormationGrid } from "./formation-grid";
@@ -170,7 +171,7 @@ export function TeamBuilderScreen() {
     return (
       <Card>
         <CardContent>
-          <EmptyState message="Tuần này chưa có trận đánh nào." />
+          <EmptyState message="Tuần này chưa có trận đánh nào." action={<CreateScheduleLink />} />
         </CardContent>
       </Card>
     );

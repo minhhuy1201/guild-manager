@@ -27,6 +27,21 @@ import { completeRegistration } from "../api/registration-action";
 /** The longest in-game name the API accepts, mirrored here so the box stops at the same place. */
 const NAME_MAX_LENGTH = 50;
 
+/**
+ * Say what still keeps "Hoàn tất" locked.
+ * @param hasName - The name box holds more than spaces
+ * @param hasClass - A class is picked
+ * @returns The sentence, null when nothing is missing
+ */
+function missingHint(hasName: boolean, hasClass: boolean): string | null {
+  if (!hasName && !hasClass)
+    return "Nhập tên ingame và chọn lưu phái để hoàn tất.";
+  if (!hasName) return "Nhập tên ingame để hoàn tất.";
+  if (!hasClass) return "Chọn lưu phái để hoàn tất.";
+
+  return null;
+}
+
 interface RegistrationFormProps {
   /** The pending-registration token from the page's URL */
   token: string;
@@ -59,7 +74,9 @@ export function RegistrationForm({
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
 
-  const canSubmit = name.trim() !== "" && guildClass !== null && !isPending;
+  const hasName = name.trim() !== "";
+  const canSubmit = hasName && guildClass !== null && !isPending;
+  const hint = isPending ? null : missingHint(hasName, guildClass !== null);
 
   /**
    * Create the member and sign in; on failure keep the form with the API's sentence.
@@ -139,10 +156,24 @@ export function RegistrationForm({
 
       {error && <ErrorNotice message={error} />}
 
-      <Button type="submit" size="lg" disabled={!canSubmit}>
-        {isPending ? <Spinner /> : <Check />}
-        {isPending ? "Đang tạo hồ sơ..." : "Hoàn tất"}
-      </Button>
+      <div className="flex flex-col gap-1.5">
+        {/* Two lines are kept even when empty: the sentence wraps on a phone, and the button must not move. */}
+        <p
+          id="registration-hint"
+          className="flex min-h-10 items-end justify-center text-center text-sm text-muted-foreground"
+        >
+          {hint}
+        </p>
+        <Button
+          type="submit"
+          size="lg"
+          disabled={!canSubmit}
+          aria-describedby={hint ? "registration-hint" : undefined}
+        >
+          {isPending ? <Spinner /> : <Check />}
+          {isPending ? "Đang tạo hồ sơ..." : "Hoàn tất"}
+        </Button>
+      </div>
     </form>
   );
 }

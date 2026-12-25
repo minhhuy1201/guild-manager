@@ -22,6 +22,11 @@ interface AttendanceFiltersProps {
    * is nothing to bring back, so the toggle stays off the screen.
    */
   foughtCount?: number;
+  /**
+   * Attendance screen only: how many members the "Chưa điểm danh" chip would keep. Absent while the
+   * answers are not known, so the chip shows no number.
+   */
+  unansweredCount?: number;
 }
 
 /**
@@ -36,11 +41,13 @@ interface AttendanceFiltersProps {
  * the page has one block fewer and nobody wonders what the filters act on.
  * @param scope - The screen using the filters
  * @param foughtCount - Fought battles the grid is hiding
+ * @param unansweredCount - Members with an open battle unanswered
  * @returns The filter row
  */
 export function AttendanceFilters({
   scope,
   foughtCount = 0,
+  unansweredCount,
 }: AttendanceFiltersProps) {
   const filter = useAttendanceFilterStore((s) => s.filters[scope]);
   const setFilter = useAttendanceFilterStore((s) => s.setFilter);
@@ -72,6 +79,7 @@ export function AttendanceFilters({
           >
             <Hourglass />
             Chưa điểm danh
+            {unansweredCount === undefined ? null : ` (${unansweredCount})`}
           </Button>
           {foughtCount > 0 ? (
             <Button

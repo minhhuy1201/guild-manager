@@ -1,10 +1,12 @@
 "use client";
 
-import { CalendarDays, CalendarRange } from "lucide-react";
+import { useId } from "react";
+import { CalendarCheck, CalendarClock, CalendarDays, CalendarRange } from "lucide-react";
 
-import { FieldLabel } from "@/components/shared/field-label";
 import { ClearableSelectTrigger } from "@/components/shared/clearable-select-trigger";
+import { FieldCaption, FieldLabel } from "@/components/shared/field-label";
 import { FilterAllIcon } from "@/components/shared/filter-all-icon";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
@@ -12,6 +14,7 @@ import {
   SelectItem,
   SelectValue,
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { useHistoryWeek, useSessionFilter } from "../hooks/use-attendance";
 
 /** The scope these pickers write; the History screen is the only caller. */
@@ -22,6 +25,47 @@ const ALL_SESSIONS = "all";
 
 /** Icon size in the select, matching the shared "Tất cả" icon. */
 const OPTION_ICON = "size-5";
+
+interface WeekButtonProps {
+  /** The week as "07/09 - 12/09" */
+  label: string;
+  /** Whether this is the open week, which the button names as "Tuần này" */
+  isCurrent: boolean;
+  /** Whether this is the week the page is reading */
+  isViewing: boolean;
+  /** Called when the user picks this week */
+  onSelect: () => void;
+}
+
+/**
+ * One week button, copied from the settings `WeekSelector` so both pickers look the same. The open
+ * week says "Tuần này" in front of its dates: the dates alone do not tell a member which row they
+ * can still answer.
+ * @param label - The week as a date range
+ * @param isCurrent - Whether this is the open week
+ * @param isViewing - Whether this is the week the page is reading
+ * @param onSelect - Called when the user picks this week
+ * @returns The week button
+ */
+function WeekButton({ label, isCurrent, isViewing, onSelect }: WeekButtonProps) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-current={isViewing ? "true" : undefined}
+      className={cn(
+        "max-sm:justify-start max-sm:px-2",
+        isViewing
+          ? "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
+          : "text-muted-foreground hover:bg-foreground/5"
+      )}
+      onClick={onSelect}
+    >
+      {isCurrent ? <CalendarCheck /> : <CalendarClock />}
+      {isCurrent ? `Tuần này · ${label}` : label}
+    </Button>
+  );
+}
 
 interface SessionOptionProps {
   /** Label of the session, or null for the "Tất cả" row. */
@@ -49,30 +93,6 @@ function SessionOption({ label, allLabel = "Tất cả" }: SessionOptionProps) {
   );
 }
 
-interface WeekOptionProps {
-  /** The week as "07/09 - 12/09" */
-  label: string;
-  /** Whether this is the week currently open for marking */
-  isCurrent: boolean;
-}
-
-/**
- * One week option: a calendar mark, the date range, and a note on the open week.
- * The open week is named rather than left to be inferred - "07/09 - 12/09" alone does not tell a
- * member whether the row they are looking at is the one they can still answer.
- * @param label - The week as a date range
- * @param isCurrent - Whether this is the open week
- * @returns The icon and label pair
- */
-function WeekOption({ label, isCurrent }: WeekOptionProps) {
-  return (
-    <span className="flex items-center gap-2">
-      <CalendarRange className={`${OPTION_ICON} text-muted-foreground`} />
-      {isCurrent ? `Tuần này · ${label}` : label}
-    </span>
-  );
-}
-
 /**
  * The History screen's page-wide pickers: which week, and which battle day of it. They choose the
  * data the whole page reads, the chart and the table alike, so they stand above both. The filters
@@ -92,41 +112,30 @@ export function AttendanceHistoryScope() {
 
   // The open week is the default, so the picker shows it whenever nothing else is chosen.
   const shownWeek = selectedWeek ?? weeks[0] ?? null;
+  const weekCaptionId = useId();
 
   return (
     <Card variant="inset" className="py-3">
       <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
         <div className="flex flex-col gap-1.5">
-          <FieldLabel htmlFor={`${SCOPE}-week`} icon={<CalendarRange />}>
+          <FieldCaption id={weekCaptionId} icon={<CalendarRange />}>
             Tuần
-          </FieldLabel>
-          <Select
-            value={shownWeek?.weekStart ?? ""}
-            onValueChange={(next) => setWeekStart(String(next))}
+          </FieldCaption>
+          <div
+            role="group"
+            aria-labelledby={weekCaptionId}
+            className="flex flex-wrap gap-1 max-sm:w-full max-sm:flex-col rounded-inner border border-border/60 bg-muted/60 p-1"
           >
-            <ClearableSelectTrigger
-              id={`${SCOPE}-week`}
-              isActive={shownWeek !== null && !shownWeek.isCurrent}
-              clearLabel="Về tuần này"
-              onClear={() => setWeekStart(null)}
-            >
-              <SelectValue>
-                {shownWeek ? (
-                  <WeekOption
-                    label={shownWeek.label}
-                    isCurrent={shownWeek.isCurrent}
-                  />
-                ) : null}
-              </SelectValue>
-            </ClearableSelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              {weeks.map((week) => (
-                <SelectItem key={week.weekStart} value={week.weekStart}>
-                  <WeekOption label={week.label} isCurrent={week.isCurrent} />
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            {weeks.map((week) => (
+              <WeekButton
+                key={week.weekStart}
+                label={week.label}
+                isCurrent={week.isCurrent}
+                isViewing={week.weekStart === shownWeek?.weekStart}
+                onSelect={() => setWeekStart(week.isCurrent ? null : week.weekStart)}
+              />
+            ))}
+          </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <FieldLabel htmlFor={`${SCOPE}-session`} icon={<CalendarDays />}>

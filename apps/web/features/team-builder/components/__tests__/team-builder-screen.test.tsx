@@ -51,6 +51,7 @@ vi.mock("../absent-banner", () => ({
   AbsentBanner: ({ count }: { count: number }) =>
     count > 0 ? <div data-testid="absent-banner" /> : null,
 }));
+vi.mock("../create-schedule-link", () => ({ CreateScheduleLink: () => null }));
 vi.mock("../copy-formation-dialog", () => ({ CopyFormationDialog: () => null }));
 vi.mock("../save-conflict-dialog", () => ({ SaveConflictDialog: () => null }));
 vi.mock("../formation-capture-sheet", () => ({

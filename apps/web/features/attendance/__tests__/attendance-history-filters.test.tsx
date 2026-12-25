@@ -123,16 +123,58 @@ describe("AttendanceHistoryScope - bộ lọc của cả trang", () => {
   it("chỉ có Tuần và Ngày đánh", () => {
     render(<AttendanceHistoryScope />);
 
-    expect(screen.getByLabelText("Tuần")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Tuần" })).toBeTruthy();
     expect(screen.getByLabelText("Ngày đánh")).toBeTruthy();
     expect(screen.queryByLabelText("Tìm kiếm")).toBeNull();
     expect(screen.queryByLabelText("Trạng thái")).toBeNull();
   });
 
-  it("hiện nhãn tuần đang mở để không phải tự suy ra", () => {
+  it("hiện đủ các tuần làm nút, tuần đang xem có aria-current", () => {
+    useAttendanceFilterStore.setState({ weekStart: WEEKS[1].weekStart });
+
     render(<AttendanceHistoryScope />);
 
-    expect(screen.getAllByText(`Tuần này · ${WEEKS[0].label}`).length).toBeGreaterThan(0);
+    const current = screen.getByRole("button", {
+      name: `Tuần này · ${WEEKS[0].label}`,
+    });
+    const past = screen.getByRole("button", { name: WEEKS[1].label });
+
+    expect(current.getAttribute("aria-current")).toBeNull();
+    expect(past.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("tuần đang mở có nhãn Tuần này, tuần khác chỉ có khoảng ngày", () => {
+    render(<AttendanceHistoryScope />);
+
+    expect(
+      screen.getByRole("button", { name: `Tuần này · ${WEEKS[0].label}` })
+        .getAttribute("aria-current")
+    ).toBe("true");
+    expect(screen.getByRole("button", { name: WEEKS[1].label })).toBeTruthy();
+  });
+
+  it("bấm tuần cũ thì đổi tuần, bấm Tuần này thì về mặc định", async () => {
+    render(<AttendanceHistoryScope />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: WEEKS[1].label }));
+    });
+    expect(historyState().weekStart).toBe(WEEKS[1].weekStart);
+
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: `Tuần này · ${WEEKS[0].label}` })
+      );
+    });
+    expect(historyState().weekStart).toBeNull();
+  });
+
+  it("không còn nút X Về tuần này", () => {
+    useAttendanceFilterStore.setState({ weekStart: WEEKS[1].weekStart });
+
+    render(<AttendanceHistoryScope />);
+
+    expect(screen.queryByLabelText("Về tuần này")).toBeNull();
   });
 
   it("chưa lọc ngày đánh thì không có nút xoá riêng của nó", () => {
