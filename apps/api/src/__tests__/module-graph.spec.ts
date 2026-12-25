@@ -92,7 +92,7 @@ describe('Đồ thị module', () => {
   it.each(MODULES.map((moduleClass) => [moduleClass.name, moduleClass]))(
     '%s không nằm trong vòng lặp import nào',
     (_name, moduleClass) => {
-      expect(findCycle(moduleClass as ModuleClass)).toBeNull();
+      expect(findCycle(moduleClass)).toBeNull();
     },
   );
 });
